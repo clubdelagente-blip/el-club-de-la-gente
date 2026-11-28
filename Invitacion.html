@@ -134,11 +134,6 @@
         <div class="inv-stat inv-stat--oro" id="inv-stat-ahorro-wrap" hidden><strong id="inv-stat-ahorro">—</strong><span>ahorrados por los miembros</span></div>
       </div>
 
-      <div class="inv-resenas" id="inv-resenas" hidden>
-        <div class="inv-resenas__track" id="inv-resenas-track"></div>
-      </div>
-      <div class="inv-resenas__dots" id="inv-resenas-dots" hidden></div>
-
       <div class="inv-cta-wrap">
         <button type="button" class="btn btn--primario" id="inv-comprar-btn">Comprar ahora <span class="ar">&rarr;</span></button>
         <p class="inv-cta-nota">Elige tu plan en el siguiente paso — toma menos de 2 minutos.</p>
@@ -148,6 +143,17 @@
 
   <section class="seccion seccion--negro" id="inv-planes-wrap" style="display:none">
     <div class="wrap">
+      <!-- Reseñas -- se mueve aquí a propósito: lo primero que se ve al
+           abrir esta sección (el botón "Comprar ahora" hace scroll directo
+           a este <section>) es el carrusel de reseñas de aliados reales,
+           justo antes de elegir el plan -- mismo orden que ya usa la
+           landing principal (carrusel de reseñas pegado encima de
+           "Membresías"). -->
+      <div class="inv-resenas" id="inv-resenas" hidden>
+        <div class="inv-resenas__track" id="inv-resenas-track"></div>
+      </div>
+      <div class="inv-resenas__dots" id="inv-resenas-dots" hidden></div>
+
       <div class="shead">
         <span class="eyebrow">Membresías</span>
         <h2 class="display seccion__title">Elige cómo quieres <span class="italic-verde">empezar.</span></h2>
