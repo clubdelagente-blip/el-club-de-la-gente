@@ -308,6 +308,14 @@
 .ccv2--vitalicia .ccv2-codigo__val,
 .ccv2--vitalicia .ccv2-renueva span { color: #EAB749; }
 
+/* Decoración navideña (temporal) -- SVG armado por código en
+   decorarClubCardNavidad() (dashboard.js). Va por encima del marco y del
+   contenido (z-index alto) a propósito: el gorro se apoya SOBRE el logo. */
+.ccv2-navidad { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+@keyframes ccv2NavidadTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.ccv2-navidad__luz { animation: ccv2NavidadTwinkle 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ccv2-navidad__luz { animation: none; } }
+
 /* Personalización en el éxito de checkout */
 .cc-perso { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; text-align: left; margin-bottom: 32px; }
 .cc-perso__form { background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 26px; }

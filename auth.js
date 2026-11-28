@@ -508,6 +508,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ---------- LOGIN (2 pasos: teléfono → OTP) ----------
   let _loginPhone = "";
 
+  // Recuerda el número del último login exitoso -- en iPhone (app agregada a
+  // pantalla de inicio), iOS a veces borra la sesión guardada sin avisar
+  // (limpieza de almacenamiento del sistema, fuera de nuestro control), y la
+  // persona tiene que volver a entrar desde cero. No evita que toque
+  // reingresar, pero al menos no tiene que volver a escribir su número --
+  // esto NO es información sensible (es el mismo número con el que ya inició
+  // sesión en este celular), solo ahorra el paso de taparlo.
+  const loginUserInput = $("#login-user");
+  if (loginUserInput && !loginUserInput.value) {
+    const telRecordado = localStorage.getItem("ecdlg_ultimo_login_tel");
+    if (telRecordado) loginUserInput.value = telRecordado;
+  }
+
   function mostrarErrorLogin(msg) {
     const el = $("#login-error");
     if (!el) return;
@@ -604,6 +617,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       primerNombre: (perfil?.nombre || data.user.user_metadata?.nombre || "Miembro").split(" ")[0],
       rol: perfil?.rol || "miembro",
     }));
+    localStorage.setItem("ecdlg_ultimo_login_tel", _loginPhone);
     location.href = "Perfil.html";
   });
 

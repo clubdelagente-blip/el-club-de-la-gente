@@ -343,6 +343,61 @@ function tarjetaPlanHtml(p, i) {
     </article>`;
 }
 
+/* ---------- Decoración navideña de la ClubCard (temporal) ----------
+   Copia deliberada de decorarClubCardNavidad() y sus helpers en
+   dashboard.js -- este modal es su propio archivo, sin acceso a esas
+   funciones (mismo criterio que el resto de la "Copia deliberada del
+   bloque .ccv2*" de este archivo). Si se edita el diseño, replicar
+   el cambio también allá. */
+const CCV2_NAVIDAD_NS = "http://www.w3.org/2000/svg";
+function ccv2NavidadEl(tag, attrs) {
+  const n = document.createElementNS(CCV2_NAVIDAD_NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+function ccv2NavidadPuntoCuadratica(x0, y0, x1, y1, x2, y2, t) {
+  const mt = 1 - t;
+  return { x: mt * mt * x0 + 2 * mt * t * x1 + t * t * x2, y: mt * mt * y0 + 2 * mt * t * y1 + t * t * y2 };
+}
+function ccv2NavidadRama(svg, x0, y0, x1, y1, x2, y2, nAdornos, grosor) {
+  const g = ccv2NavidadEl("g", {});
+  g.appendChild(ccv2NavidadEl("path", { d: `M ${x0} ${y0} Q ${x1} ${y1} ${x2} ${y2}`, fill: "none", stroke: "#153f24", "stroke-width": grosor + 3, "stroke-linecap": "round", opacity: "0.9" }));
+  g.appendChild(ccv2NavidadEl("path", { d: `M ${x0} ${y0} Q ${x1} ${y1} ${x2} ${y2}`, fill: "none", stroke: "#2c6b3f", "stroke-width": grosor, "stroke-linecap": "round", "stroke-dasharray": "1.5,5", opacity: "0.95" }));
+  for (let i = 0; i < nAdornos; i++) {
+    const p = ccv2NavidadPuntoCuadratica(x0, y0, x1, y1, x2, y2, (i + 0.5) / nAdornos);
+    if (i % 2 === 0) {
+      g.appendChild(ccv2NavidadEl("circle", { cx: p.x, cy: p.y + 3, r: 5.2, fill: "#c23b3b", stroke: "#7a1f1f", "stroke-width": 0.6 }));
+      g.appendChild(ccv2NavidadEl("circle", { cx: p.x - 1.6, cy: p.y + 1.4, r: 1.5, fill: "rgba(255,255,255,.65)" }));
+    } else {
+      const luz = ccv2NavidadEl("g", { class: "ccv2-navidad__luz", style: `animation-delay:${(i * 0.27).toFixed(2)}s` });
+      luz.appendChild(ccv2NavidadEl("circle", { cx: p.x, cy: p.y + 3, r: 6, fill: "#EAB749", opacity: "0.35" }));
+      luz.appendChild(ccv2NavidadEl("circle", { cx: p.x, cy: p.y + 3, r: 2.6, fill: "#ffe9b0", stroke: "#EAB749", "stroke-width": 0.6 }));
+      g.appendChild(luz);
+    }
+  }
+  svg.appendChild(g);
+}
+function ccv2NavidadGorro(svg, cx, cy, escala, rotacionDeg) {
+  const g = ccv2NavidadEl("g", { transform: `translate(${cx} ${cy}) rotate(${rotacionDeg}) scale(${escala})` });
+  g.appendChild(ccv2NavidadEl("path", { d: "M -16 2 C -16 -22 14 -34 26 -40 C 10 -14 6 2 6 2 Z", fill: "#c23b3b", stroke: "#7a1f1f", "stroke-width": 1 }));
+  g.appendChild(ccv2NavidadEl("path", { d: "M -16 2 C -10 -8 2 -6 6 2 Z", fill: "#7a1f1f", opacity: "0.5" }));
+  g.appendChild(ccv2NavidadEl("ellipse", { cx: -5, cy: 3, rx: 13, ry: 5.5, fill: "#f4f1ea", stroke: "#d8d2c4", "stroke-width": 0.6 }));
+  g.appendChild(ccv2NavidadEl("circle", { cx: 26, cy: -40, r: 6.5, fill: "#f4f1ea", stroke: "#d8d2c4", "stroke-width": 0.6 }));
+  svg.appendChild(g);
+}
+function decorarClubCardNavidad() {
+  document.querySelectorAll(".ccv2-card--front:not(.ccv2-navidad-listo)").forEach((card) => {
+    card.classList.add("ccv2-navidad-listo");
+    const svg = ccv2NavidadEl("svg", { class: "ccv2-navidad", viewBox: "0 0 500 315", preserveAspectRatio: "none", "aria-hidden": "true" });
+    ccv2NavidadRama(svg, -6, -6, 250, 32, 506, -6, 9, 7);
+    ccv2NavidadRama(svg, -6, 321, 250, 286, 506, 321, 9, 7);
+    ccv2NavidadRama(svg, -6, -6, 30, 158, -6, 321, 6, 7);
+    ccv2NavidadRama(svg, 506, -6, 470, 158, 506, 321, 6, 7);
+    ccv2NavidadGorro(svg, 252, 128, 1.05, -18);
+    card.appendChild(svg);
+  });
+}
+
 /* ---------- Modal compartido de ClubCard (una sola tarjeta, misma altura siempre) ---------- */
 function crearModalClubCard() {
   if (document.getElementById('cc-modal-ov')) return;
@@ -378,6 +433,7 @@ function crearModalClubCard() {
       </div>
     </div>`);
   if (window.lucide) lucide.createIcons();
+  decorarClubCardNavidad();
 
   const ov = document.getElementById('cc-modal-ov');
   const cerrar = () => ov.classList.remove('is-open');

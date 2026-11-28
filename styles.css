@@ -912,6 +912,13 @@ a { color: inherit; text-decoration: none; }
 .ccv2--basica .ccv2-card { background: radial-gradient(120% 140% at 50% 0%, #454b4e 0%, #292d2f 60%, #121415 100%); box-shadow: 0 24px 48px -20px rgba(0,0,0,.5), 0 0 0 1px rgba(200,206,212,.22), inset 0 0 60px rgba(200,206,212,.05); }
 .ccv2--premium .ccv2-card { background: radial-gradient(120% 140% at 50% 0%, #EAB749 0%, #8a6a28 55%, #4a3812 100%); box-shadow: 0 20px 40px -22px rgba(0,0,0,.3), 0 0 0 1px rgba(234,183,73,.45), inset 0 0 60px rgba(234,183,73,.1); }
 
+/* Decoración navideña (temporal) -- copia del bloque equivalente en
+   estilos.css (ver nota ahí). */
+.ccv2-navidad { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+@keyframes ccv2NavidadTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.ccv2-navidad__luz { animation: ccv2NavidadTwinkle 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ccv2-navidad__luz { animation: none; } }
+
 /* ============================================================
    FOOTER
    ============================================================ */
