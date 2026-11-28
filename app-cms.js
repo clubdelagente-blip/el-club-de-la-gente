@@ -393,9 +393,9 @@ function decorarClubCardNavidad() {
     ccv2NavidadRama(svg, -6, 321, 250, 286, 506, 321, 9, 7);
     ccv2NavidadRama(svg, -6, -6, 30, 158, -6, 321, 6, 7);
     ccv2NavidadRama(svg, 506, -6, 470, 158, 506, 321, 6, 7);
-    // En la punta de la "L" de "LA" (segunda línea del logo apilado
-    // "EL / CLUB DE LA / GENTE", logo-club.png) -- no en el centro del logo.
-    ccv2NavidadGorro(svg, 297, 122, 0.6, -20);
+    // Sobre el pico de la "A" de "LA" (última letra, segunda línea del logo
+    // apilado "EL / CLUB DE LA / GENTE", logo-club.png).
+    ccv2NavidadGorro(svg, 313, 118, 0.6, -15);
     card.appendChild(svg);
   });
 }
