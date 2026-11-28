@@ -285,7 +285,7 @@ function decorarClubCardNavidad() {
     ccv2NavidadRama(svg, 506, -6, 470, 158, 506, 321, 6, 7);
     // Sobre el pico de la "A" de "LA" (última letra, segunda línea del logo
     // apilado "EL / CLUB DE LA / GENTE", logo-club.png).
-    ccv2NavidadGorro(svg, 320, 118, 0.6, -15);
+    ccv2NavidadGorro(svg, 320, 108, 0.6, -15);
     card.appendChild(svg);
   });
 }
