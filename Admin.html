@@ -537,6 +537,16 @@ async function cargarVentasReal(){
         <button class="ad-btn ad-btn--verde" id="vt-llave-save" style="align-self:flex-start">${ic('check')} Guardar llave</button>
       </div>
     </div>
+    <div style="font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(242,240,234,.4);margin:24px 0 10px">Ventas en la calle</div>
+    <div class="ad-set">
+      <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
+        <div>
+          <div style="font-weight:600;font-size:14px;margin-bottom:4px">🛍️ Venta manual</div>
+          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block">Para cuando vendes una membresía en persona -- crea (o activa) la cuenta ahí mismo, con el precio oficial, y le manda el WhatsApp de bienvenida.</label>
+        </div>
+        <button class="ad-btn ad-btn--verde" id="vt-venta-manual" style="align-self:flex-start">${ic('shopping-bag')} Venta manual</button>
+      </div>
+    </div>
     <div style="font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(242,240,234,.4);margin:24px 0 10px">Crecimiento</div>
     <div class="ad-set">
       <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
@@ -3993,6 +4003,63 @@ document.addEventListener('DOMContentLoaded',async()=>{
       btn.disabled=false;
       if(error){toast('Error guardando la llave: '+error.message);console.error('Error guardando club_llave_pago:',error);return;}
       toast('Llave guardada ✓');
+      return;
+    }
+    if(e.target.closest('#vt-venta-manual')){
+      const{data:planesVenta}=await supabase.from('planes').select('slug,tag,precio_texto').in('slug',['basica','premium']);
+      const precioTxt=(slug)=>planesVenta?.find(p=>p.slug===slug)?.precio_texto||(slug==='premium'?'$19.900':'$9.900');
+      abrirModal('🛍️ Venta manual','Crea o activa la cuenta con el precio oficial del plan y le manda el WhatsApp de bienvenida.',`
+        <div class="ad-field"><label>Nombre completo</label><input id="vm-nombre" type="text" placeholder="Ej: María Pérez"></div>
+        <div class="ad-field"><label>WhatsApp (10 dígitos, sin indicativo)</label><input id="vm-whatsapp" type="tel" placeholder="Ej: 3001234567"></div>
+        <div class="ad-field"><label>Fecha de nacimiento</label><input id="vm-fecha-nacimiento" type="date"></div>
+        <div class="ad-field"><label>Plan</label>
+          <div style="display:flex;gap:10px">
+            <label style="flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);cursor:pointer"><input type="radio" name="vm-plan" value="basica" checked style="width:auto"> Básica · ${esc(precioTxt('basica'))}</label>
+            <label style="flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);cursor:pointer"><input type="radio" name="vm-plan" value="premium" style="width:auto"> Premium · ${esc(precioTxt('premium'))}</label>
+          </div>
+        </div>
+        <div class="ad-field"><label>Pago</label>
+          <div style="display:flex;gap:10px">
+            <label style="flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);cursor:pointer"><input type="radio" name="vm-pago" value="efectivo" checked style="width:auto"> Efectivo</label>
+            <label style="flex:1;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);cursor:pointer"><input type="radio" name="vm-pago" value="transferencia" style="width:auto"> Transferencia</label>
+          </div>
+        </div>
+        <div class="ad-field" id="vm-comprobante-wrap" style="display:none"><label>Foto del comprobante</label><input id="vm-comprobante" type="file" accept="image/*"></div>
+        <button class="btn btn--primario" id="vm-enviar" style="margin-top:8px;width:100%">Crear cuenta</button>
+      `);
+      setTimeout(()=>{
+        document.querySelectorAll('input[name="vm-pago"]').forEach(r=>r.addEventListener('change',()=>{
+          const wrap=$('#vm-comprobante-wrap');if(wrap)wrap.style.display=$('input[name="vm-pago"]:checked')?.value==='transferencia'?'block':'none';
+        }));
+      },0);
+      return;
+    }
+    if(e.target.closest('#vm-enviar')){
+      const btn=e.target.closest('#vm-enviar');
+      const nombre=$('#vm-nombre')?.value.trim();
+      const whatsapp=$('#vm-whatsapp')?.value.trim();
+      const fecha_nacimiento=$('#vm-fecha-nacimiento')?.value||null;
+      const plan=$('input[name="vm-plan"]:checked')?.value;
+      const metodo_pago=$('input[name="vm-pago"]:checked')?.value;
+      const comprobanteFile=$('#vm-comprobante')?.files?.[0];
+      if(!nombre||!whatsapp){toast('Completa nombre y WhatsApp');return;}
+      if(!fecha_nacimiento){toast('Falta la fecha de nacimiento');return;}
+      if(metodo_pago==='transferencia'&&!comprobanteFile){toast('Sube la foto del comprobante');return;}
+      btn.disabled=true;btn.textContent='Creando…';
+      try{
+        let comprobante_url=null;
+        if(comprobanteFile)comprobante_url=await subirImagen(comprobanteFile);
+        const{data:sesion}=await supabase.auth.getSession();
+        const r=await fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/vender-membresia-manual',{
+          method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(sesion?.session?.access_token||'')},
+          body:JSON.stringify({nombre,whatsapp,fecha_nacimiento,plan,metodo_pago,comprobante_url}),
+        });
+        const j=await r.json().catch(()=>({}));
+        if(!r.ok){toast('Error: '+(j.error||r.status));btn.disabled=false;btn.textContent='Crear cuenta';return;}
+        window.cerrarModal?.();
+        toast(j.nuevo?'Cuenta creada y membresía activada ✓':'Membresía activada en la cuenta existente ✓');
+        cargarVentasReal();
+      }catch(err){toast('Error de red: '+err.message);btn.disabled=false;btn.textContent='Crear cuenta';}
       return;
     }
     if(e.target.closest('#vt-regalar-vitalicia')){
