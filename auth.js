@@ -110,28 +110,15 @@ async function restaurarPendingPago() {
   }
 }
 
-// Precio de Black Friday -- SOLO para el primer pago de un miembro NUEVO
-// (este archivo). Se autoexpira solo -- después de esa fecha vuelve al
-// precio de la tabla "planes" sin que haya que cambiar nada a mano.
-const BLACK_FRIDAY_HASTA = new Date("2026-12-01T00:00:00-05:00"); // fin del 30-nov, hora Colombia
-const PRECIOS_BLACK_FRIDAY = {
-  basica: { precio: 7900, precio_texto: "$7.900" },
-  premium: { precio: 14900, precio_texto: "$14.900" },
-};
-
-// FOMO: quien se registre durante Black Friday se queda con este precio fijo
-// DE POR VIDA desde el segundo mes en adelante (el primero ya tiene su propio
-// precio especial de arriba) -- se guarda en el perfil del miembro
-// (bf_plan_renovacion/bf_precio_renovacion) y lo respeta checkout.js en cada
-// renovación futura, sin fecha de vencimiento para ese beneficio ya ganado.
-const PRECIO_FIJO_RENOVACION_BF = { basica: 9900, premium: 19900 };
-
+// La promo de Black Friday (primer mes con descuento + precio fijo de
+// renovación) ya terminó y no vuelve -- el usuario decidió dejar $9.900/
+// $19.900 como el precio normal de Básica/Premium para siempre (2026-12-01).
+// Ese precio ya vive en la tabla "planes", así que este archivo no necesita
+// ningún precio especial ni fecha límite -- cargarPlanPago() vuelve a ser
+// un simple select.
 async function cargarPlanPago(slug) {
   const { data } = await supabase.from("planes").select("*").eq("slug", slug).maybeSingle();
-  if (!data) return null;
-  const promo = PRECIOS_BLACK_FRIDAY[slug];
-  if (promo && Date.now() < BLACK_FRIDAY_HASTA.getTime()) return { ...data, ...promo };
-  return data;
+  return data || null;
 }
 async function cargarLlavePago() {
   const { data } = await supabase.from("configuracion").select("valor").eq("clave", "club_llave_pago").maybeSingle();
@@ -167,11 +154,8 @@ function ppAvanzar(completado, siguiente) {
   }
 }
 function mostrarPagoPrevio(plan) {
-  const esBlackFriday = !!PRECIOS_BLACK_FRIDAY[plan.slug] && Date.now() < BLACK_FRIDAY_HASTA.getTime();
   $("#pp-title").textContent = `Paga tu membresía ${plan.tag || plan.nombre}.`;
-  $("#pp-sub").textContent = esBlackFriday
-    ? `Precio especial de Black Friday en tu primer mes de ${plan.tag || plan.nombre} — válido hasta el 30 de noviembre.`
-    : `Vas a pagar tu membresía ${plan.tag || plan.nombre}.`;
+  $("#pp-sub").textContent = `Vas a pagar tu membresía ${plan.tag || plan.nombre}.`;
   $("#pp-monto").textContent = new Intl.NumberFormat("es-CO").format(Number(plan.precio)) + " COP";
   $("#pp-llave").value = "Cargando…";
   resetPagoPrevioPasos();
@@ -826,17 +810,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             localStorage.removeItem("ecdlg_ref");
           }
         }
-        // Si está pagando una membresía durante Black Friday, además del
-        // precio especial del primer mes (arriba) se le deja marcado un
-        // precio fijo durante UN AÑO (no de por vida) para sus renovaciones
-        // desde el mes 2 -- checkout.js lo revisa, y respeta la fecha límite,
-        // cada vez que esta persona renueve.
-        const esPagoBlackFriday = pendingPago
-          && PRECIO_FIJO_RENOVACION_BF[pendingPago.plan]
-          && Date.now() < BLACK_FRIDAY_HASTA.getTime();
-        const unAnioDespues = new Date();
-        unAnioDespues.setFullYear(unAnioDespues.getFullYear() + 1);
-
         const { error: perfError } = await supabase.from("perfiles").upsert({
           id: data.user.id,
           nombre,
@@ -846,11 +819,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           plan: "gratis",
           mision: mision || null,
           referido_por: refPor,
-          ...(esPagoBlackFriday ? {
-            bf_plan_renovacion: pendingPago.plan,
-            bf_precio_renovacion: PRECIO_FIJO_RENOVACION_BF[pendingPago.plan],
-            bf_precio_renovacion_hasta: unAnioDespues.toISOString(),
-          } : {}),
         });
         if (perfError) {
           console.error("Error guardando perfil:", perfError);
