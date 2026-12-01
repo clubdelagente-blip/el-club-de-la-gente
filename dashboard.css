@@ -253,14 +253,28 @@
 #promo-dia-grid .aliado-mini__antes { color: rgba(255,255,255,.55); }
 .aliado-mini__pct { margin-left: auto; font-family: var(--display); font-size: 26px; font-weight: 600; color: var(--verde); text-align: right; line-height: 1.05; }
 
-/* Tarjetas de "Mis sellos": fondo oscuro para que se diferencien del resto
-   de tarjetas claras del dashboard. */
-#sellos-grid .aliado-mini { background: var(--negro); border-color: var(--negro); }
-#sellos-grid .aliado-mini:hover { background: #0a2a28; border-color: #0a2a28; }
-#sellos-grid .aliado-mini__ic { background: rgba(241,247,246,.12); color: var(--crema-en-negro); }
-#sellos-grid .aliado-mini__name { color: var(--crema-en-negro); }
-#sellos-grid .aliado-mini__cat { color: rgba(241,247,246,.6); }
-#sellos-grid .aliado-mini__pct { color: var(--verde-claro); }
+/* "Mis sellos" -- misma tarjeta de tarjeta-de-sellos que ya usa Carta.html
+   (.carta-sellos-card en carta.css, duplicada acá a propósito: Perfil.html
+   no carga carta.css). Grilla de círculos con el logo del aliado en gris
+   mientras no tiene sello, a color apenas se llena -- y a diferencia de
+   Carta.html (que solo muestra el negocio que se está viendo), acá se
+   pinta una tarjeta por cada aliado con sellos activos, tenga el miembro
+   sellos ahí o no, para que sirva de incentivo aunque todavía no haya
+   comprado nada. */
+#sellos-grid { display: flex; flex-direction: column; gap: 14px; }
+.carta-sellos-card { border-radius: 18px; padding: 20px 18px 16px; background: linear-gradient(160deg, var(--verde) 0%, #063324 100%); color: #fff; }
+.carta-sellos-card__negocio { font-family: var(--display); font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+.carta-sellos-card__grid { display: grid; gap: 10px; margin-bottom: 16px; }
+.carta-sellos-card__sello { aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.12); border: 1.5px solid rgba(255,255,255,.3); overflow: hidden; }
+.carta-sellos-card__sello svg { width: 17px; height: 17px; color: #fff; opacity: .4; }
+.carta-sellos-card__sello.is-on { background: #fff; border-color: #fff; }
+.carta-sellos-card__sello.is-on svg { color: var(--verde); opacity: 1; }
+.carta-sellos-card__sello img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .35; filter: grayscale(.4); }
+.carta-sellos-card__sello.is-on img { opacity: 1; filter: none; }
+.carta-sellos-card__pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-top: 1px solid rgba(255,255,255,.22); padding-top: 12px; }
+.carta-sellos-card__n { font-family: var(--display); font-size: 26px; font-weight: 700; display: block; line-height: 1; }
+.carta-sellos-card__label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.carta-perfil-premio { font-size: 12px; color: #fff; opacity: .9; margin: 0; line-height: 1.5; text-align: right; max-width: 170px; }
 
 /* Promoción del día: fondo verde oscuro (ver Perfil.html), filas en blanco
    translúcido para que se lean bien encima del degradado. */

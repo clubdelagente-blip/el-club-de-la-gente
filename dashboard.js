@@ -753,23 +753,27 @@ function prepararCamposConocidos(perfil) {
    inflar: se derivan de cuántos "descuentos" tiene el miembro en ese aliado
    DESPUÉS de su último canje (mismo criterio que usa Verificar.html del lado
    del aliado). */
+// Mismo diseño de tarjeta-de-sellos que ya usa Carta.html (grilla de
+// círculos con el logo del aliado, en gris hasta que se llenan) -- pero acá
+// se pinta UNA tarjeta por cada aliado con sellos activos en el Club,
+// tenga el miembro sellos ahí o no, a propósito: sirve de incentivo para
+// ir a comprar, no solo de registro de lo que ya compró.
 async function cargarSellos() {
   const wrap = document.getElementById("sellos-grid");
   if (!wrap || !_miembroId) return;
 
-  const [{ data: descuentos }, { data: canjes }] = await Promise.all([
+  const [{ data: aliados }, { data: descuentos }, { data: canjes }] = await Promise.all([
+    supabase.from("aliados_publico")
+      .select("id, nombre, imagen_url, sellos_activo, sellos_meta, sellos_premio_tipo, sellos_premio_desc")
+      .eq("sellos_activo", true).eq("activo", true).eq("contaclub_standalone", false),
     supabase.from("descuentos").select("aliado_id, created_at").eq("miembro_id", _miembroId).not("aliado_id", "is", null),
     supabase.from("sellos_canjes").select("aliado_id, created_at").eq("miembro_id", _miembroId),
   ]);
 
-  const idsAliados = [...new Set((descuentos || []).map(d => d.aliado_id))];
-  const sinSellos = `<p style="text-align:center;padding:40px 20px;color:var(--tinta-60)">Aún no tienes sellos — usa tus descuentos en aliados con tarjeta de sellos para empezar a sumar.</p>`;
-  if (!idsAliados.length) { wrap.innerHTML = sinSellos; return; }
-
-  const { data: aliados } = await supabase.from("aliados_publico")
-    .select("id, nombre, imagen_url, sellos_activo, sellos_meta, sellos_premio_tipo, sellos_premio_desc")
-    .in("id", idsAliados).eq("sellos_activo", true);
-  if (!aliados?.length) { wrap.innerHTML = sinSellos; return; }
+  if (!aliados?.length) {
+    wrap.innerHTML = `<p style="text-align:center;padding:40px 20px;color:var(--tinta-60)">Todavía ningún aliado tiene tarjeta de sellos activa -- vuelve pronto.</p>`;
+    return;
+  }
 
   const ultimoCanjePorAliado = {};
   (canjes || []).forEach(c => {
@@ -781,24 +785,25 @@ async function cargarSellos() {
     const desde = ultimoCanjePorAliado[a.id];
     const sellosActuales = (descuentos || []).filter(d => d.aliado_id === a.id && (!desde || new Date(d.created_at) > new Date(desde))).length;
     return { ...a, sellosActuales };
-  }).filter(a => a.sellosActuales > 0);
+  }).sort((a, b) => b.sellosActuales - a.sellosActuales); // las más avanzadas primero -- más incentivo para terminarlas
 
-  if (!tarjetas.length) { wrap.innerHTML = sinSellos; return; }
+  const iconoCheck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 
   wrap.innerHTML = tarjetas.map(a => {
     const meta = a.sellos_meta || 10;
     const completo = a.sellosActuales >= meta;
     const premio = a.sellos_premio_desc || (a.sellos_premio_tipo === "gratis" ? "Gratis" : "Descuento");
+    const contenidoSello = a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="">` : iconoCheck;
+    const cols = Math.min(meta, 5);
+    const grid = Array.from({ length: meta }, (_, i) => `<div class="carta-sellos-card__sello${i < a.sellosActuales ? " is-on" : ""}">${contenidoSello}</div>`).join("");
     return `
-    <a class="aliado-mini" href="Directorio.html?abrir=${a.id}">
-      ${a.imagen_url
-        ? `<img class="aliado-mini__ic" src="${esc(a.imagen_url)}" alt="" style="object-fit:cover">`
-        : `<span class="aliado-mini__ic">${ic("stamp")}</span>`}
-      <span>
-        <span class="aliado-mini__name">${esc(a.nombre)}</span><br>
-        <span class="aliado-mini__cat">${completo ? "¡Listo para canjear! 🎉" : `Premio: ${esc(premio)}`}</span>
-      </span>
-      <span class="aliado-mini__pct" style="${completo ? "color:#b45309" : ""}">${a.sellosActuales}/${meta}</span>
+    <a class="carta-sellos-card" href="Directorio.html?abrir=${a.id}" style="text-decoration:none;display:block">
+      <div class="carta-sellos-card__negocio">${esc(a.nombre)}</div>
+      <div class="carta-sellos-card__grid" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
+      <div class="carta-sellos-card__pie">
+        <div><span class="carta-sellos-card__n">${a.sellosActuales}</span><span class="carta-sellos-card__label">de ${meta} sellos</span></div>
+        <p class="carta-perfil-premio">${completo ? `🎉 ¡Listo! Premio: ${esc(premio)}` : `Premio: ${esc(premio)}`}</p>
+      </div>
     </a>`;
   }).join("");
 
