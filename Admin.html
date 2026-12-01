@@ -486,6 +486,11 @@ async function cargarVentasReal(){
   const proyeccion=ingresosMes*12;
 
   $("#p-ventas").innerHTML=`
+    <div class="ad-toolbar" style="flex-wrap:wrap;gap:8px;margin-bottom:20px">
+      <button class="ad-btn ad-btn--verde" id="vt-atajo-venta">${ic('shopping-bag')} Venta manual</button>
+      <button class="ad-btn ad-btn--verde" id="vt-atajo-vitalicia">${ic('gift')} Regalar Vitalicia</button>
+      <button class="ad-btn" id="vt-atajo-llave">${ic('key')} Configurar llave de pago</button>
+    </div>
     ${_ventasSolicitudes.length?`
     <div class="ad-toolbar"><div class="ad-card__title">Solicitudes pendientes de aprobación</div><div class="ad-spacer"></div></div>
     <div class="ad-table-wrap" style="margin-bottom:24px">
@@ -4005,7 +4010,13 @@ document.addEventListener('DOMContentLoaded',async()=>{
       toast('Llave guardada ✓');
       return;
     }
-    if(e.target.closest('#vt-venta-manual')){
+    if(e.target.closest('#vt-atajo-llave')){
+      const campo=$('#vt-llave');
+      campo?.scrollIntoView({behavior:'smooth',block:'center'});
+      setTimeout(()=>campo?.focus(),300);
+      return;
+    }
+    if(e.target.closest('#vt-venta-manual, #vt-atajo-venta')){
       const{data:planesVenta}=await supabase.from('planes').select('slug,tag,precio_texto').in('slug',['basica','premium']);
       const precioTxt=(slug)=>planesVenta?.find(p=>p.slug===slug)?.precio_texto||(slug==='premium'?'$19.900':'$9.900');
       abrirModal('🛍️ Venta manual','Crea o activa la cuenta con el precio oficial del plan y le manda el WhatsApp de bienvenida.',`
@@ -4062,7 +4073,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       }catch(err){toast('Error de red: '+err.message);btn.disabled=false;btn.textContent='Crear cuenta';}
       return;
     }
-    if(e.target.closest('#vt-regalar-vitalicia')){
+    if(e.target.closest('#vt-regalar-vitalicia, #vt-atajo-vitalicia')){
       abrirModal('🎁 Regalar membresía Vitalicia','Crea o sube la cuenta a Vitalicia y le manda el WhatsApp de bienvenida solo.',`
         <div class="ad-field"><label>Nombre completo</label><input id="rv-nombre" type="text" placeholder="Ej: María Pérez"></div>
         <div class="ad-field"><label>WhatsApp (10 dígitos, sin indicativo)</label><input id="rv-whatsapp" type="tel" placeholder="Ej: 3001234567"></div>
