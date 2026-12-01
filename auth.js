@@ -61,6 +61,55 @@ function avisarRevisionManual(waDigits, primerNombre, planLabel) {
 let pendingPago = null;     // { plan, precio, planLabel, file }
 let pagoPrevioState = null; // fila de "planes" validada para ?comprar=1
 
+// BUG REAL (2026-12-01): "pendingPago" solo vivía en memoria -- si el
+// celular recargaba la pestaña mientras la persona salía a buscar la foto
+// del comprobante (pasa seguido: Safari/Chrome en Android a veces mata la
+// pestaña en segundo plano por memoria), "pendingPago" quedaba en null sin
+// avisar nada, y al terminar de registrarse se creaba una cuenta Gratis
+// normal, SIN ninguna solicitud de membresía -- ni pendiente ni rechazada,
+// simplemente nunca existió. Así es como alguien "pagó, mandó el
+// comprobante" pero le quedó la cuenta en Gratis. Ahora se guarda también
+// en sessionStorage (comprimido primero, nunca el original pesado) y se
+// restaura solo al cargar la página si sigue ahí.
+const PENDING_PAGO_KEY = "ecdlg_pendingPago";
+function fileABase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+async function base64AFile(dataUrl, fileName) {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return new File([blob], fileName, { type: blob.type });
+}
+async function persistirPendingPago() {
+  if (!pendingPago) { try { sessionStorage.removeItem(PENDING_PAGO_KEY); } catch {} return; }
+  try {
+    const fileBase64 = await fileABase64(pendingPago.file);
+    sessionStorage.setItem(PENDING_PAGO_KEY, JSON.stringify({
+      plan: pendingPago.plan, precio: pendingPago.precio, planLabel: pendingPago.planLabel,
+      fileName: pendingPago.file.name, fileBase64,
+    }));
+  } catch (e) { console.error("No se pudo guardar el comprobante pendiente en sessionStorage:", e); }
+}
+async function restaurarPendingPago() {
+  let guardado;
+  try { guardado = JSON.parse(sessionStorage.getItem(PENDING_PAGO_KEY) || "null"); } catch { guardado = null; }
+  if (!guardado) return false;
+  try {
+    const file = await base64AFile(guardado.fileBase64, guardado.fileName);
+    pendingPago = { plan: guardado.plan, precio: guardado.precio, planLabel: guardado.planLabel, file };
+    return true;
+  } catch (e) {
+    console.error("No se pudo restaurar el comprobante pendiente:", e);
+    try { sessionStorage.removeItem(PENDING_PAGO_KEY); } catch {}
+    return false;
+  }
+}
+
 // Precio de Black Friday -- SOLO para el primer pago de un miembro NUEVO
 // (este archivo). Se autoexpira solo -- después de esa fecha vuelve al
 // precio de la tabla "planes" sin que haya que cambiar nada a mano.
@@ -400,6 +449,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  // Si la pestaña se recargó con un comprobante ya adjunto (ver nota del
+  // bug real de 2026-12-01 junto a "pendingPago"), se restaura acá -- pisa
+  // lo que haya decidido el bloque de arriba, porque la persona ya estaba a
+  // mitad del registro con su pago listo, no en el paso 1.
+  if (await restaurarPendingPago()) {
+    setTab("registro");
+    elegirRol("miembro");
+    const aviso = $("#reg-pago-aviso");
+    if (aviso) {
+      aviso.hidden = false;
+      aviso.textContent = `Tu comprobante de ${pendingPago.planLabel} quedó listo — solo falta crear tu cuenta.`;
+    }
+  }
+
   // Tabs
   $$(".auth-tab").forEach(t => t.addEventListener("click", () => setTab(t.dataset.tab)));
   $$("[data-goto]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.goto)));
@@ -446,15 +509,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#pp-comprobante")?.addEventListener("change", () => {
     if ($("#pp-comprobante")?.files?.[0]) ppAvanzar(3, 4);
   });
-  $("#pp-continuar")?.addEventListener("click", () => {
+  $("#pp-continuar")?.addEventListener("click", async () => {
     const file = $("#pp-comprobante")?.files?.[0];
     if (!file) { alert("Sube el comprobante de pago"); return; }
+    // Comprimir YA (no solo al subirlo) -- lo que queda en memoria/sessionStorage
+    // durante el resto del registro es liviano, nunca la foto original pesada.
+    const fileComprimido = await comprimirImagen(file).catch(() => file);
     pendingPago = {
       plan: pagoPrevioState.slug,
       precio: Number(pagoPrevioState.precio),
       planLabel: pagoPrevioState.tag || pagoPrevioState.nombre || pagoPrevioState.slug,
-      file,
+      file: fileComprimido,
     };
+    persistirPendingPago(); // sobrevive a una recarga de la pestaña (ver nota arriba)
     setTab("registro");
     elegirRol("miembro"); // pagar ya implica "miembro" -- se salta el selector de rol
     const aviso = $("#reg-pago-aviso");
@@ -466,6 +533,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("#pp-omitir")?.addEventListener("click", () => {
     pendingPago = null;
+    persistirPendingPago();
     setTab("registro");
     elegirRol("miembro");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -828,6 +896,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (solErr) throw solErr;
         pagoPendienteOk = true;
         pendingPago = null;
+        try { sessionStorage.removeItem(PENDING_PAGO_KEY); } catch {}
         fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
