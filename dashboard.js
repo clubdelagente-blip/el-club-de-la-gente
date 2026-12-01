@@ -789,23 +789,51 @@ async function cargarSellos() {
 
   const iconoCheck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 
-  wrap.innerHTML = tarjetas.map(a => {
+  // Cerrada por defecto -- lo primero que se ve es el logo, el nombre y el
+  // premio (bien llamativo, para que dé ganas de ir a comprar), y un botón
+  // chiquito "Ver mis sellos" despliega la grilla de círculos debajo.
+  wrap.innerHTML = tarjetas.map((a, i) => {
     const meta = a.sellos_meta || 10;
     const completo = a.sellosActuales >= meta;
     const premio = a.sellos_premio_desc || (a.sellos_premio_tipo === "gratis" ? "Gratis" : "Descuento");
     const contenidoSello = a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="">` : iconoCheck;
     const cols = Math.min(meta, 5);
-    const grid = Array.from({ length: meta }, (_, i) => `<div class="carta-sellos-card__sello${i < a.sellosActuales ? " is-on" : ""}">${contenidoSello}</div>`).join("");
+    const grid = Array.from({ length: meta }, (_, j) => `<div class="carta-sellos-card__sello${j < a.sellosActuales ? " is-on" : ""}">${contenidoSello}</div>`).join("");
+    const logoHtml = a.imagen_url
+      ? `<img class="carta-sellos-card__logo" src="${esc(a.imagen_url)}" alt="">`
+      : `<span class="carta-sellos-card__logo carta-sellos-card__logo--vacio">${ic("store")}</span>`;
     return `
-    <a class="carta-sellos-card" href="Directorio.html?abrir=${a.id}" style="text-decoration:none;display:block">
-      <div class="carta-sellos-card__negocio">${esc(a.nombre)}</div>
-      <div class="carta-sellos-card__grid" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
-      <div class="carta-sellos-card__pie">
-        <div><span class="carta-sellos-card__n">${a.sellosActuales}</span><span class="carta-sellos-card__label">de ${meta} sellos</span></div>
-        <p class="carta-perfil-premio">${completo ? `🎉 ¡Listo! Premio: ${esc(premio)}` : `Premio: ${esc(premio)}`}</p>
+    <div class="carta-sellos-card">
+      <button type="button" class="carta-sellos-card__cabecera" data-sellos-toggle="${i}" aria-expanded="false">
+        ${logoHtml}
+        <div class="carta-sellos-card__cabecera-txt">
+          <div class="carta-sellos-card__negocio">${esc(a.nombre)}</div>
+          <div class="carta-sellos-card__premio-destacado">${completo ? "🎉 ¡Listo para canjear!" : `🎁 ${esc(premio)}`}</div>
+        </div>
+        <span class="carta-sellos-card__ver">Ver mis sellos ${ic("chevron-down")}</span>
+      </button>
+      <div class="carta-sellos-card__detalle" id="sellos-detalle-${i}" hidden>
+        <div class="carta-sellos-card__grid" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
+        <div class="carta-sellos-card__pie">
+          <span class="carta-sellos-card__n">${a.sellosActuales}</span><span class="carta-sellos-card__label">de ${meta} sellos</span>
+        </div>
       </div>
-    </a>`;
+    </div>`;
   }).join("");
+
+  wrap.querySelectorAll("[data-sellos-toggle]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const detalle = document.getElementById(`sellos-detalle-${btn.dataset.sellosToggle}`);
+      if (!detalle) return;
+      const vaAAbrir = detalle.hidden;
+      detalle.hidden = !vaAAbrir;
+      btn.setAttribute("aria-expanded", String(vaAAbrir));
+      btn.classList.toggle("is-abierto", vaAAbrir);
+      const verSpan = btn.querySelector(".carta-sellos-card__ver");
+      if (verSpan) verSpan.innerHTML = vaAAbrir ? `Ocultar ${ic("chevron-up")}` : `Ver mis sellos ${ic("chevron-down")}`;
+      if (window.lucide) lucide.createIcons();
+    });
+  });
 
   if (window.lucide) lucide.createIcons();
 }

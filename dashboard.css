@@ -262,19 +262,32 @@
    sellos ahí o no, para que sirva de incentivo aunque todavía no haya
    comprado nada. */
 #sellos-grid { display: flex; flex-direction: column; gap: 14px; }
-.carta-sellos-card { border-radius: 18px; padding: 20px 18px 16px; background: linear-gradient(160deg, var(--verde) 0%, #063324 100%); color: #fff; }
-.carta-sellos-card__negocio { font-family: var(--display); font-size: 18px; font-weight: 700; margin-bottom: 16px; }
-.carta-sellos-card__grid { display: grid; gap: 10px; margin-bottom: 16px; }
+.carta-sellos-card { border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, var(--verde) 0%, #063324 100%); color: #fff; }
+
+/* Cabecera siempre visible -- logo + nombre + premio llamativo + botón
+   chiquito "Ver mis sellos" que despliega la grilla de abajo. */
+.carta-sellos-card__cabecera { width: 100%; display: flex; align-items: center; gap: 13px; padding: 16px 18px; background: none; border: none; font-family: inherit; text-align: left; cursor: pointer; color: inherit; }
+.carta-sellos-card__logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; flex: none; background: rgba(255,255,255,.14); border: 1.5px solid rgba(255,255,255,.35); }
+.carta-sellos-card__logo--vacio { display: flex; align-items: center; justify-content: center; }
+.carta-sellos-card__logo--vacio i { width: 20px; height: 20px; opacity: .7; }
+.carta-sellos-card__cabecera-txt { flex: 1; min-width: 0; }
+.carta-sellos-card__negocio { font-family: var(--display); font-size: 16.5px; font-weight: 700; line-height: 1.2; }
+.carta-sellos-card__premio-destacado { display: inline-block; margin-top: 5px; font-size: 12.5px; font-weight: 700; color: #063324; background: var(--verde-claro); padding: 4px 11px; border-radius: 100px; }
+.carta-sellos-card__ver { flex: none; display: flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.8); white-space: nowrap; }
+.carta-sellos-card__ver i { width: 14px; height: 14px; transition: transform .2s; }
+.carta-sellos-card__cabecera.is-abierto .carta-sellos-card__ver i { transform: rotate(180deg); }
+
+.carta-sellos-card__detalle { padding: 0 18px 18px; }
+.carta-sellos-card__grid { display: grid; gap: 10px; margin-bottom: 14px; }
 .carta-sellos-card__sello { aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.12); border: 1.5px solid rgba(255,255,255,.3); overflow: hidden; }
 .carta-sellos-card__sello svg { width: 17px; height: 17px; color: #fff; opacity: .4; }
 .carta-sellos-card__sello.is-on { background: #fff; border-color: #fff; }
 .carta-sellos-card__sello.is-on svg { color: var(--verde); opacity: 1; }
 .carta-sellos-card__sello img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .35; filter: grayscale(.4); }
 .carta-sellos-card__sello.is-on img { opacity: 1; filter: none; }
-.carta-sellos-card__pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-top: 1px solid rgba(255,255,255,.22); padding-top: 12px; }
-.carta-sellos-card__n { font-family: var(--display); font-size: 26px; font-weight: 700; display: block; line-height: 1; }
-.carta-sellos-card__label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
-.carta-perfil-premio { font-size: 12px; color: #fff; opacity: .9; margin: 0; line-height: 1.5; text-align: right; max-width: 170px; }
+.carta-sellos-card__pie { display: flex; align-items: baseline; gap: 6px; border-top: 1px solid rgba(255,255,255,.22); padding-top: 12px; }
+.carta-sellos-card__n { font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1; }
+.carta-sellos-card__label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
 
 /* Promoción del día: fondo verde oscuro (ver Perfil.html), filas en blanco
    translúcido para que se lean bien encima del degradado. */
