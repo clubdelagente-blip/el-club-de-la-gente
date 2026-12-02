@@ -1,12 +1,22 @@
 // validar-referidos — El Club de la Gente
 // Supabase Edge Function · JWT: OFF
-// Después de cada pago aprobado: si el nuevo miembro tiene referidor
-// y ese referidor ya acumuló 5 referidos activos → gana vitalicia.
-// Si el referidor está pagando un plan activo (básica/premium con
-// fecha_vencimiento futura), NO se le cambia el plan de inmediato -- eso
-// le cortaría el mes que ya pagó. Se marca vitalicia_pendiente=true y
-// revisar-membresias.ts la activa sola el día que ese mes termine.
-// Si no tiene plan pago activo (gratis/sin_plan), se activa de una vez.
+// Después de cada pago aprobado, revisa si el nuevo miembro tiene referidor
+// y le da sus premios reales:
+//
+// 1. Cada referido que llega a "activo" (básica/premium/vitalicia) por
+//    primera vez le da a SU referidor 1 mes gratis -- una sola vez por cada
+//    referido (si ese referido renueva después normalmente, no vuelve a
+//    disparar el premio; se marca con perfiles.referido_bonus_otorgado).
+//    Si el referidor está en Gratis/sin plan, se le activa Básica por ese
+//    mes. Si ya paga Básica o Premium, se le extiende SU MISMO plan un mes
+//    (nunca se le baja de categoría).
+// 2. Al llegar a 5 referidos activos (conteo en vivo, no depende de los
+//    premios ya entregados), sube a Vitalicia -- igual que antes.
+//
+// Si el referidor está pagando un plan activo con tiempo por delante, estos
+// premios NUNCA le cortan lo que ya pagó: se suman meses, o (para la
+// vitalicia) se marca pendiente y revisar-membresias.ts la activa sola el
+// día que ese tiempo pagado termine.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -21,10 +31,11 @@ Deno.serve(async (req: Request) => {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
-  // Buscar si este miembro tiene referidor
+  // Buscar si este miembro tiene referidor, y si ese referido ya le dio el
+  // mes gratis a su referidor antes (para no repetirlo en cada renovación).
   const { data: miembro, error: errMiembro } = await supabase
     .from("perfiles")
-    .select("referido_por")
+    .select("referido_por, referido_bonus_otorgado")
     .eq("id", miembro_id)
     .single();
 
@@ -34,7 +45,6 @@ Deno.serve(async (req: Request) => {
 
   const referidorId = miembro.referido_por;
 
-  // Verificar que el referidor no sea ya vitalicio (o ya esté en espera de serlo)
   const { data: referidor, error: errRef } = await supabase
     .from("perfiles")
     .select("plan, vitalicia_pendiente, fecha_vencimiento")
@@ -42,8 +52,80 @@ Deno.serve(async (req: Request) => {
     .single();
 
   if (errRef || !referidor) return new Response("Referidor no encontrado", { status: 200 });
+
+  // ---- 1. Mes gratis por ESTE referido (una sola vez por referido) ----
+  if (!miembro.referido_bonus_otorgado && referidor.plan !== "vitalicia") {
+    const hoy = new Date();
+    const vencActual = referidor.fecha_vencimiento ? new Date(referidor.fecha_vencimiento + "T00:00:00") : null;
+    const tienePlanPagoActivo = ["basica", "premium"].includes(referidor.plan as string) && vencActual !== null && vencActual > hoy;
+
+    const nuevoPlan = tienePlanPagoActivo ? (referidor.plan as string) : "basica";
+    const fechaBase = tienePlanPagoActivo ? (vencActual as Date) : hoy;
+    const nuevaFecha = new Date(fechaBase);
+    nuevaFecha.setMonth(nuevaFecha.getMonth() + 1);
+    const nuevaFechaStr = nuevaFecha.toISOString().split("T")[0];
+
+    // BUG REAL (2026-12-01): esta función lee "referidor.plan" UNA VEZ al
+    // principio y recién escribe 20+ líneas después -- si justo en ese
+    // intervalo un admin le regala Vitalicia a esta misma persona desde
+    // Admin > Ventas (ej. durante una jornada de ventas en la calle, con
+    // referidos y regalos pasando al tiempo), este UPDATE pisaba esa
+    // Vitalicia recién puesta con "basica" (el valor por defecto de la
+    // línea de arriba), usando el plan viejo que ya no era cierto. El
+    // ".neq('plan','vitalicia')" hace que el UPDATE revise el plan ACTUAL
+    // en la base de datos en el mismo instante de escribir, no el que se
+    // leyó al principio -- si para entonces ya es vitalicia, esta fila
+    // sencillamente no hace match y no se actualiza nada.
+    const { data: actualizado, error: errBono } = await supabase
+      .from("perfiles")
+      .update({ plan: nuevoPlan, fecha_vencimiento: nuevaFechaStr })
+      .eq("id", referidorId)
+      .neq("plan", "vitalicia")
+      .select("plan, fecha_vencimiento")
+      .maybeSingle();
+
+    if (errBono) {
+      console.error("Error dando el mes gratis por referido:", errBono);
+    } else if (!actualizado) {
+      // Se volvió Vitalicia justo en este instante (ver nota arriba) -- no
+      // se le pisa nada, y como ya tiene lo mejor posible, el referido
+      // igual se marca como "ya premiado" para no reintentar el mes gratis
+      // después.
+      referidor.plan = "vitalicia";
+      const { error: errMarcaVit } = await supabase
+        .from("perfiles")
+        .update({ referido_bonus_otorgado: true })
+        .eq("id", miembro_id);
+      if (errMarcaVit) console.error("Error marcando referido_bonus_otorgado (ya era vitalicia):", errMarcaVit);
+      console.log(`Referidor ${referidorId} ya era vitalicia al momento de dar el mes gratis -- no se tocó el plan.`);
+    } else {
+      // Reflejar el cambio en la variable local -- el chequeo de vitalicia
+      // de más abajo usa este mismo "referidor" y necesita ver el plan y la
+      // fecha ya actualizados, no los de antes del mes gratis.
+      referidor.plan = actualizado.plan;
+      referidor.fecha_vencimiento = actualizado.fecha_vencimiento;
+
+      const { error: errMarca } = await supabase
+        .from("perfiles")
+        .update({ referido_bonus_otorgado: true })
+        .eq("id", miembro_id);
+      if (errMarca) console.error("Error marcando referido_bonus_otorgado:", errMarca);
+
+      const fechaFmtBono = new Date(nuevaFechaStr + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+      const { error: notifBono } = await supabase.from("notificaciones_miembro").insert({
+        miembro_id: referidorId,
+        titulo: "¡Ganaste un mes gratis!",
+        cuerpo: `Por invitar a un nuevo miembro al Club, ganaste 1 mes gratis de tu membresía. Tu nueva fecha de vencimiento es el ${fechaFmtBono}.`,
+      });
+      if (notifBono) console.error("Error creando notificación de mes gratis:", notifBono);
+
+      console.log(`Mes gratis entregado a ${referidorId} por referido ${miembro_id} (nuevo vencimiento: ${nuevaFechaStr})`);
+    }
+  }
+
+  // ---- 2. Vitalicia a los 5 referidos activos (igual que antes) ----
   if (referidor.plan === "vitalicia" || referidor.vitalicia_pendiente) {
-    return new Response("Ya es vitalicio o ya está pendiente", { status: 200 });
+    return new Response("Mes gratis entregado (si aplicaba) -- ya es vitalicio o ya está pendiente", { status: 200 });
   }
 
   // Contar referidos activos del referidor (con fecha de creación -- se usa
@@ -64,7 +146,7 @@ Deno.serve(async (req: Request) => {
   const count = referidosActivos?.length ?? 0;
   console.log(`Referidor ${referidorId} tiene ${count} referidos activos`);
 
-  if (count < 5) return new Response("Aún no llega a 5", { status: 200 });
+  if (count < 5) return new Response("Mes gratis entregado (si aplicaba) -- aún no llega a 5 para la vitalicia", { status: 200 });
 
   // Días entre el referido más viejo y el más nuevo de este grupo -- NO
   // bloquea nada (la vitalicia se gana igual), solo deja una alerta para
@@ -81,15 +163,16 @@ Deno.serve(async (req: Request) => {
     if (errAlerta) console.error("Error creando alerta de referidos sospechosos:", errAlerta);
   }
 
-  // ¿Tiene un plan pago activo todavía corriendo? Si sí, no se le corta --
-  // se le marca como pendiente y revisar-membresias.ts la activa sola
-  // cuando ese mes pagado termine. Si no tiene nada pago activo
-  // (gratis/sin_plan), se activa de inmediato.
-  const hoy = new Date().toISOString().slice(0, 10);
-  const tienePlanPagoActivo = ["basica", "premium"].includes(referidor.plan) &&
-    referidor.fecha_vencimiento && referidor.fecha_vencimiento > hoy;
+  // ¿Tiene un plan pago activo todavía corriendo (incluyendo meses gratis ya
+  // ganados por referidos)? Si sí, no se le corta -- se le marca como
+  // pendiente y revisar-membresias.ts la activa sola cuando ese tiempo
+  // termine. Si no tiene nada pago activo (gratis/sin_plan), se activa de
+  // inmediato.
+  const hoy2 = new Date().toISOString().slice(0, 10);
+  const tienePlanPagoActivo2 = ["basica", "premium"].includes(referidor.plan as string) &&
+    referidor.fecha_vencimiento && (referidor.fecha_vencimiento as string) > hoy2;
 
-  if (tienePlanPagoActivo) {
+  if (tienePlanPagoActivo2) {
     const { error: errPendiente } = await supabase
       .from("perfiles")
       .update({ vitalicia_pendiente: true })
@@ -100,11 +183,11 @@ Deno.serve(async (req: Request) => {
       return new Response("Error", { status: 500 });
     }
 
-    const fechaFmt = new Date(referidor.fecha_vencimiento + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
+    const fechaFmt = new Date((referidor.fecha_vencimiento as string) + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
     const { error: notifErr } = await supabase.from("notificaciones_miembro").insert({
       miembro_id: referidorId,
       titulo: "¡Ya ganaste la membresía Vitalicia!",
-      cuerpo: `Por tus 5 referidos activos, ya ganaste la membresía Vitalicia. Primero completas el mes que ya pagaste y el ${fechaFmt} se activa sola, sin que tengas que pagar ni hacer nada.`,
+      cuerpo: `Por tus 5 referidos activos, ya ganaste la membresía Vitalicia. Primero completas el tiempo que ya tienes (incluyendo meses gratis ganados por referidos) y el ${fechaFmt} se activa sola, sin que tengas que pagar ni hacer nada.`,
     });
     if (notifErr) console.error("Error creando notificación de vitalicia pendiente:", notifErr);
 
@@ -123,12 +206,12 @@ Deno.serve(async (req: Request) => {
     return new Response("Error", { status: 500 });
   }
 
-  const { error: notifErr } = await supabase.from("notificaciones_miembro").insert({
+  const { error: notifErr2 } = await supabase.from("notificaciones_miembro").insert({
     miembro_id: referidorId,
     titulo: "¡Ganaste la membresía Vitalicia!",
     cuerpo: "Por tus 5 referidos activos, tu membresía ya quedó en Vitalicia — descuentos ilimitados para siempre, sin ningún costo.",
   });
-  if (notifErr) console.error("Error creando notificación de vitalicia:", notifErr);
+  if (notifErr2) console.error("Error creando notificación de vitalicia:", notifErr2);
 
   console.log(`Membresía vitalicia activada para ${referidorId}`);
 
