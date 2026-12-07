@@ -20,7 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=144">
   <link rel="stylesheet" href="estilos.css?v=23">
-  <link rel="stylesheet" href="dashboard.css?v=56">
+  <link rel="stylesheet" href="dashboard.css?v=57">
   <link rel="stylesheet" href="agente.css?v=2">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
@@ -60,8 +60,7 @@
           <li><button class="sb-link" data-panel="tienda"><i data-lucide="package"></i> Tienda <span class="sb-link__badge">Gratis</span></button></li>
           <li><button class="sb-link" data-panel="educacion"><i data-lucide="graduation-cap"></i> Educación <span class="sb-link__badge">Gratis</span></button></li>
           <li><button class="sb-link" data-panel="vacantes"><i data-lucide="briefcase"></i> Bolsa de trabajo <span class="sb-link__badge">Gratis</span></button></li>
-          <!-- Oculto por ahora -- Profesionales no está habilitado todavía (pedido del usuario, 2026-11-28). Panel y datos quedan intactos, solo se esconde el acceso. -->
-          <li hidden><button class="sb-link" data-panel="profesionales-club"><i data-lucide="briefcase-medical"></i> Profesionales <span class="sb-link__badge">Premium</span></button></li>
+          <li><button class="sb-link" data-panel="profesionales-club"><i data-lucide="briefcase-medical"></i> Profesionales <span class="sb-link__badge">Premium</span></button></li>
           <li><button class="sb-link" data-panel="descuentos"><i data-lucide="receipt"></i> Mis descuentos</button></li>
           <li><button class="sb-link" data-panel="sellos"><i data-lucide="stamp"></i> Mis sellos</button></li>
           <li><button class="sb-link" data-panel="agente"><i data-lucide="message-circle"></i> Mi Agente <span class="sb-link__badge">WhatsApp</span></button></li>
@@ -190,7 +189,7 @@
             <button class="sb-link" data-panel="descuentos" style="--cc:var(--verde-claro)"><span class="qa-ic"><i data-lucide="receipt"></i></span>Historial de descuentos</button>
             <button class="sb-link" data-panel="tienda" style="--cc:var(--verde-claro)"><span class="qa-ic"><i data-lucide="package"></i></span>Tienda</button>
             <button class="sb-link" data-panel="educacion" style="--cc:var(--verde-claro)"><span class="qa-ic"><i data-lucide="graduation-cap"></i></span>Educación</button>
-            <button class="sb-link" data-panel="profesionales-club" style="--cc:var(--verde-claro)" hidden><span class="qa-ic"><i data-lucide="briefcase-medical"></i></span>Profesionales</button>
+            <button class="sb-link" data-panel="profesionales-club" style="--cc:var(--verde-claro)"><span class="qa-ic"><i data-lucide="briefcase-medical"></i></span>Profesionales</button>
             <button class="sb-link" data-panel="programas" style="--cc:var(--verde-claro)"><span class="qa-ic"><i data-lucide="heart-handshake"></i></span>Programas sociales</button>
             <a class="qa-btn" href="https://whatsapp.com/channel/0029VbEBnPBFsn0bRwaC8x05" target="_blank" rel="noopener" style="--cc:var(--verde-claro)"><span class="qa-ic"><i data-lucide="users"></i></span>Comunidad</a>
           </div>
@@ -392,6 +391,10 @@
             <h1>Educación</h1>
             <p>Talleres presenciales del Club, gratis para todos los miembros. Material y clases grabadas quedan aquí para siempre.</p>
           </div>
+          <div class="aviso-proximamente">
+            <i data-lucide="rocket"></i>
+            <p><strong>Estamos preparando una prueba piloto</strong> para ampliar esta sección con nuevos programas educativos. Pronto te contamos los detalles aquí y por tu Agente de WhatsApp.</p>
+          </div>
           <div id="educacion-filtros" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px"></div>
           <div id="educacion-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
             <div style="text-align:center;padding:60px 20px;grid-column:1/-1"><span class="brand-loader"><img src="icon-club.png" alt=""></span></div>
@@ -418,6 +421,10 @@
           <div class="dash-greet">
             <h1>Profesionales del Club</h1>
             <p>Conecta con profesionales de confianza en Fusagasugá y revisa sus servicios y tarifas.</p>
+          </div>
+          <div class="aviso-proximamente">
+            <i data-lucide="rocket"></i>
+            <p><strong>Próximamente lanzamos la prueba piloto</strong> de este protocolo con profesionales del Club. Estamos sumando los primeros y pronto te avisamos aquí y por tu Agente de WhatsApp.</p>
           </div>
 
           <div id="profes-club-bloqueado" style="display:none;text-align:center;padding:60px 20px;background:var(--crema-2,#EAF3EF);border-radius:14px">

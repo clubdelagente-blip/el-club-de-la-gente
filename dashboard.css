@@ -19,6 +19,15 @@
 .wa-card h4 { font-size: 14.5px; font-weight: 600; margin-bottom: 4px; }
 .wa-card p { font-size: 13px; color: var(--tinta-60); line-height: 1.5; margin: 0; }
 
+.aviso-proximamente {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: var(--verde-soft); border: 1px solid var(--verde);
+  border-radius: 12px; padding: 14px 16px; margin-bottom: 20px;
+}
+.aviso-proximamente i { width: 20px; height: 20px; flex: none; color: var(--verde); margin-top: 1px; }
+.aviso-proximamente p { font-size: 13px; color: var(--tinta-70, #444); line-height: 1.5; margin: 0; }
+.aviso-proximamente strong { color: var(--verde); }
+
 /* margin-top: antes el espacio con el banner de arriba dependía de que
    .tienda-banner-dots estuviera visible -- cuando solo hay 1 anuncio esos
    puntos se ocultan (display:none) y con ellos se iba también el espacio
