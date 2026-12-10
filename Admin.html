@@ -208,7 +208,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/opus-recorder@8.0.5/dist/recorder.min.js"></script>
   <script src="admin-data.js?v=7"></script>
-  <script src="admin.js?v=39"></script>
+  <script src="admin.js?v=40"></script>
   <script type="module">
 /* ---- ADMIN CMS — inline para evitar caché ---- */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -795,7 +795,7 @@ function abrirMiembroReal(id){
     <div class="ad-field"><label>Número de misión (tono con el que le habla el Agente)</label><input value="${u.mision?u.mision+' — '+(ARQUETIPOS_ADMIN[u.mision]||'—'):'Sin fecha de nacimiento registrada'}" readonly></div>
     <div class="ad-field"><label>Ahorro total acumulado</label><input value="${COP(u.ahorro)}" readonly></div>
     <div class="ad-toolbar" style="margin:6px 0 0">
-      ${waDigits?`<a class="ad-btn ad-btn--wa" href="https://wa.me/57${waDigits}" target="_blank">${ic('message-circle')} Escribir por WhatsApp</a>`:''}
+      ${waDigits?`<button type="button" class="ad-btn ad-btn--wa" data-ir-agente="${waDigits}">${ic('message-circle')} Escribir por WhatsApp</button>`:''}
       <div class="ad-spacer"></div>
       <button class="ad-btn" data-rm-miembro="${u.id}" data-nom-miembro="${esc(u.nombre)}" style="color:#e05252;border-color:#e05252">${ic('trash-2')} Eliminar miembro</button>
     </div>`;

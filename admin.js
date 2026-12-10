@@ -493,6 +493,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const row = e.target.closest("tr[data-miembro]");
     if (row) { window.abrirMiembroReal?.(row.dataset.miembro); return; }
 
+    // "Escribir por WhatsApp" del modal de miembro -- antes abría un wa.me
+    // (mandaba desde el WhatsApp personal de quien esté en el panel); ahora
+    // lleva directo al chat de ese número dentro de Agente WhatsApp, para
+    // que el mensaje salga siempre desde el número oficial del Club.
+    const irAgente = e.target.closest("[data-ir-agente]");
+    if (irAgente) { cerrarModal(); irPanel("agente"); window.abrirConvReal?.(irAgente.dataset.irAgente); return; }
+
     // --- Agente WhatsApp ---
     const conv = e.target.closest("[data-conv]");
     if (conv) { window.abrirConvReal?.(conv.dataset.conv); return; }
