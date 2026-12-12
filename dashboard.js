@@ -6619,6 +6619,41 @@ document.addEventListener("DOMContentLoaded", () => {
     _cfgWaPendiente = null;
   });
 
+  // Eliminar mi cuenta -- autoservicio, exigido por Apple (App Store
+  // Guideline 5.1.1(v)). Pide escribir "ELIMINAR" para confirmar antes de
+  // llamar a la función, porque no se puede deshacer.
+  $("#cfg-eliminar-cuenta")?.addEventListener("click", () => {
+    abrirModalTienda("¿Eliminar tu cuenta?", `
+      <p style="font-size:13px;color:var(--tinta-60);line-height:1.5;margin-bottom:14px">Vamos a borrar tus datos personales (nombre, foto, fecha de nacimiento, preferencias) y a bloquear tu acceso para siempre. <b>No se puede deshacer.</b></p>
+      <div class="cfg-campo"><label class="cfg-label">Escribe ELIMINAR para confirmar</label>
+        <input type="text" class="cfg-input" id="elim-confirmar-texto" autocomplete="off">
+      </div>
+      <button class="btn" id="elim-confirmar-btn" style="width:100%;justify-content:center;background:#c0392b;color:#fff;margin-top:6px">Eliminar mi cuenta</button>
+    `);
+    $("#elim-confirmar-btn")?.addEventListener("click", async () => {
+      if (($("#elim-confirmar-texto")?.value || "").trim().toUpperCase() !== "ELIMINAR") {
+        toast("Escribe ELIMINAR, en mayúsculas, para confirmar");
+        return;
+      }
+      const btn = $("#elim-confirmar-btn");
+      btn.disabled = true; btn.textContent = "Eliminando…";
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const r = await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/eliminar-cuenta", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { toast(j.error || "No pudimos eliminar tu cuenta."); btn.disabled = false; btn.textContent = "Eliminar mi cuenta"; return; }
+        await supabase.auth.signOut();
+        location.href = "El Club de la Gente.html";
+      } catch (e) {
+        toast("Error de conexión. Intenta de nuevo.");
+        btn.disabled = false; btn.textContent = "Eliminar mi cuenta";
+      }
+    });
+  });
+
   // Cerrar sesión → inicio
   $("#sb-logout")?.addEventListener("click", () => { location.href = "El Club de la Gente.html"; });
 
