@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <script src="https://js.sentry-cdn.com/c008db963bd16390827cbba643292144.min.js" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-K062DHDKP"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-K062DHDKP');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Política de Privacidad — El Club de la Gente</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black:       #1A1A1A;
+      --black-deep:  #111111;
+      --cream:       #F2EFE9;
+      --cream-dark:  #E8E4DC;
+      --green:       #4A7C59;
+      --green-light: #6DA07A;
+      --green-pale:  #E8F0EA;
+      --border:      #D5CFC4;
+      --text:        #2A2A2A;
+      --text-light:  #5A5550;
+      --white:       #FAFAF8;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--cream);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.8;
+    }
+
+    /* ── STICKY HEADER ── */
+    .site-header {
+      background: var(--black-deep);
+      padding: 22px 48px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 2px solid var(--green);
+    }
+
+    .header-divider { width: 1px; height: 36px; background: #333; }
+
+    .header-label {
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #888;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 280px;
+    }
+
+    .hero-left {
+      background: var(--black-deep);
+      padding: 56px 48px 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .hero-left h1 {
+      font-family: 'Anton', sans-serif;
+      font-weight: 900;
+      font-size: clamp(26px, 3.5vw, 44px);
+      color: #FFFFFF;
+      line-height: 1.15;
+      margin-bottom: 18px;
+    }
+
+    .hero-left h1 em {
+      font-style: italic;
+      color: var(--green-light);
+    }
+
+    .hero-left p {
+      font-size: 14px;
+      color: #AAA;
+      line-height: 1.7;
+      max-width: 340px;
+    }
+
+    .hero-right {
+      background: var(--cream);
+      padding: 48px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      border-left: 1px solid var(--border);
+    }
+
+    .doc-badge {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--green);
+      margin-bottom: 4px;
+    }
+
+    .hero-right h2 {
+      font-family: 'Anton', sans-serif;
+      font-weight: 700;
+      font-size: clamp(22px, 2.5vw, 32px);
+      color: var(--black);
+      line-height: 1.2;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 8px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    .meta-item {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-light);
+    }
+    .meta-item strong {
+      display: block;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    @media (max-width: 680px) {
+      .hero { grid-template-columns: 1fr; }
+      .hero-left { padding: 40px 24px 32px; }
+      .hero-right { padding: 32px 24px; border-left: none; border-top: 1px solid var(--border); }
+    }
+
+    /* ── TABLE OF CONTENTS ── */
+    .toc-wrapper {
+      background: var(--black-deep);
+      max-width: 100%;
+      padding: 36px 48px;
+      border-bottom: 1px solid #222;
+    }
+
+    .toc-inner { max-width: 860px; margin: 0 auto; }
+
+    .toc-wrapper h2 {
+      font-family: 'Anton', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--green-light);
+      margin-bottom: 20px;
+    }
+
+    .toc-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 32px; }
+
+    @media (max-width: 720px) { .toc-list { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .toc-list { grid-template-columns: 1fr; } }
+
+    .toc-list a {
+      font-size: 13px;
+      color: #BBB;
+      text-decoration: none;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid #252525;
+      transition: color 0.2s;
+    }
+    .toc-list a:hover { color: var(--green-light); }
+    .toc-num { font-size: 10px; font-weight: 700; color: var(--green); min-width: 20px; letter-spacing: 0.1em; }
+
+    /* ── CONTENT WRAPPER ── */
+    .content-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 48px 80px;
+    }
+
+    @media (max-width: 600px) {
+      .content-wrap { padding: 0 20px 60px; }
+      .toc-wrapper { padding: 28px 20px; }
+      .site-header { padding: 18px 20px; }
+    }
+
+    /* ── CLAUSE ── */
+    .clause {
+      padding: 52px 0;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 0 28px;
+      align-items: start;
+    }
+    .clause:last-of-type { border-bottom: none; }
+
+    .clause-num {
+      font-family: 'Anton', sans-serif;
+      font-weight: 900;
+      font-size: 42px;
+      color: var(--green);
+      line-height: 1;
+      padding-top: 6px;
+      opacity: 0.85;
+    }
+
+    .clause-body {}
+
+    .clause-title {
+      font-family: 'Anton', sans-serif;
+      font-weight: 700;
+      font-size: 19px;
+      color: var(--black);
+      line-height: 1.3;
+      margin-bottom: 16px;
+    }
+
+    .clause-body p { margin-bottom: 13px; font-size: 15px; color: var(--text); }
+    .clause-body ul, .clause-body ol { margin: 10px 0 14px 0; padding-left: 22px; }
+    .clause-body li { margin-bottom: 7px; font-size: 15px; color: var(--text); }
+
+    @media (max-width: 600px) {
+      .clause { grid-template-columns: 1fr; gap: 8px 0; }
+      .clause-num { font-size: 32px; }
+    }
+
+    /* ── INFO BOX ── */
+    .info-box {
+      background: var(--green-pale);
+      border-left: 3px solid var(--green);
+      padding: 14px 18px;
+      margin: 14px 0;
+      font-size: 14px;
+      font-style: italic;
+      color: var(--text-light);
+      border-radius: 0 4px 4px 0;
+    }
+
+    /* ── TABLE ── */
+    .data-table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; border-radius: 6px; overflow: hidden; }
+    .data-table th {
+      background: var(--black-deep);
+      color: #FFF;
+      padding: 11px 16px;
+      text-align: left;
+      font-family: 'Anton', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+    .data-table td {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--white);
+    }
+    .data-table tr:nth-child(even) td { background: var(--cream-dark); }
+    .data-table tr:last-child td { border-bottom: none; }
+
+    /* ── HIGHLIGHT ── */
+    .hl { font-weight: 600; color: var(--black); }
+    .hl-green { font-weight: 600; color: var(--green); }
+
+    /* ── FOOTER ── */
+    .doc-footer {
+      background: var(--black-deep);
+      padding: 44px 48px;
+      text-align: center;
+      border-top: 2px solid var(--green);
+    }
+    .doc-footer .slogan {
+      font-family: 'Anton', sans-serif;
+      font-style: italic;
+      font-size: 19px;
+      color: #FFF;
+      margin-bottom: 12px;
+    }
+    .doc-footer .footer-meta { font-size: 12px; color: #777; letter-spacing: 0.1em; line-height: 1.8; }
+    .doc-footer a { color: var(--green-light); text-decoration: none; }
+
+    .anchor-target { scroll-margin-top: 80px; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <img src="logo-club.png" alt="El Club de la Gente" style="height:36px;width:auto;filter:invert(1);">
+    <div class="header-divider"></div>
+    <div class="header-label">Política de Privacidad</div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-left">
+      <h1>Tus datos son <em>tuyos</em>,<br>no un producto.</h1>
+      <p>Qué información recopilamos, para qué la usamos y cómo puedes acceder a ella, corregirla o pedir que la eliminemos.</p>
+    </div>
+    <div class="hero-right">
+      <div class="doc-badge">Documento Legal · V 1.0</div>
+      <h2>Política de Tratamiento<br>de Datos Personales</h2>
+      <div class="hero-meta">
+        <div class="meta-item"><strong>NIT</strong>902.064.432-5</div>
+        <div class="meta-item"><strong>Vigente desde</strong>Diciembre 2026</div>
+        <div class="meta-item"><strong>Jurisdicción</strong>Colombia</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TABLE OF CONTENTS -->
+  <nav class="toc-wrapper">
+    <div class="toc-inner">
+      <h2>Contenido del documento</h2>
+      <ol class="toc-list">
+        <li><a href="#p1"><span class="toc-num">01</span> Quién trata tus datos</a></li>
+        <li><a href="#p2"><span class="toc-num">02</span> Qué datos recopilamos</a></li>
+        <li><a href="#p3"><span class="toc-num">03</span> Para qué los usamos</a></li>
+        <li><a href="#p4"><span class="toc-num">04</span> Con quién los compartimos</a></li>
+        <li><a href="#p5"><span class="toc-num">05</span> Dónde se almacenan</a></li>
+        <li><a href="#p6"><span class="toc-num">06</span> Cuánto tiempo los conservamos</a></li>
+        <li><a href="#p7"><span class="toc-num">07</span> Tus derechos</a></li>
+        <li><a href="#p8"><span class="toc-num">08</span> Cómo eliminar tu cuenta</a></li>
+        <li><a href="#p9"><span class="toc-num">09</span> Seguridad de la información</a></li>
+        <li><a href="#p10"><span class="toc-num">10</span> Menores de edad</a></li>
+        <li><a href="#p11"><span class="toc-num">11</span> Cookies y analítica</a></li>
+        <li><a href="#p12"><span class="toc-num">12</span> Cambios a esta política</a></li>
+        <li><a href="#p13"><span class="toc-num">13</span> Contacto</a></li>
+      </ol>
+    </div>
+  </nav>
+
+  <!-- CONTENT -->
+  <main class="content-wrap">
+
+    <article class="clause anchor-target" id="p1">
+      <div class="clause-num">01</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Quién trata tus datos</h2>
+        <p><span class="hl">El Club de la Gente S.A.S. BIC</span>, identificada con NIT 902.064.432-5, con domicilio en la Cra 10 Calle 10 19A, Fusagasugá, Cundinamarca, Colombia, es la responsable del tratamiento de los datos personales de sus miembros, aliados y visitantes, conforme a la <span class="hl">Ley Estatutaria 1581 de 2012</span> y el Decreto Reglamentario 1377 de 2013.</p>
+        <p>Esta política aplica a la plataforma web, la aplicación móvil y el Agente de WhatsApp de El Club de la Gente. Al registrarte o usar cualquiera de estos canales, aceptas el tratamiento de tus datos conforme a lo descrito aquí.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p2">
+      <div class="clause-num">02</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Qué datos recopilamos</h2>
+        <p><span class="hl">Datos de identificación y contacto:</span> nombre, número de WhatsApp (es tu usuario de acceso), fecha de nacimiento, foto de perfil.</p>
+        <p><span class="hl">Datos de preferencias:</span> género, ocupación, barrio, intereses y categorías de aliados que te interesan, y tus respuestas a las preguntas de bienvenida (segmentación) — todas de carácter opcional.</p>
+        <p><span class="hl">Datos de membresía y pagos:</span> plan contratado, fecha de vencimiento, historial de pagos y, cuando pagas por transferencia o Nequi/Daviplata, el comprobante de pago que subes para validarlo.</p>
+        <p><span class="hl">Conversaciones:</span> los mensajes que envías y recibes a través del Agente de WhatsApp del Club, para poder darte soporte y continuidad en la conversación.</p>
+        <p><span class="hl">Si tienes un negocio aliado:</span> nombre del negocio, categoría, WhatsApp del negocio, y el contenido que publicas (carta de productos, fotos, promociones).</p>
+        <div class="info-box">No pedimos ni almacenamos tu cédula, ni datos de tu tarjeta o cuenta bancaria — los pagos los validamos con el comprobante que tú mismo compartes, no con acceso directo a tus cuentas.</div>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p3">
+      <div class="clause-num">03</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Para qué los usamos</h2>
+        <ul>
+          <li>Crear y gestionar tu cuenta y tu membresía (activarla, renovarla, avisarte cuando esté por vencer).</li>
+          <li>Mostrarte los aliados, descuentos y contenidos educativos que más te puedan interesar.</li>
+          <li>Darte soporte y responder tus mensajes por WhatsApp.</li>
+          <li>Validar tus pagos y, si aplica, emitir tu soporte de pago.</li>
+          <li>Revisar automáticamente (con un modelo de IA) que tu foto de perfil no tenga contenido inapropiado — nadie más que tú y el equipo del Club ve esa foto.</li>
+          <li>Cumplir obligaciones legales y tributarias frente a la DIAN y otras autoridades.</li>
+          <li>Mejorar la plataforma y entender, de forma agregada, cómo la usan nuestros miembros.</li>
+        </ul>
+        <p>No usamos tus datos para fines distintos a los aquí descritos sin pedirte autorización de nuevo.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p4">
+      <div class="clause-num">04</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Con quién los compartimos</h2>
+        <p>El Club <span class="hl">no vende ni alquila</span> tus datos a nadie. Para operar la plataforma, trabajamos con proveedores que procesan datos en nuestro nombre, bajo nuestras instrucciones:</p>
+        <ul>
+          <li><span class="hl">Supabase</span> — aloja la base de datos y los archivos de la plataforma.</li>
+          <li><span class="hl">Twilio</span> — envía y recibe los mensajes de WhatsApp del Agente del Club.</li>
+          <li><span class="hl">Groq</span> — revisa con IA el contenido de las fotos de perfil, descrito en el punto anterior.</li>
+          <li><span class="hl">Google Analytics</span> y <span class="hl">Sentry</span> — nos ayudan a entender el uso de la plataforma y a detectar errores técnicos.</li>
+        </ul>
+        <p>Solo compartimos lo estrictamente necesario con cada uno, y únicamente para el fin con el que trabajan con nosotros. Si una autoridad competente nos lo exige por ley, también podemos compartir datos con ella.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p5">
+      <div class="clause-num">05</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Dónde se almacenan</h2>
+        <p>Tus datos se almacenan en servidores en la nube de nuestro proveedor de base de datos (Supabase), con copias de seguridad y acceso restringido solo al equipo autorizado del Club.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p6">
+      <div class="clause-num">06</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Cuánto tiempo los conservamos</h2>
+        <p>Conservamos tus datos mientras tu cuenta esté activa y por el tiempo adicional que exija la ley para fines contables y tributarios (facturación, soportes de pago). Si eliminas tu cuenta (ver el punto 08), borramos de inmediato tus datos personales identificables; solo conservamos, anonimizado, lo que estemos obligados a guardar por ley.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p7">
+      <div class="clause-num">07</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Tus derechos</h2>
+        <p>Conforme a la Ley 1581 de 2012, como titular de tus datos tienes derecho a:</p>
+        <ul>
+          <li>Conocer, actualizar y rectificar tus datos personales.</li>
+          <li>Solicitar prueba de la autorización que nos diste para tratarlos.</li>
+          <li>Ser informado sobre el uso que les hemos dado.</li>
+          <li>Presentar quejas ante la Superintendencia de Industria y Comercio (SIC) por el uso indebido de tus datos.</li>
+          <li>Revocar la autorización y/o solicitar la eliminación de tus datos, cuando no exista un deber legal que nos obligue a conservarlos.</li>
+          <li>Acceder gratuitamente a tus datos personales.</li>
+        </ul>
+        <p>Puedes ejercer cualquiera de estos derechos escribiéndonos a <strong>clubdelagente@gmail.com</strong>, y te responderemos en un plazo no mayor a diez (10) días hábiles.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p8">
+      <div class="clause-num">08</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Cómo eliminar tu cuenta</h2>
+        <p>Puedes eliminar tu cuenta tú mismo, en cualquier momento, sin necesidad de escribirnos: entra a <span class="hl">Mi Cuenta → Configuración</span> en la app o la plataforma, y en la parte de abajo vas a encontrar el botón <span class="hl">"Eliminar mi cuenta"</span>.</p>
+        <p>Al confirmar, borramos de inmediato tus datos personales (nombre, foto, fecha de nacimiento, preferencias, WhatsApp) y bloqueamos el acceso a tu cuenta para siempre. Esta acción <span class="hl">no se puede deshacer</span>.</p>
+        <div class="info-box">Conservamos únicamente lo que la ley nos obliga a guardar por temas contables y tributarios (como el historial de pagos), ya sin ningún dato que te identifique.</div>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p9">
+      <div class="clause-num">09</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Seguridad de la información</h2>
+        <p>Usamos medidas técnicas y administrativas razonables (cifrado en tránsito, control de acceso por roles, contraseñas y verificación por WhatsApp) para proteger tus datos contra pérdida, acceso no autorizado o uso indebido. Ningún sistema es 100% infalible, pero trabajamos activamente para mantener la plataforma segura.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p10">
+      <div class="clause-num">10</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Menores de edad</h2>
+        <p>Las membresías de El Club de la Gente están dirigidas a personas mayores de edad. No recopilamos intencionalmente datos de menores de 18 años. Si detectamos que un menor se registró sin autorización de su acudiente, eliminaremos su cuenta.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p11">
+      <div class="clause-num">11</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Cookies y analítica</h2>
+        <p>Usamos cookies y almacenamiento local del navegador para mantener tu sesión iniciada, y herramientas de analítica (Google Analytics) y monitoreo de errores (Sentry) para entender el uso de la plataforma y corregir fallas técnicas. Puedes bloquear las cookies desde la configuración de tu navegador, aunque eso puede afectar que la plataforma funcione correctamente.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p12">
+      <div class="clause-num">12</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Cambios a esta política</h2>
+        <p>Podemos actualizar esta política cuando cambien nuestros servicios o la normatividad vigente. Si el cambio es significativo, te lo notificaremos a través de los canales oficiales del Club antes de que entre en vigencia.</p>
+      </div>
+    </article>
+
+    <article class="clause anchor-target" id="p13">
+      <div class="clause-num">13</div>
+      <div class="clause-body">
+        <h2 class="clause-title">Contacto</h2>
+        <p>Si tienes preguntas sobre esta política o quieres ejercer tus derechos sobre tus datos, escríbenos a <strong>clubdelagente@gmail.com</strong>.</p>
+      </div>
+    </article>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="doc-footer">
+    <p class="slogan">"Juntos ahorramos más, juntos llegamos lejos."</p>
+    <p class="footer-meta">
+      El Club de la Gente S.A.S. BIC · NIT 902.064.432-5 · Fusagasugá, Cundinamarca<br>
+      <a href="mailto:clubdelagente@gmail.com">clubdelagente@gmail.com</a> · 3043394870
+    </p>
+  </footer>
+
+</body>
+</html>
