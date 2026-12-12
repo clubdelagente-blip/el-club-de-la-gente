@@ -1426,7 +1426,7 @@
         <h1>Queremos conocerte mejor</h1>
         <p>Cuéntanos un poco sobre ti para darte la mejor experiencia posible: entender tus gustos, mostrarte lo que de verdad te interesa y seguir sumando aliados pensando en ti. Solo toma 2 minutos.</p>
         <button class="btn btn--primario" id="seg-comenzar">Comenzar <span class="ar">&rarr;</span></button>
-        <p style="font-size:12.5px;color:var(--tinta-45);margin-top:16px">📲 Y al final te enseñamos cómo instalar la App de El Club de la Gente.</p>
+        <p style="font-size:12.5px;color:var(--tinta-45);margin-top:16px">📲 Y al final te invitamos a nuestra comunidad de WhatsApp.</p>
       </div>
 
       <!-- Flujo real de preguntas: aparece recién al darle "Comenzar" -->
@@ -1471,17 +1471,16 @@
         <h2>¡Listo, muchas gracias!</h2>
         <p>Ya sabemos un poco más de ti — vamos a usarlo para hacer tu experiencia en el Club cada vez mejor.</p>
 
-        <!-- Solo se muestra en celular (iOS/Android) -- en escritorio no aplica. -->
-        <div class="wa-card" id="seg-final-instalar" hidden style="text-align:left;margin-bottom:18px">
-          <div class="wa-card__ic"><i data-lucide="smartphone"></i></div>
+        <div class="wa-card" id="seg-final-comunidad" hidden style="text-align:left;margin-bottom:18px">
+          <div class="wa-card__ic"><i data-lucide="users"></i></div>
           <div>
-            <h4>Instala la app en tu celular</h4>
-            <p id="seg-final-instalar-msg"></p>
-            <p style="margin-top:8px;opacity:.75;font-size:12px">Después de instalarla: si la plataforma tiene alguna actualización y esto te muestra algún problema, simplemente cierra la app y vuélvela a abrir. Si sigue fallando, escríbenos a soporte para darte una solución pronto. Próximamente migraremos a Play Store y App Store. Gracias por creer en El Club de la Gente.</p>
+            <h4>Únete a nuestra comunidad</h4>
+            <p>Entérate de todo lo nuevo del Club antes que nadie: promos, sorteos y aliados nuevos, directo a tu WhatsApp.</p>
+            <a class="btn btn--primario" href="https://whatsapp.com/channel/0029VbEBnPBFsn0bRwaC8x05" target="_blank" rel="noopener" style="display:inline-flex;margin-top:10px">Unirme a la comunidad</a>
           </div>
         </div>
 
-        <button class="btn btn--primario" id="seg-final-cerrar">Ir a mi cuenta</button>
+        <button class="btn btn--secundario" id="seg-final-cerrar">Ir a mi cuenta</button>
       </div>
     </div>
   </div>
@@ -1673,7 +1672,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
   <script src="carrusel-auto.js?v=5"></script>
-  <script type="module" src="dashboard.js?v=296"></script>
+  <script type="module" src="dashboard.js?v=297"></script>
   <script type="module" src="agente.js?v=3"></script>
 
   <template id="__bundler_thumbnail">

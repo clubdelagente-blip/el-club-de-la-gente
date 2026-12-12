@@ -1163,30 +1163,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 /* ---------- PANTALLA DE ÉXITO ---------- */
 
-// Paso a paso para instalar la app como PWA -- solo aplica en celular, en
-// escritorio no existe el gesto de "agregar a inicio" así que se deja oculto.
-function mostrarPasosInstalarApp() {
-  const el = $("#exito-instalar");
-  if (!el) return;
-
-  // Ya instalada (como PWA hoy, o como app real de Play Store/App Store el
-  // día de mañana -- misma detección sirve para las dos) -- no tiene caso
-  // explicarle a alguien cómo instalar algo que ya tiene abierto.
-  const esStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || navigator.standalone === true;
-  if (esStandalone) return;
-
-  const ua = navigator.userAgent || "";
-  const esIOS = /iPhone|iPad|iPod/.test(ua);
-  const esAndroid = /Android/.test(ua);
-  if (!esIOS && !esAndroid) return;
-
-  const msg = $("#exito-instalar-msg");
-  if (msg) {
-    msg.innerHTML = esIOS
-      ? `Toca los tres puntos <b>(•••)</b> abajo en Safari, elige el ícono de <b>Compartir</b>, luego <b>"Ver más"</b>, después <b>"Agregar al inicio"</b> y por último toca <b>"Agregar"</b> para confirmar.`
-      : `Toca el menú <b>⋮</b> de Chrome (arriba a la derecha), elige <b>"Instalar app"</b> o <b>"Agregar a pantalla de inicio"</b>, luego toca <b>"Instalar"</b> y <b>"Crear acceso"</b> para confirmar.`;
-  }
-  el.hidden = false;
+function mostrarInvitacionComunidad() {
+  const el = $("#exito-comunidad");
+  if (el) el.hidden = false;
 }
 
 function irAExito({ nombre, fechaISO, whatsapp, login }) {
@@ -1207,7 +1186,7 @@ function irAExito({ nombre, fechaISO, whatsapp, login }) {
 
   $(".stepper").style.visibility = "hidden";
   mostrarVista("view-exito");
-  mostrarPasosInstalarApp();
+  mostrarInvitacionComunidad();
   if (window.lucide) lucide.createIcons();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1225,7 +1204,7 @@ function irAExitoAliado(negocio, nombre) {
   const verifEl1 = $("#verif-ia-status"); if (verifEl1) verifEl1.style.display = "none";
   $(".stepper").style.visibility = "hidden";
   mostrarVista("view-exito");
-  mostrarPasosInstalarApp();
+  mostrarInvitacionComunidad();
   if (window.lucide) lucide.createIcons();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1243,7 +1222,7 @@ function irAExitoProfesional(nombre) {
   const verifEl2 = $("#verif-ia-status"); if (verifEl2) verifEl2.style.display = "none";
   $(".stepper").style.visibility = "hidden";
   mostrarVista("view-exito");
-  mostrarPasosInstalarApp();
+  mostrarInvitacionComunidad();
   if (window.lucide) lucide.createIcons();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }

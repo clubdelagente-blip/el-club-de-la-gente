@@ -490,7 +490,7 @@ let SEG_TOTAL = 0; // se recalcula tras cargar las preguntas dinámicas (ya no h
 let _preguntasSeg = []; // preguntas activas traídas de Supabase, una por página
 let _catBlockIndex = 1; // índice de la página que contiene la pregunta "categorías" (para el botón Actualizar)
 let _respuestasSegPrevias = {}; // respuestas ya guardadas del miembro, para no perderlas al reabrir en una página puntual
-let _segEsPrimeraVez = true; // false cuando se reabre el cuestionario desde "Actualizar" -- el aviso de instalar la app solo se muestra la primera vez
+let _segEsPrimeraVez = true; // false cuando se reabre el cuestionario desde "Actualizar" -- la invitación a la comunidad solo se muestra la primera vez
 let _whatsappPrevio = ""; // whatsapp que ya tenía el perfil al abrir el formulario (para saber si este es el primero que damos)
 
 // Una pregunta oculta (condicional que no se activó) no cuenta como página
@@ -544,31 +544,9 @@ function cerrarSeg() {
   if (_miembroId) localStorage.setItem(`ecdlg_segmentado_${_miembroId}`, "1");
 }
 
-// Paso a paso para instalar la app como PWA -- solo aplica en celular, en
-// escritorio no existe el gesto de "agregar a inicio" así que se deja oculto.
-// (Misma función que auth.js, repetida acá porque este archivo no lo carga.)
-function mostrarPasosInstalarApp() {
-  const el = $("#seg-final-instalar");
-  if (!el) return;
-
-  // Ya instalada (como PWA hoy, o como app real de Play Store/App Store el
-  // día de mañana -- misma detección sirve para las dos) -- no tiene caso
-  // explicarle a alguien cómo instalar algo que ya tiene abierto.
-  const esStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || navigator.standalone === true;
-  if (esStandalone) return;
-
-  const ua = navigator.userAgent || "";
-  const esIOS = /iPhone|iPad|iPod/.test(ua);
-  const esAndroid = /Android/.test(ua);
-  if (!esIOS && !esAndroid) return;
-
-  const msg = $("#seg-final-instalar-msg");
-  if (msg) {
-    msg.innerHTML = esIOS
-      ? `Toca los tres puntos <b>(•••)</b> abajo en Safari, elige el ícono de <b>Compartir</b>, luego <b>"Ver más"</b>, después <b>"Agregar al inicio"</b> y por último toca <b>"Agregar"</b> para confirmar.`
-      : `Toca el menú <b>⋮</b> de Chrome (arriba a la derecha), elige <b>"Instalar app"</b> o <b>"Agregar a pantalla de inicio"</b>, luego toca <b>"Instalar"</b> y <b>"Crear acceso"</b> para confirmar.`;
-  }
-  el.hidden = false;
+function mostrarInvitacionComunidad() {
+  const el = $("#seg-final-comunidad");
+  if (el) el.hidden = false;
 }
 
 // Pantallas especiales (justificación de datos, confirmación, cierre final):
@@ -6777,10 +6755,10 @@ document.addEventListener("DOMContentLoaded", () => {
       // La tarjeta es un elemento fijo del HTML (no se redibuja cada vez) --
       // si ya quedó visible de una vuelta anterior, hay que ocultarla a mano
       // cuando esta vez NO toca mostrarla (no basta con no llamar a
-      // mostrarPasosInstalarApp(), eso solo la muestra, nunca la oculta).
-      const elInstalar = document.getElementById("seg-final-instalar");
-      if (elInstalar) elInstalar.hidden = true;
-      if (_segEsPrimeraVez) mostrarPasosInstalarApp();
+      // mostrarInvitacionComunidad(), eso solo la muestra, nunca la oculta).
+      const elComunidad = document.getElementById("seg-final-comunidad");
+      if (elComunidad) elComunidad.hidden = true;
+      if (_segEsPrimeraVez) mostrarInvitacionComunidad();
       if (window.lucide) lucide.createIcons();
     } else {
       segMostrar(segSiguienteVisible(segBlock, 1));
