@@ -1813,6 +1813,7 @@ let _contaClubImplPagada = false;
 let _cartaPedidosRealtimeCh = null;
 let _audioCtxPedido = null;
 let _pedidosNuevosSinVer = 0;
+let _pedidosRecuperacionListo = false;
 let _tipoNegocioModalMostrado = false;
 
 // Config por tipo de negocio -- al activar Mi Contabilidad por primera vez
@@ -2037,6 +2038,12 @@ function mostrarBannerPedidoNuevo() {
   });
 }
 
+async function refrescarListaCartaPedidos(negocioId) {
+  const { data } = await supabase.from("negocio_carta_pedidos").select("*").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(100);
+  _contaCartaPedidos = data || [];
+  cargarCartaPedidos();
+}
+
 // Suscripción en vivo a pedidos nuevos de la carta -- apenas alguien manda
 // un pedido por el QR, aparece solo en la lista (sin recargar la página) y
 // suena un aviso. Una sola suscripción por sesión (igual que
@@ -2053,11 +2060,40 @@ function suscribirPedidosCartaRealtime(negocioId) {
         anunciarPedidoNuevo();
         mostrarBannerPedidoNuevo();
       }
-      const { data } = await supabase.from("negocio_carta_pedidos").select("*").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(100);
-      _contaCartaPedidos = data || [];
-      cargarCartaPedidos();
+      refrescarListaCartaPedidos(negocioId);
     })
-    .subscribe();
+    // Si el celular se bloquea o el navegador manda la pestaña a segundo
+    // plano, el WebSocket de esta suscripción se puede caer sin avisar --
+    // "CHANNEL_ERROR"/"TIMED_OUT"/"CLOSED" son las señales de eso. Se limpia
+    // la referencia para que, cuando la pestaña vuelva a primer plano (ver
+    // el listener de "visibilitychange" más abajo), se arme una suscripción
+    // nueva en vez de quedarse "escuchando" un canal ya muerto.
+    .subscribe((status) => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        if (_cartaPedidosRealtimeCh) { supabase.removeChannel(_cartaPedidosRealtimeCh); }
+        _cartaPedidosRealtimeCh = null;
+      }
+    });
+}
+
+// Red de seguridad para cuando la suscripción de arriba se cayó en
+// silencio: al volver a primer plano (cambiar de app, desbloquear el
+// celular, volver a la pestaña), se fuerza una suscripción nueva Y se trae
+// la lista de pedidos de una vez -- así, aunque el Realtime tarde en
+// reconectar, el negocio igual ve los pedidos que llegaron mientras tanto
+// sin tener que recargar la página a mano.
+function configurarRecuperacionPedidosCarta() {
+  if (_pedidosRecuperacionListo) return;
+  _pedidosRecuperacionListo = true;
+  const recuperar = () => {
+    if (!_contaNegocioId) return;
+    obtenerAudioCtxPedido();
+    if (!_cartaPedidosRealtimeCh) suscribirPedidosCartaRealtime(_contaNegocioId);
+    refrescarListaCartaPedidos(_contaNegocioId);
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recuperar(); });
+  window.addEventListener("online", recuperar);
+  window.addEventListener("focus", recuperar);
 }
 
 // Categorías distintas ya usadas en los productos de la carta (sin "Otros",
@@ -2295,6 +2331,7 @@ async function cargarContabilidadNegocio(negocioId) {
   obtenerAudioCtxPedido();
   desbloquearVozPedido();
   suscribirPedidosCartaRealtime(negocioId);
+  configurarRecuperacionPedidosCarta();
   const hoy = new Date();
   if (!_contaMes) _contaMes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
   const mesInput = $("#conta-mes");
