@@ -3825,6 +3825,7 @@ function abrirFormInsumo(i = {}) {
     const costo = valorMoneda($("#ins-costo")) || 0;
     if (!nombre) { toast("El nombre es obligatorio"); return; }
     if (!cantidad) { toast("La cantidad comprada debe ser mayor a 0"); return; }
+    if (!costo) { toast("El costo de la compra debe ser mayor a 0 -- si no lo sabes, pon un estimado. Sin esto, todas las recetas que usen este insumo van a calcular costo $0."); return; }
     btn.disabled = true; btn.textContent = "Guardando…";
     const payload = { negocio_id: _contaNegocioId, nombre, unidad, cantidad_comprada: cantidad, costo_compra: costo, costo_unitario: costo / cantidad };
     const { error } = i.id
