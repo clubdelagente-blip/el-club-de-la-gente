@@ -1988,12 +1988,17 @@ function reproducirSonidoPedido() {
   if (!ctx) return;
   const volumen = obtenerVolumenPedido() / 100;
   if (volumen <= 0) return;
+  // Un tono puro a gain 1.0 suena mucho más fuerte al oído que una voz
+  // sintetizada a volume 1.0 (son dos motores de audio distintos, no
+  // comparables 1 a 1) -- este factor lo baja para que, en el mismo nivel
+  // de slider, el tono y la voz "Nuevo pedido" se sientan parejos.
+  const gananciaTono = volumen * 0.45;
   const tono = (freq, inicio, dur) => {
     const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.connect(gain); gain.connect(ctx.destination);
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq, ctx.currentTime + inicio);
-    gain.gain.setValueAtTime(volumen, ctx.currentTime + inicio);
+    gain.gain.setValueAtTime(gananciaTono, ctx.currentTime + inicio);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + inicio + dur);
     osc.start(ctx.currentTime + inicio);
     osc.stop(ctx.currentTime + inicio + dur);
