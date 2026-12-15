@@ -92,29 +92,17 @@ async function cargarPlanes() {
 
 function etiquetaMeses(m) { return m === 1 ? "1 mes" : `${m} meses`; }
 
-// Opciones de pago por 1/3/6/12 meses de un plan (Básica/Premium) -- vive
-// adentro de la misma tarjeta (no es un paso aparte del wizard): al elegir
-// el plan, la tarjeta se marca "seleccionada" (ver CSS .is-selected) y esto
-// se revela ahí mismo. Elegir una duración específica es lo que de verdad
-// manda a pago (ver wireTarjetas) -- elegir solo la tarjeta no alcanza.
-function duracionesHtml(slug) {
-  const lista = DURACIONES[slug];
-  if (!lista || !lista.length) return "";
-  return `
-    <div class="plan-pick__duraciones">
-      ${lista.map(d => `
-        <button type="button" class="plan-pick__duracion${d.recomendado ? " es-recomendada" : ""}" data-meses="${d.meses}" data-precio="${d.precio}">
-          <span class="plan-pick__duracion-meses">${etiquetaMeses(d.meses)}${d.recomendado ? " <em>· Recomendado</em>" : ""}</span>
-          <span class="plan-pick__duracion-precio">${d.precio_texto}</span>
-          ${d.ahorra_texto ? `<span class="plan-pick__duracion-ahorra">${d.ahorra_texto}</span>` : ""}
-        </button>`).join("")}
-    </div>`;
-}
-
 function tarjetaHtml(p) {
   const esVitalicia = p.slug === "vitalicia";
   const clasesConColor = ["gratis", "basica", "premium", "vitalicia"];
   const clase = clasesConColor.includes(p.slug) ? ` plan-pick--${p.slug}` : "";
+  // Si el plan tiene opciones de duración (Básica/Premium), el precio de la
+  // tarjeta es el de 1 mes pero mostrado como "Desde" -- las demás
+  // duraciones se eligen en una pantalla aparte (ver abrirSelectorDuracion),
+  // no se listan adentro de la tarjeta (se veía recargado/desalineado entre
+  // tarjetas de distinto alto).
+  const tieneDuraciones = (DURACIONES[p.slug] || []).length > 0;
+  const precioMostrado = tieneDuraciones ? `Desde ${p.precio_texto}` : p.precio_texto;
 
   return `
     <article class="plan-pick${clase}" data-plan="${p.slug}">
@@ -129,14 +117,35 @@ function tarjetaHtml(p) {
         ${p.antes_texto ? `<span class="plan-pick__antes">${p.antes_texto}</span>` : ""}
         ${p.ahorra_texto ? `<span class="plan-pick__ahorra">${p.ahorra_texto}</span>` : ""}
       </div>` : ""}
-      <div class="plan-pick__precio">${p.precio_texto}<small> ${p.precio_sufijo || ""}</small></div>
+      <div class="plan-pick__precio">${precioMostrado}<small> ${p.precio_sufijo || ""}</small></div>
       <div class="plan-pick__ciclo">${p.ciclo_texto || ""}</div>
-      ${duracionesHtml(p.slug)}
       <ul class="plan-pick__bens">
         ${(p.beneficios || []).map(b => `<li><span class="dot"></span>${b}</li>`).join("")}
       </ul>
       <div class="plan-pick__state">${p.cta_texto || "Elegir"}</div>
     </article>`;
+}
+
+// Pantalla aparte para elegir 1/3/6/12 meses (solo Básica/Premium) -- se abre
+// al hacer clic en la tarjeta (ver wireTarjetas), en vez de desplegarse
+// adentro de ella.
+let duracionPlanActivo = null;
+function duracionOpcionHtml(d) {
+  return `
+    <button type="button" class="duracion-opcion${d.recomendado ? " es-recomendada" : ""}" data-meses="${d.meses}" data-precio="${d.precio}">
+      <span class="duracion-opcion__meses">${etiquetaMeses(d.meses)}${d.recomendado ? " <em>· Recomendado</em>" : ""}</span>
+      <span class="duracion-opcion__precio">${d.precio_texto}</span>
+      ${d.ahorra_texto ? `<span class="duracion-opcion__ahorra">${d.ahorra_texto}</span>` : ""}
+    </button>`;
+}
+function abrirSelectorDuracion(plan) {
+  const p = PLANES[plan];
+  const lista = DURACIONES[plan] || [];
+  if (!lista.length) return;
+  duracionPlanActivo = plan;
+  $("#duracion-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${p?.tag || p?.nombre || ""}?`;
+  $("#duracion-grid").innerHTML = lista.map(duracionOpcionHtml).join("");
+  mostrar("view-duracion", 2);
 }
 
 function renderTarjetas(lista) {
@@ -161,7 +170,7 @@ async function cargarLlavePago() {
   return data?.valor || null;
 }
 
-async function abrirPagoManual(plan, card, miembroIdForzado = null, meses = 1, precioOverride = null) {
+async function abrirPagoManual(plan, estadoEl, miembroIdForzado = null, meses = 1, precioOverride = null) {
   const p = PLANES[plan];
   const precio = Number(precioOverride ?? p?.precio);
   if (!p || !Number.isFinite(precio) || precio <= 0) {
@@ -169,9 +178,8 @@ async function abrirPagoManual(plan, card, miembroIdForzado = null, meses = 1, p
     return;
   }
 
-  const estadoEl = card.querySelector(".plan-pick__state");
-  const textoOriginal = estadoEl.textContent;
-  estadoEl.textContent = "Un momento…";
+  const textoOriginal = estadoEl?.textContent;
+  if (estadoEl) estadoEl.textContent = "Un momento…";
 
   // Link directo de renovación (?renovar=plan&id=miembroId, desde el
   // recordatorio de WhatsApp): confía en el id igual que ya hace
@@ -184,7 +192,7 @@ async function abrirPagoManual(plan, card, miembroIdForzado = null, meses = 1, p
     miembroId = session?.user?.id;
   }
   if (!miembroId) {
-    estadoEl.textContent = textoOriginal;
+    if (estadoEl) estadoEl.textContent = textoOriginal;
     toast("Debes iniciar sesión antes de pagar. Vuelve a intentarlo desde tu perfil.");
     return;
   }
@@ -193,7 +201,7 @@ async function abrirPagoManual(plan, card, miembroIdForzado = null, meses = 1, p
   // precio normal de la tabla "planes" (9.900/19.900) es ahora el precio
   // permanente, así que ya no hace falta revisar nada especial acá.
   estadoPago = { plan, precio, planLabel: p.tag || p.nombre || plan, miembroId, meses };
-  estadoEl.textContent = textoOriginal;
+  if (estadoEl) estadoEl.textContent = textoOriginal;
 
   $("#pago-sub").textContent = `Vas a pagar tu membresía ${estadoPago.planLabel}${meses > 1 ? ` por ${etiquetaMeses(meses)}` : ""}.`;
   $("#pago-monto").textContent = fmt.format(precio) + " COP";
@@ -208,10 +216,7 @@ async function abrirPagoManual(plan, card, miembroIdForzado = null, meses = 1, p
 function wireTarjetas() {
   $$(".plan-pick").forEach(card => {
     if (!card.dataset.plan) return;
-    card.addEventListener("click", (e) => {
-      // El clic vino de un botón de duración -- ese botón ya maneja todo él
-      // solo (ver abajo), no hay que repetir la selección acá también.
-      if (e.target.closest(".plan-pick__duracion")) return;
+    card.addEventListener("click", () => {
       const plan = card.dataset.plan;
       estado.plan = plan;
       pintarSeleccion();
@@ -221,24 +226,23 @@ function wireTarjetas() {
         location.href = "Perfil.html?activar=" + plan + "&nuevo=1";
         return;
       }
-      // Básica/Premium con opciones de duración: seleccionar la tarjeta solo
-      // la despliega (ver CSS .is-selected .plan-pick__duraciones) -- hace
-      // falta elegir una duración puntual para pasar a pago.
-      if (DURACIONES[plan]?.length) return;
-      abrirPagoManual(plan, card);
-    });
-
-    card.querySelectorAll(".plan-pick__duracion").forEach(btn => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const plan = card.dataset.plan;
-        estado.plan = plan;
-        pintarSeleccion();
-        localStorage.setItem("ecdlg_plan", plan);
-        abrirPagoManual(plan, card, null, Number(btn.dataset.meses), Number(btn.dataset.precio));
-      });
+      // Básica/Premium: elegir la tarjeta abre la pantalla aparte para
+      // escoger 1/3/6/12 meses -- ahí es donde de verdad se manda a pago.
+      if (DURACIONES[plan]?.length) { abrirSelectorDuracion(plan); return; }
+      abrirPagoManual(plan, card.querySelector(".plan-pick__state"));
     });
   });
+}
+
+function wireDuracion() {
+  $("#duracion-grid")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".duracion-opcion");
+    if (!btn || !duracionPlanActivo) return;
+    btn.disabled = true;
+    await abrirPagoManual(duracionPlanActivo, null, null, Number(btn.dataset.meses), Number(btn.dataset.precio));
+    btn.disabled = false;
+  });
+  $("#duracion-volver")?.addEventListener("click", () => mostrar("view-plan", 2));
 }
 
 function wirePago() {
@@ -353,6 +357,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (window.lucide) lucide.createIcons();
   pintarSeleccion();
   wireTarjetas();
+  wireDuracion();
   wirePago();
 
   // Link directo de renovación (desde el recordatorio de WhatsApp): salta
@@ -362,6 +367,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const renovarPlan = new URLSearchParams(location.search).get("renovar");
   if (renovarPlan && PLANES[renovarPlan]) {
     const card = document.querySelector(`.plan-pick[data-plan="${renovarPlan}"]`);
-    if (card) abrirPagoManual(renovarPlan, card, urlId || null);
+    if (card) abrirPagoManual(renovarPlan, card.querySelector(".plan-pick__state"), urlId || null);
   }
 });
