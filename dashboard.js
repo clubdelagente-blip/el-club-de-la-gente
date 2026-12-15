@@ -2010,18 +2010,36 @@ function reproducirSonidoPedido() {
 function desbloquearVozPedido() {
   try {
     if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
     const utterVacio = new SpeechSynthesisUtterance("");
     utterVacio.volume = 0;
     speechSynthesis.speak(utterVacio);
   } catch {}
+}
+// No todos los navegadores/sistemas tienen instalada una voz "es-CO"
+// exacta -- si se la pedimos y no existe, algunos se quedan mudos sin
+// avisar error. Mejor buscar cualquier voz en español ya instalada
+// (empezando por es-CO si está) y usarla directamente; si no hay ninguna,
+// se deja que el navegador use su voz por defecto en vez de forzar un
+// lang que puede no tener nada detrás.
+function vozEspanolPedido() {
+  try {
+    const voces = speechSynthesis.getVoices();
+    return voces.find(v => v.lang === "es-CO") || voces.find(v => (v.lang || "").toLowerCase().startsWith("es")) || null;
+  } catch { return null; }
 }
 function anunciarPedidoNuevo() {
   try {
     if (!("speechSynthesis" in window)) return;
     const volumen = obtenerVolumenPedido() / 100;
     if (volumen <= 0) return;
+    // Por si el "calentamiento" (desbloquearVozPedido) u otro aviso se
+    // quedó pendiente en la cola -- sin esto, "Nuevo pedido" puede
+    // quedarse esperando turno y nunca sonar.
+    speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance("Nuevo pedido");
-    utter.lang = "es-CO";
+    const voz = vozEspanolPedido();
+    if (voz) utter.voice = voz; else utter.lang = "es-CO";
     utter.volume = volumen;
     speechSynthesis.speak(utter);
   } catch {}
