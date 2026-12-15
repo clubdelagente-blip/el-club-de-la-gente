@@ -842,6 +842,11 @@
             <!-- ---------- PEDIDOS ---------- -->
             <div id="contasub-pedido" style="display:none">
               <button class="btn btn--primario" id="conta-nuevo-pedido-btn" type="button" style="margin-bottom:20px;width:100%;justify-content:center">🧾 Nuevo pedido</button>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+                <span style="font-size:17px">🔊</span>
+                <input type="range" id="conta-pedido-volumen" min="0" max="100" step="5" style="flex:1;min-width:100px" aria-label="Volumen del aviso de pedido nuevo">
+                <button type="button" id="conta-pedido-volumen-probar" class="btn" style="padding:6px 12px;font-size:12.5px">🔈 Probar</button>
+              </div>
               <div class="card__head" style="padding:0 0 10px"><span class="card__title">Pedidos</span></div>
               <div id="conta-carta-pedidos-list" style="padding:4px 0"><span class="brand-loader"><img src="icon-club.png" alt=""></span></div>
             </div>
@@ -1672,7 +1677,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
   <script src="carrusel-auto.js?v=5"></script>
-  <script type="module" src="dashboard.js?v=301"></script>
+  <script type="module" src="dashboard.js?v=302"></script>
   <script type="module" src="agente.js?v=3"></script>
 
   <template id="__bundler_thumbnail">

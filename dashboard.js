@@ -1814,6 +1814,7 @@ let _cartaPedidosRealtimeCh = null;
 let _audioCtxPedido = null;
 let _pedidosNuevosSinVer = 0;
 let _pedidosRecuperacionListo = false;
+let _volumenPedidoUIListo = false;
 let _tipoNegocioModalMostrado = false;
 
 // Config por tipo de negocio -- al activar Mi Contabilidad por primera vez
@@ -1972,15 +1973,27 @@ function obtenerAudioCtxPedido() {
   if (_audioCtxPedido.state === "suspended") _audioCtxPedido.resume().catch(() => {});
   return _audioCtxPedido;
 }
+// Volumen del aviso de pedido nuevo (0-100), elegido por el negocio con el
+// slider de la pestaña Pedidos y guardado en ESTE navegador/dispositivo
+// (no es una preferencia de cuenta -- cada mostrador puede querer un
+// volumen distinto). 90 por defecto: antes el tono salía fijo a gain 0.18
+// (muy bajo), ahora el 100% del slider es gain 1.0.
+function obtenerVolumenPedido() {
+  const v = Number(localStorage.getItem("clubconta_volumen_pedido"));
+  return Number.isFinite(v) && v >= 0 && v <= 100 ? v : 90;
+}
+function guardarVolumenPedido(v) { localStorage.setItem("clubconta_volumen_pedido", String(v)); }
 function reproducirSonidoPedido() {
   const ctx = obtenerAudioCtxPedido();
   if (!ctx) return;
+  const volumen = obtenerVolumenPedido() / 100;
+  if (volumen <= 0) return;
   const tono = (freq, inicio, dur) => {
     const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.connect(gain); gain.connect(ctx.destination);
     osc.type = "sine";
     osc.frequency.setValueAtTime(freq, ctx.currentTime + inicio);
-    gain.gain.setValueAtTime(0.18, ctx.currentTime + inicio);
+    gain.gain.setValueAtTime(volumen, ctx.currentTime + inicio);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + inicio + dur);
     osc.start(ctx.currentTime + inicio);
     osc.stop(ctx.currentTime + inicio + dur);
@@ -2005,10 +2018,33 @@ function desbloquearVozPedido() {
 function anunciarPedidoNuevo() {
   try {
     if (!("speechSynthesis" in window)) return;
+    const volumen = obtenerVolumenPedido() / 100;
+    if (volumen <= 0) return;
     const utter = new SpeechSynthesisUtterance("Nuevo pedido");
     utter.lang = "es-CO";
+    utter.volume = volumen;
     speechSynthesis.speak(utter);
   } catch {}
+}
+
+// Conecta el slider de volumen (🔊) de la pestaña Pedidos: lo deja en lo
+// último guardado en este navegador, guarda cada cambio, y el botón
+// "Probar" reproduce el tono + la voz en el volumen elegido -- ese mismo
+// clic también sirve para desbloquear audio/voz si por lo que sea no se
+// alcanzó a hacer antes (ver obtenerAudioCtxPedido/desbloquearVozPedido).
+function configurarVolumenPedidoUI() {
+  if (_volumenPedidoUIListo) return;
+  const slider = $("#conta-pedido-volumen");
+  const btnProbar = $("#conta-pedido-volumen-probar");
+  if (!slider || !btnProbar) return;
+  _volumenPedidoUIListo = true;
+  slider.value = String(obtenerVolumenPedido());
+  slider.addEventListener("input", () => guardarVolumenPedido(Number(slider.value)));
+  btnProbar.addEventListener("click", () => {
+    obtenerAudioCtxPedido();
+    reproducirSonidoPedido();
+    anunciarPedidoNuevo();
+  });
 }
 
 // Banner fijo arriba de la pantalla -- a diferencia de un toast, se queda
@@ -2332,6 +2368,7 @@ async function cargarContabilidadNegocio(negocioId) {
   desbloquearVozPedido();
   suscribirPedidosCartaRealtime(negocioId);
   configurarRecuperacionPedidosCarta();
+  configurarVolumenPedidoUI();
   const hoy = new Date();
   if (!_contaMes) _contaMes = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
   const mesInput = $("#conta-mes");
