@@ -419,8 +419,12 @@ async function abrirModalMejorarPlan(aliado) {
   ov.addEventListener("click", (e) => { if (e.target === ov) cerrar(); });
 
   if (!_planesCache) {
-    const { data } = await supabase.from("planes").select("slug, tag, precio_texto, precio_sufijo, beneficios").in("slug", ["basica", "premium"]).order("orden");
-    _planesCache = data || [];
+    const [{ data }, { data: duraciones }] = await Promise.all([
+      supabase.from("planes").select("slug, tag, precio_texto, precio_sufijo, beneficios").in("slug", ["basica", "premium"]).order("orden"),
+      supabase.from("planes_duraciones").select("plan_slug").in("plan_slug", ["basica", "premium"]),
+    ]);
+    const slugsConDuraciones = new Set((duraciones || []).map(d => d.plan_slug));
+    _planesCache = (data || []).map(p => ({ ...p, tieneDuraciones: slugsConDuraciones.has(p.slug) }));
   }
   const cont = ov.querySelector("#mp-planes");
   if (!_planesCache.length) { cont.innerHTML = `<p style="text-align:center;padding:20px 0;color:#999;font-size:13px">No pudimos cargar los planes. Intenta de nuevo en un momento.</p>`; return; }
@@ -428,7 +432,7 @@ async function abrirModalMejorarPlan(aliado) {
     <div style="border:1.5px solid #ebebeb;border-radius:14px;padding:18px">
       <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px">
         <span style="font-weight:700;font-size:15px">${esc(p.tag)}</span>
-        <span style="font-weight:700;font-size:17px;color:var(--verde,#095544)">${esc(p.precio_texto)}<small style="font-weight:500;font-size:11px;color:#999"> ${esc(p.precio_sufijo || "")}</small></span>
+        <span style="font-weight:700;font-size:17px;color:var(--verde,#095544)">${p.tieneDuraciones ? "Desde " : ""}${esc(p.precio_texto)}<small style="font-weight:500;font-size:11px;color:#999"> ${esc(p.precio_sufijo || "")}</small></span>
       </div>
       <ul style="list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:6px">
         ${(p.beneficios || []).slice(0, 3).map(b => `<li style="font-size:12.5px;color:#555;display:flex;gap:8px"><span style="color:var(--verde,#095544)">•</span>${esc(b)}</li>`).join("")}

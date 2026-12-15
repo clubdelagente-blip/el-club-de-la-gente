@@ -301,9 +301,13 @@
       const precioPremiumTxt = planPremium?.precio_texto
         ? `${planPremium.precio_texto}${planPremium.precio_sufijo || "/mes"}`
         : null;
+      // "Desde" cuando Premium tiene opciones de pago por 3/6/12 meses (ver
+      // planes_duraciones) -- "por solo $X" quedaría engañoso si $X es apenas
+      // el precio de 1 mes y no el único precio disponible.
+      const precioPremiumPrep = planPremium?.tieneDuraciones ? "desde" : "por solo";
       const msg = sinAcceso
         ? `¡Hola ${p.nombre}! 👋 Los descuentos de aliados son exclusivos desde el plan Básico.\n\nActualiza tu membresía y aprovecha el Club sin restricciones.\n\nEl Club de la Gente`
-        : `¡Hola ${p.nombre}! 👋 Llegaste al límite de ${limite} descuento${limite!==1?"s":""} del mes con tu membresía ${planNombre}.\n\n¿Quieres descuentos ilimitados? Actualiza a Premium${precioPremiumTxt ? ` por solo ${precioPremiumTxt}` : ""} y aprovecha el Club sin restricciones.\n\nEl Club de la Gente`;
+        : `¡Hola ${p.nombre}! 👋 Llegaste al límite de ${limite} descuento${limite!==1?"s":""} del mes con tu membresía ${planNombre}.\n\n¿Quieres descuentos ilimitados? Actualiza a Premium${precioPremiumTxt ? ` ${precioPremiumPrep} ${precioPremiumTxt}` : ""} y aprovecha el Club sin restricciones.\n\nEl Club de la Gente`;
       const waUrl = `https://wa.me/${numero}?text=${encodeURIComponent(msg)}`;
       card.innerHTML = `
         <div class="estado-ic estado-ic--lim">⚠</div>
@@ -802,11 +806,13 @@
 
     async function cargarYRenderizar() {
       try {
-        const [{ data, error }, aliadoInfo, { data: planPremium }] = await conTimeout(Promise.all([
+        const [{ data, error }, aliadoInfo, { data: planPremium }, { data: duracionesPremium }] = await conTimeout(Promise.all([
           supabaseClient.rpc("perfil_publico_por_id", { p_id: id }).single(),
           cargarAliadoInfo(),
           supabaseClient.from("planes").select("precio_texto, precio_sufijo").eq("slug", "premium").maybeSingle(),
+          supabaseClient.from("planes_duraciones").select("id").eq("plan_slug", "premium").limit(1),
         ]), 12000);
+        if (planPremium) planPremium.tieneDuraciones = (duracionesPremium || []).length > 0;
 
         if (error || !data) {
           renderNo("Miembro no encontrado. Verifica que el QR sea válido.");

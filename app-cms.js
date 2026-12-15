@@ -320,10 +320,17 @@ async function cargarAliadosPub() {
 /* ---------- Planes (precios y beneficios editables desde Admin) ---------- */
 let PLANES_LANDING = {}; // slug -> fila de "planes", para poblar el modal de ClubCard
 
+let DURACIONES_LANDING = {}; // slug -> [fila de "planes_duraciones", ...], solo informativo para el precio "Desde"
+
 function tarjetaPlanHtml(p, i) {
   const esPremium = p.slug === "premium";
   const esVitalicia = p.slug === "vitalicia";
   const claseSlug = esPremium ? "plan--premium" : esVitalicia ? "plan--vitalicia" : p.slug === "gratis" ? "plan--gratis" : "plan--basica";
+  // Básica/Premium se pueden pagar también por 3/6/12 meses (ver
+  // Planes.html) -- acá solo se muestra "Desde $X" para que el precio no
+  // quede engañoso; elegir cuántos meses se hace ya adentro del checkout.
+  const tieneDuraciones = (DURACIONES_LANDING[p.slug] || []).length > 0;
+  const precioMostrado = tieneDuraciones ? `Desde ${esc(p.precio_texto)}` : esc(p.precio_texto);
 
   return `
     <article class="plan ${claseSlug} fade-up" data-cc-modal="${p.slug}" style="--delay:${i * 110}ms;cursor:pointer">
@@ -334,7 +341,7 @@ function tarjetaPlanHtml(p, i) {
         ${p.antes_texto ? `<span class="plan__antes">${esc(p.antes_texto)}</span>` : ""}
         ${p.ahorra_texto ? `<span class="plan__ahorra">${esc(p.ahorra_texto)}</span>` : ""}
       </div>` : ""}
-      <div class="plan__precio">${esc(p.precio_texto)}<small> ${esc(p.precio_sufijo || "")}</small></div>
+      <div class="plan__precio">${precioMostrado}<small> ${esc(p.precio_sufijo || "")}</small></div>
       <div class="plan__ciclo">${esc(p.ciclo_texto || "")}</div>
       <ul class="plan__beneficios">
         ${(p.beneficios || []).map(b => `<li><span class="dot"></span>${esc(b)}</li>`).join("")}
@@ -478,11 +485,16 @@ function abrirModalClubCard(slug) {
 // $19.900, con opciones de 3/6/12 meses en "planes_duraciones") ya vive en
 // la tabla "planes", así que esta vista ya no necesita ningún override especial.
 async function cargarPlanesPub() {
-  const { data, error } = await supabase.from('planes').select('*').order('orden');
+  const [{ data, error }, { data: duraciones }] = await Promise.all([
+    supabase.from('planes').select('*').order('orden'),
+    supabase.from('planes_duraciones').select('plan_slug'),
+  ]);
   if (error || !data?.length) return; // sin datos: deja el contenido estático de respaldo tal cual
 
   const cont = document.querySelector('.planes');
   if (!cont) return;
+  DURACIONES_LANDING = {};
+  (duraciones || []).forEach(d => { (DURACIONES_LANDING[d.plan_slug] ||= []).push(d); });
   // La vitalicia no se "elige" con clic — se gana con 5 referidos, igual que en Planes.html
   const planesVisibles = data.filter(p => p.slug !== 'vitalicia');
   PLANES_LANDING = Object.fromEntries(data.map(p => [p.slug, p]));

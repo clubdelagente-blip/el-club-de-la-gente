@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=144">
-  <link rel="stylesheet" href="auth.css?v=8">
+  <link rel="stylesheet" href="auth.css?v=9">
 </head>
 <body class="auth-body">
   <div class="page-loader" id="page-loader"><img src="icon-club-isotipo.png" alt=""></div>
@@ -323,6 +323,15 @@
           </form>
         </section>
 
+        <!-- VISTA ELEGIR DURACIÓN (solo si el plan tiene opciones de 1/3/6/12 meses) -->
+        <section class="auth-view" id="view-duracion-previa" data-screen-label="Duración">
+          <span class="auth-eyebrow">Activa tu membresía</span>
+          <h1 class="auth-title" id="dp-titulo">¿Por cuánto tiempo quieres tu plan?</h1>
+          <p class="auth-desc">Entre más meses pagues de una vez, más ahorras.</p>
+          <div class="duracion-grid" id="dp-grid"></div>
+          <button type="button" id="dp-omitir" style="display:block;margin:14px auto 0;background:none;border:none;color:#777;font-size:13px;cursor:pointer;text-decoration:underline">Prefiero crear mi cuenta primero y pagar después</button>
+        </section>
+
         <!-- VISTA PAGO PREVIO (solo para visitantes nuevos que llegan con ?comprar=1) -->
         <section class="auth-view" id="view-pago-previo" data-screen-label="Pago previo">
           <span class="auth-eyebrow">Activa tu membresía</span>
@@ -434,7 +443,7 @@
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
-  <script type="module" src="auth.js?v=81"></script>
+  <script type="module" src="auth.js?v=82"></script>
 
   <template id="__bundler_thumbnail">
     <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">

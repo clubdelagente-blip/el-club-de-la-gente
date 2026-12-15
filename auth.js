@@ -58,8 +58,9 @@ function avisarRevisionManual(waDigits, primerNombre, planLabel) {
 // solicitud cuando ya existe un miembro_id real, dentro del handler de
 // #form-registro. Nada de esto toca Planes.html/checkout.js (flujo de
 // miembros ya logueados, sin cambios).
-let pendingPago = null;     // { plan, precio, planLabel, file }
+let pendingPago = null;     // { plan, precio, planLabel, meses, file }
 let pagoPrevioState = null; // fila de "planes" validada para ?comprar=1
+let duracionesPrevioState = []; // filas de "planes_duraciones" del plan elegido (si tiene)
 
 // BUG REAL (2026-12-01): "pendingPago" solo vivía en memoria -- si el
 // celular recargaba la pestaña mientras la persona salía a buscar la foto
@@ -90,7 +91,7 @@ async function persistirPendingPago() {
   try {
     const fileBase64 = await fileABase64(pendingPago.file);
     sessionStorage.setItem(PENDING_PAGO_KEY, JSON.stringify({
-      plan: pendingPago.plan, precio: pendingPago.precio, planLabel: pendingPago.planLabel,
+      plan: pendingPago.plan, precio: pendingPago.precio, planLabel: pendingPago.planLabel, meses: pendingPago.meses || 1,
       fileName: pendingPago.file.name, fileBase64,
     }));
   } catch (e) { console.error("No se pudo guardar el comprobante pendiente en sessionStorage:", e); }
@@ -101,7 +102,7 @@ async function restaurarPendingPago() {
   if (!guardado) return false;
   try {
     const file = await base64AFile(guardado.fileBase64, guardado.fileName);
-    pendingPago = { plan: guardado.plan, precio: guardado.precio, planLabel: guardado.planLabel, file };
+    pendingPago = { plan: guardado.plan, precio: guardado.precio, planLabel: guardado.planLabel, meses: guardado.meses || 1, file };
     return true;
   } catch (e) {
     console.error("No se pudo restaurar el comprobante pendiente:", e);
@@ -119,6 +120,31 @@ async function restaurarPendingPago() {
 async function cargarPlanPago(slug) {
   const { data } = await supabase.from("planes").select("*").eq("slug", slug).maybeSingle();
   return data || null;
+}
+async function cargarDuracionesPago(slug) {
+  const { data } = await supabase.from("planes_duraciones").select("*").eq("plan_slug", slug).order("orden");
+  return data || [];
+}
+function etiquetaMesesPago(m) { return m === 1 ? "1 mes" : `${m} meses`; }
+// Mismo componente que checkout.js (ver duracionOpcionHtml) -- CSS
+// duplicado en auth.css porque Registro.html no carga estilos.css.
+function duracionOpcionHtmlPago(d) {
+  return `
+    <button type="button" class="duracion-opcion${d.recomendado ? " es-recomendada" : ""}" data-meses="${d.meses}" data-precio="${d.precio}">
+      <span class="duracion-opcion__meses">${etiquetaMesesPago(d.meses)}${d.recomendado ? " <em>· Recomendado</em>" : ""}</span>
+      <span class="duracion-opcion__precio">${d.precio_texto}</span>
+      ${d.ahorra_texto ? `<span class="duracion-opcion__ahorra">${d.ahorra_texto}</span>` : ""}
+    </button>`;
+}
+// Si el plan tiene opciones de 1/3/6/12 meses, se eligen ANTES de la pantalla
+// de pago (mismo orden que checkout.js: elegir plan -> elegir duración ->
+// pagar) -- si no tiene (no debería pasar hoy, solo basica/premium llegan
+// aquí), se salta directo a mostrarPagoPrevio con el precio de "planes".
+function mostrarDuracionPrevia(plan) {
+  $("#dp-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${plan.tag || plan.nombre || ""}?`;
+  $("#dp-grid").innerHTML = duracionesPrevioState.map(duracionOpcionHtmlPago).join("");
+  mostrarVista("view-duracion-previa");
+  $(".stepper").style.visibility = "hidden";
 }
 async function cargarLlavePago() {
   const { data } = await supabase.from("configuracion").select("valor").eq("clave", "club_llave_pago").maybeSingle();
@@ -153,10 +179,12 @@ function ppAvanzar(completado, siguiente) {
     stepSiguiente.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 }
-function mostrarPagoPrevio(plan) {
+function mostrarPagoPrevio(plan, meses = 1, precioOverride = null) {
+  const precio = Number(precioOverride ?? plan.precio);
+  pagoPrevioState = { ...plan, precio, meses };
   $("#pp-title").textContent = `Paga tu membresía ${plan.tag || plan.nombre}.`;
-  $("#pp-sub").textContent = `Vas a pagar tu membresía ${plan.tag || plan.nombre}.`;
-  $("#pp-monto").textContent = new Intl.NumberFormat("es-CO").format(Number(plan.precio)) + " COP";
+  $("#pp-sub").textContent = `Vas a pagar tu membresía ${plan.tag || plan.nombre}${meses > 1 ? ` por ${etiquetaMesesPago(meses)}` : ""}.`;
+  $("#pp-monto").textContent = new Intl.NumberFormat("es-CO").format(precio) + " COP";
   $("#pp-llave").value = "Cargando…";
   resetPagoPrevioPasos();
   mostrarVista("view-pago-previo");
@@ -407,10 +435,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   // (basica/premium) con precio configurado. Un "?plan=" suelto, sin
   // comprar=1, sigue cayendo en el flujo de siempre (solo guarda
   // ecdlg_plan para que Planes.html lo use después de registrarse).
+  let filaPlanPago = null;
   if (params.get("comprar") === "1" && planElegido) {
     const fila = await cargarPlanPago(planElegido);
     if (fila && ["basica", "premium"].includes(fila.slug) && Number(fila.precio) > 0) {
-      pagoPrevioState = fila;
+      filaPlanPago = fila;
+      duracionesPrevioState = await cargarDuracionesPago(fila.slug);
     }
   }
 
@@ -418,8 +448,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const modo = params.get("modo");
   const tabInicial = (params.get("tab") === "login" || modo === "login") ? "login" : "registro";
 
-  if (pagoPrevioState) {
-    mostrarPagoPrevio(pagoPrevioState);
+  if (filaPlanPago) {
+    // Igual que checkout.js: si el plan tiene opciones de 1/3/6/12 meses, se
+    // eligen antes de pasar a la pantalla de pago.
+    if (duracionesPrevioState.length) mostrarDuracionPrevia(filaPlanPago);
+    else mostrarPagoPrevio(filaPlanPago);
   } else {
     setTab(tabInicial);
     if (modo === "registro" || modo === "login") {
@@ -503,6 +536,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       plan: pagoPrevioState.slug,
       precio: Number(pagoPrevioState.precio),
       planLabel: pagoPrevioState.tag || pagoPrevioState.nombre || pagoPrevioState.slug,
+      meses: pagoPrevioState.meses || 1,
       file: fileComprimido,
     };
     persistirPendingPago(); // sobrevive a una recarga de la pestaña (ver nota arriba)
@@ -518,6 +552,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#pp-omitir")?.addEventListener("click", () => {
     pendingPago = null;
     persistirPendingPago();
+    setTab("registro");
+    elegirRol("miembro");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("#dp-grid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".duracion-opcion");
+    if (!btn || !filaPlanPago) return;
+    mostrarPagoPrevio(filaPlanPago, Number(btn.dataset.meses), Number(btn.dataset.precio));
+  });
+  $("#dp-omitir")?.addEventListener("click", () => {
     setTab("registro");
     elegirRol("miembro");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -544,7 +588,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Link directo desde el footer ("¿Quieres ser aliado?" / "¿Quieres ser profesional?")
   // o desde "Únete gratis aquí" en la pantalla de éxito de aliado/profesional.
   const rolParam = params.get("rol");
-  if (!pagoPrevioState && tabInicial === "registro" && ["aliado", "profesional", "miembro"].includes(rolParam)) {
+  if (!filaPlanPago && tabInicial === "registro" && ["aliado", "profesional", "miembro"].includes(rolParam)) {
     elegirRol(rolParam);
   }
 
@@ -859,6 +903,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           miembro_id: data.user.id,
           plan: pagoPendiente.plan,
           monto: pagoPendiente.precio,
+          meses: pagoPendiente.meses || 1,
           comprobante_url,
         });
         if (solErr) throw solErr;
