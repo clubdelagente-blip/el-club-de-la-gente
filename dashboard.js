@@ -3675,15 +3675,21 @@ function filaRecetaInsumoHtml(r = {}, incluirPrimarias = false) {
 function configurarEditorReceta({ contenedorId, addId, previewId, obtenerPrecio, incluirPrimarias = false }) {
   const contenedor = $(`#${contenedorId}`);
   if (!contenedor) return null;
+  // Esta misma función la usan 3 editores distintos a la vez en el código
+  // ("Receta final de..." desde Costos, la sección embebida en "Agregar/
+  // editar producto", y el editor de Receta primaria) -- por eso TODO acá
+  // adentro busca dentro de "contenedor" (el "#contenedorId" de ESTA
+  // instancia), nunca en todo el documento, para que dos editores abiertos
+  // en momentos distintos nunca se lean ni se pisen las filas entre sí.
   const reenlazarQuitar = () => {
-    $$(".receta-quitar").forEach(btn => btn.onclick = () => {
-      if ($$(".receta-fila").length <= 1) return;
+    $$(".receta-quitar", contenedor).forEach(btn => btn.onclick = () => {
+      if ($$(".receta-fila", contenedor).length <= 1) return;
       btn.closest(".receta-fila").remove();
       actualizar();
     });
   };
   const actualizarUnidades = () => {
-    $$(".receta-fila").forEach(fila => {
+    $$(".receta-fila", contenedor).forEach(fila => {
       const valor = fila.querySelector(".receta-insumo")?.value;
       const span = fila.querySelector(".receta-unidad");
       if (span) span.textContent = unidadLabel(resolverIngredienteReceta(valor)?.unidad);
@@ -3693,7 +3699,7 @@ function configurarEditorReceta({ contenedorId, addId, previewId, obtenerPrecio,
     actualizarUnidades();
     const pct = Number(_contaNegocio.carta_costo_operativo_pct) || 0;
     let costoInsumos = 0;
-    $$(".receta-fila").forEach(fila => {
+    $$(".receta-fila", contenedor).forEach(fila => {
       const valor = fila.querySelector(".receta-insumo")?.value;
       const cantidad = parseFloat(fila.querySelector(".receta-cantidad")?.value) || 0;
       const ing = resolverIngredienteReceta(valor);
@@ -3705,7 +3711,7 @@ function configurarEditorReceta({ contenedorId, addId, previewId, obtenerPrecio,
     const preview = $(`#${previewId}`);
     if (preview) preview.textContent = `Costo: ${COP(costoTotal)}${margen != null ? ` · Margen: ${margen.toFixed(0)}%` : ""}`;
   };
-  const reenlazarCambios = () => $$(".receta-insumo, .receta-cantidad").forEach(el => el.addEventListener("input", actualizar));
+  const reenlazarCambios = () => $$(".receta-insumo, .receta-cantidad", contenedor).forEach(el => el.addEventListener("input", actualizar));
   reenlazarQuitar();
   reenlazarCambios();
   actualizar();
@@ -3717,7 +3723,7 @@ function configurarEditorReceta({ contenedorId, addId, previewId, obtenerPrecio,
   });
   return {
     actualizar,
-    leerFilas: () => $$(".receta-fila").map(fila => {
+    leerFilas: () => $$(".receta-fila", contenedor).map(fila => {
       const valor = fila.querySelector(".receta-insumo")?.value || "";
       const [tipo, id] = valor.split(":");
       return {
@@ -3776,7 +3782,16 @@ function cargarInsumos() {
   }));
   list.querySelectorAll("[data-rm-insumo]").forEach(btn => btn.addEventListener("click", async () => {
     if (!confirm("¿Eliminar este insumo? Se quita de las recetas que lo usen.")) return;
-    await supabase.from("negocio_insumos").delete().eq("id", btn.dataset.rmInsumo);
+    const insumoId = btn.dataset.rmInsumo;
+    // El texto de arriba promete que se quita de las recetas que lo usen --
+    // antes esto no pasaba de verdad: el insumo se borraba y las recetas
+    // quedaban con un insumo_id huérfano. Como ningún <option> del
+    // desplegable calzaba con ese id, el navegador mostraba el primero de
+    // la lista (silenciosamente, sin avisar nada) -- y si alguien guardaba
+    // la receta en ese estado, la pisaba de verdad con ese insumo equivocado.
+    await supabase.from("negocio_carta_producto_insumos").delete().eq("insumo_id", insumoId);
+    await supabase.from("negocio_recetas_primarias_insumos").delete().eq("insumo_id", insumoId);
+    await supabase.from("negocio_insumos").delete().eq("id", insumoId);
     toast("Insumo eliminado");
     cargarContabilidadNegocio(_contaNegocioId);
   }));
