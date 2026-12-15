@@ -379,7 +379,7 @@ function razonNoAutoAprobadoResena(v){
 }
 async function cargarBandejaReal(){
   const[{data:solicitudes},{data:productos},{data:pedidosClub},{data:resenas},{data:alertasRef}]=await Promise.all([
-    supabase.from('solicitudes_membresia').select('id,miembro_id,plan,monto,comprobante_url,estado,created_at,verificacion_ia,perfiles(nombre,whatsapp)').eq('estado','pendiente').order('created_at',{ascending:true}),
+    supabase.from('solicitudes_membresia').select('id,miembro_id,plan,monto,meses,comprobante_url,estado,created_at,verificacion_ia,perfiles(nombre,whatsapp)').eq('estado','pendiente').order('created_at',{ascending:true}),
     supabase.from('productos_aliado').select('*,verificacion_ia,aliados(nombre,tienda_nombre)').eq('estado','pendiente').order('created_at',{ascending:true}),
     supabase.from('pedidos_club').select('*,verificacion_ia,perfiles(nombre,whatsapp)').eq('estado','pendiente_pago').order('created_at',{ascending:true}),
     supabase.from('resenas_producto').select('id,comentario,foto_url,estado,created_at,verificacion_ia,perfiles(nombre),productos(nombre)').eq('estado','pendiente').order('created_at',{ascending:true}),
@@ -392,7 +392,7 @@ async function cargarBandejaReal(){
   _prodalPendientes=productos||[];
 
   const filas=[
-    ...(solicitudes||[]).map(s=>({tipo:'membresia',quien:s.perfiles?.nombre,detalle:(window.planLbl?window.planLbl(s.plan):s.plan),monto:s.monto,fecha:s.created_at,razon:razonNoAutoAprobado(s.verificacion_ia),
+    ...(solicitudes||[]).map(s=>({tipo:'membresia',quien:s.perfiles?.nombre,detalle:(window.planLbl?window.planLbl(s.plan):s.plan)+(s.meses&&s.meses!==1?` · ${s.meses} meses`:''),monto:s.monto,fecha:s.created_at,razon:razonNoAutoAprobado(s.verificacion_ia),
       acciones:`<button class="ad-btn ad-btn--verde" data-vt-aprobar="${s.id}">${ic('check')} Aprobar</button><button class="ad-btn" data-vt-rechazar="${s.id}">${ic('x')} Rechazar</button>`})),
     ...(productos||[]).map(p=>({tipo:'producto',quien:p.aliados?.tienda_nombre||p.aliados?.nombre,detalle:p.nombre,monto:p.precio_descuento||p.precio_normal,fecha:p.created_at,razon:razonNoAutoAprobadoProd(p.verificacion_ia),
       acciones:`<button class="ad-btn ad-btn--verde" data-aprobar-prodal="${p.id}">${ic('check')} Aprobar</button><button class="ad-btn" data-rechazar-prodal="${p.id}">${ic('x')} Rechazar</button>`})),
@@ -474,7 +474,7 @@ async function cargarVentasReal(){
   const mesAnt=new Date(hoy.getFullYear(),hoy.getMonth()-1,1);
   const[{data:pagos},{data:solicitudes},{data:cfgLlave}]=await Promise.all([
     supabase.from('pagos').select('id,monto,plan,referencia,created_at,perfiles(nombre)').order('created_at',{ascending:false}),
-    supabase.from('solicitudes_membresia').select('id,miembro_id,plan,monto,comprobante_url,estado,created_at,verificacion_ia,perfiles(nombre,whatsapp)').eq('estado','pendiente').order('created_at',{ascending:true}),
+    supabase.from('solicitudes_membresia').select('id,miembro_id,plan,monto,meses,comprobante_url,estado,created_at,verificacion_ia,perfiles(nombre,whatsapp)').eq('estado','pendiente').order('created_at',{ascending:true}),
     supabase.from('configuracion').select('valor').eq('clave','club_llave_pago').maybeSingle(),
   ]);
   const PG=pagos||[];
@@ -500,7 +500,7 @@ async function cargarVentasReal(){
           ${_ventasSolicitudes.map(s=>`
             <tr>
               <td><div class="ad-cell-user"><span class="ad-av">${window.ini(s.perfiles?.nombre||'?')}</span><div><div class="ad-cell-user__name">${esc(s.perfiles?.nombre)||'—'}</div><div class="ad-table__num">${new Date(s.created_at).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})}</div></div></div></td>
-              <td><span class="ad-pill ${s.plan}"><span class="d"></span>${window.planLbl(s.plan)}</span></td>
+              <td><span class="ad-pill ${s.plan}"><span class="d"></span>${window.planLbl(s.plan)}${s.meses&&s.meses!==1?` · ${s.meses}m`:''}</span></td>
               <td><span class="ad-num-strong">${COP(s.monto)}</span></td>
               <td><a href="${esc(s.comprobante_url)}" target="_blank" style="color:#00DF81">Ver comprobante</a>${razonNoAutoAprobado(s.verificacion_ia)}</td>
               <td style="text-align:right"><div style="display:flex;gap:6px;justify-content:flex-end">
@@ -4018,7 +4018,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     }
     if(e.target.closest('#vt-venta-manual, #vt-atajo-venta')){
       const{data:planesVenta}=await supabase.from('planes').select('slug,tag,precio_texto').in('slug',['basica','premium']);
-      const precioTxt=(slug)=>planesVenta?.find(p=>p.slug===slug)?.precio_texto||(slug==='premium'?'$19.900':'$9.900');
+      const precioTxt=(slug)=>planesVenta?.find(p=>p.slug===slug)?.precio_texto||(slug==='premium'?'$19.900':'$14.900');
       abrirModal('🛍️ Venta manual','Crea o activa la cuenta con el precio oficial del plan y le manda el WhatsApp de bienvenida.',`
         <div class="ad-field"><label>Nombre completo</label><input id="vm-nombre" type="text" placeholder="Ej: María Pérez"></div>
         <div class="ad-field"><label>WhatsApp (10 dígitos, sin indicativo)</label><input id="vm-whatsapp" type="tel" placeholder="Ej: 3001234567"></div>

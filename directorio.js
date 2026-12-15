@@ -126,7 +126,7 @@ const MIEMBRO_WA  = _p.get("wa") || "";
 const MIEMBRO_USOS = parseInt(_p.get("usos") || "0", 10);
 const PLAN_URL = _p.get("plan"); // viene de Verificar.html cuando un aliado escanea a un miembro
 
-const LIMITE_DESCUENTOS = { gratis: 0, basica: 2, premium: Infinity, vitalicia: Infinity };
+const LIMITE_DESCUENTOS = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
 let PLAN_ACTUAL = "gratis";
 let LIMITE_ALCANZADO = false;
 let SIN_ACCESO_ALIADOS = false; // Gratis: 0 descuentos de aliado, mensaje distinto a "llegaste al límite"

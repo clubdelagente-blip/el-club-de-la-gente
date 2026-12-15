@@ -53,13 +53,14 @@ async function avisarRevisionManual(miembroId, planLabel) {
 }
 
 let PLANES = {}; // se llena desde Supabase → { slug: fila de la tabla "planes" }
+let DURACIONES = {}; // { slug: [fila de "planes_duraciones", ...] } -- solo basica/premium tienen
 
 let estado = {
   plan: localStorage.getItem("ecdlg_plan") || "premium",
   metodo: "tarjeta",
 };
 
-let estadoPago = { plan: null, precio: 0, planLabel: "", miembroId: null };
+let estadoPago = { plan: null, precio: 0, planLabel: "", miembroId: null, meses: 1 };
 
 /* ---------- Vistas ---------- */
 function setWizard(step) {
@@ -77,11 +78,37 @@ function mostrar(id, step) {
 
 /* ---------- Carga de planes desde Supabase ---------- */
 async function cargarPlanes() {
-  const { data, error } = await supabase.from("planes").select("*").order("orden");
+  const [{ data, error }, { data: duraciones }] = await Promise.all([
+    supabase.from("planes").select("*").order("orden"),
+    supabase.from("planes_duraciones").select("*").order("orden"),
+  ]);
   if (error || !data || !data.length) return false;
   PLANES = {};
   data.forEach(p => { PLANES[p.slug] = p; });
+  DURACIONES = {};
+  (duraciones || []).forEach(d => { (DURACIONES[d.plan_slug] ||= []).push(d); });
   return data;
+}
+
+function etiquetaMeses(m) { return m === 1 ? "1 mes" : `${m} meses`; }
+
+// Opciones de pago por 1/3/6/12 meses de un plan (Básica/Premium) -- vive
+// adentro de la misma tarjeta (no es un paso aparte del wizard): al elegir
+// el plan, la tarjeta se marca "seleccionada" (ver CSS .is-selected) y esto
+// se revela ahí mismo. Elegir una duración específica es lo que de verdad
+// manda a pago (ver wireTarjetas) -- elegir solo la tarjeta no alcanza.
+function duracionesHtml(slug) {
+  const lista = DURACIONES[slug];
+  if (!lista || !lista.length) return "";
+  return `
+    <div class="plan-pick__duraciones">
+      ${lista.map(d => `
+        <button type="button" class="plan-pick__duracion${d.recomendado ? " es-recomendada" : ""}" data-meses="${d.meses}" data-precio="${d.precio}">
+          <span class="plan-pick__duracion-meses">${etiquetaMeses(d.meses)}${d.recomendado ? " <em>· Recomendado</em>" : ""}</span>
+          <span class="plan-pick__duracion-precio">${d.precio_texto}</span>
+          ${d.ahorra_texto ? `<span class="plan-pick__duracion-ahorra">${d.ahorra_texto}</span>` : ""}
+        </button>`).join("")}
+    </div>`;
 }
 
 function tarjetaHtml(p) {
@@ -104,6 +131,7 @@ function tarjetaHtml(p) {
       </div>` : ""}
       <div class="plan-pick__precio">${p.precio_texto}<small> ${p.precio_sufijo || ""}</small></div>
       <div class="plan-pick__ciclo">${p.ciclo_texto || ""}</div>
+      ${duracionesHtml(p.slug)}
       <ul class="plan-pick__bens">
         ${(p.beneficios || []).map(b => `<li><span class="dot"></span>${b}</li>`).join("")}
       </ul>
@@ -133,9 +161,9 @@ async function cargarLlavePago() {
   return data?.valor || null;
 }
 
-async function abrirPagoManual(plan, card, miembroIdForzado = null) {
+async function abrirPagoManual(plan, card, miembroIdForzado = null, meses = 1, precioOverride = null) {
   const p = PLANES[plan];
-  const precio = Number(p?.precio);
+  const precio = Number(precioOverride ?? p?.precio);
   if (!p || !Number.isFinite(precio) || precio <= 0) {
     toast("Este plan no tiene un precio configurado correctamente. Escríbenos por WhatsApp para activarlo manualmente.");
     return;
@@ -164,10 +192,10 @@ async function abrirPagoManual(plan, card, miembroIdForzado = null) {
   // La promo de Black Friday (precio fijo de renovación) ya terminó -- el
   // precio normal de la tabla "planes" (9.900/19.900) es ahora el precio
   // permanente, así que ya no hace falta revisar nada especial acá.
-  estadoPago = { plan, precio, planLabel: p.tag || p.nombre || plan, miembroId };
+  estadoPago = { plan, precio, planLabel: p.tag || p.nombre || plan, miembroId, meses };
   estadoEl.textContent = textoOriginal;
 
-  $("#pago-sub").textContent = `Vas a pagar tu membresía ${estadoPago.planLabel}.`;
+  $("#pago-sub").textContent = `Vas a pagar tu membresía ${estadoPago.planLabel}${meses > 1 ? ` por ${etiquetaMeses(meses)}` : ""}.`;
   $("#pago-monto").textContent = fmt.format(precio) + " COP";
   $("#pago-llave").value = "Cargando…";
   $("#pago-comprobante").value = "";
@@ -180,7 +208,10 @@ async function abrirPagoManual(plan, card, miembroIdForzado = null) {
 function wireTarjetas() {
   $$(".plan-pick").forEach(card => {
     if (!card.dataset.plan) return;
-    card.addEventListener("click", () => {
+    card.addEventListener("click", (e) => {
+      // El clic vino de un botón de duración -- ese botón ya maneja todo él
+      // solo (ver abajo), no hay que repetir la selección acá también.
+      if (e.target.closest(".plan-pick__duracion")) return;
       const plan = card.dataset.plan;
       estado.plan = plan;
       pintarSeleccion();
@@ -190,7 +221,22 @@ function wireTarjetas() {
         location.href = "Perfil.html?activar=" + plan + "&nuevo=1";
         return;
       }
+      // Básica/Premium con opciones de duración: seleccionar la tarjeta solo
+      // la despliega (ver CSS .is-selected .plan-pick__duraciones) -- hace
+      // falta elegir una duración puntual para pasar a pago.
+      if (DURACIONES[plan]?.length) return;
       abrirPagoManual(plan, card);
+    });
+
+    card.querySelectorAll(".plan-pick__duracion").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const plan = card.dataset.plan;
+        estado.plan = plan;
+        pintarSeleccion();
+        localStorage.setItem("ecdlg_plan", plan);
+        abrirPagoManual(plan, card, null, Number(btn.dataset.meses), Number(btn.dataset.precio));
+      });
     });
   });
 }
@@ -227,6 +273,7 @@ function wirePago() {
       miembro_id: estadoPago.miembroId,
       plan: estadoPago.plan,
       monto: estadoPago.precio,
+      meses: estadoPago.meses || 1,
       comprobante_url,
     });
     if (error) {

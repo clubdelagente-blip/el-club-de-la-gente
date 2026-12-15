@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: solicitud } = await supabase
     .from("solicitudes_membresia")
-    .select("id, miembro_id, plan, monto, comprobante_url, estado")
+    .select("id, miembro_id, plan, monto, meses, comprobante_url, estado")
     .eq("id", solicitud_id)
     .maybeSingle();
 
@@ -314,15 +314,16 @@ Deno.serve(async (req: Request) => {
     return new Response(JSON.stringify({ ok: true, aviso: "Ya era vitalicia, plan no modificado" }), { status: 200, headers: corsHeaders });
   }
 
+  const meses = Number(solicitud.meses) || 1;
   const hoyFecha = new Date();
   const vencimientoActual = perfilActual?.fecha_vencimiento ? new Date(perfilActual.fecha_vencimiento + "T00:00:00") : null;
   const fechaBase = vencimientoActual && vencimientoActual > hoyFecha ? vencimientoActual : hoyFecha;
   const fechaVencimiento = new Date(fechaBase);
-  fechaVencimiento.setMonth(fechaVencimiento.getMonth() + 1);
+  fechaVencimiento.setMonth(fechaVencimiento.getMonth() + meses);
 
   const { data: updated, error: updateErr } = await supabase
     .from("perfiles")
-    .update({ plan: solicitud.plan, fecha_vencimiento: fechaVencimiento.toISOString().split("T")[0] })
+    .update({ plan: solicitud.plan, fecha_vencimiento: fechaVencimiento.toISOString().split("T")[0], plan_meses: meses })
     .eq("id", solicitud.miembro_id)
     .select("nombre, whatsapp")
     .maybeSingle();

@@ -111,10 +111,10 @@ async function restaurarPendingPago() {
 }
 
 // La promo de Black Friday (primer mes con descuento + precio fijo de
-// renovación) ya terminó y no vuelve -- el usuario decidió dejar $9.900/
-// $19.900 como el precio normal de Básica/Premium para siempre (2026-12-01).
-// Ese precio ya vive en la tabla "planes", así que este archivo no necesita
-// ningún precio especial ni fecha límite -- cargarPlanPago() vuelve a ser
+// renovación) ya terminó y no vuelve -- el precio normal de Básica/Premium
+// (hoy $14.900/$19.900, con opciones de pago por 3/6/12 meses en la tabla
+// "planes_duraciones") vive en la tabla "planes", así que este archivo no
+// necesita ningún precio especial ni fecha límite -- cargarPlanPago() es
 // un simple select.
 async function cargarPlanPago(slug) {
   const { data } = await supabase.from("planes").select("*").eq("slug", slug).maybeSingle();

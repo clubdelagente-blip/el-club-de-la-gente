@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: actualizado, error: updErr } = await supabase
     .from("perfiles")
-    .update({ plan, fecha_vencimiento: fechaVencimiento.toISOString().split("T")[0] })
+    .update({ plan, fecha_vencimiento: fechaVencimiento.toISOString().split("T")[0], plan_meses: 1 })
     .eq("id", miembroId)
     .select("nombre")
     .maybeSingle();

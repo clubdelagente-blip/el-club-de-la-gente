@@ -435,7 +435,7 @@ const FAQ = [
   {
     grupo: "Membresías y pagos",
     preguntas: [
-      { q: "¿Qué planes hay y cuánto cuestan?", a: "Básico ($10.000/mes): acceso a la plataforma, todos los programas educativos, descuentos limitados con aliados y voluntariado social.<br><br>Premium ($20.000/mes): todo lo de la Básico, más descuentos ilimitados, ClubCard personalizada, sorteos y accesos exclusivos.<br><br>Por menos de lo que te cuesta un tinto al día, ya eres parte del club." },
+      { q: "¿Qué planes hay y cuánto cuestan?", a: "Básico ($14.900/mes): acceso a la plataforma, todos los programas educativos, hasta 5 descuentos al mes por cada aliado y voluntariado social.<br><br>Premium ($19.900/mes): todo lo de la Básico, más descuentos ilimitados, ClubCard personalizada, sorteos y accesos exclusivos.<br><br>Ambos planes también se pueden pagar por 3, 6 o 12 meses con descuento. Por menos de lo que te cuesta un tinto al día, ya eres parte del club." },
       { q: "¿Cómo me afilio?", a: "Entra con tu cuenta de Google o tu WhatsApp, completa tu perfil, elige tu plan y haz el pago. En cuanto se confirme, tu membresía queda activa y ya puedes usar tus beneficios." },
       { q: "¿Cómo puedo pagar?", a: "Los pagos se procesan de forma segura a través de la llave Bre-B del Club. Una vez envíes el comprobante, se valida tu pago y se activa tu cuenta." },
       { q: "¿El cobro es automático cada mes?", a: "No. La membresía se renueva mes a mes para que no pierdas tus beneficios. Siempre puedes ver tu próximo cobro en tu perfil, te llega un recordatorio por WhatsApp y decides voluntariamente si seguir o no." },

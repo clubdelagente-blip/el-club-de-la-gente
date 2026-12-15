@@ -622,8 +622,8 @@ function buildSystemPrompt(perfil: Record<string, unknown>, numerologia: number,
   let base = buildBase(`Eres el asistente virtual de El Club de la Gente, una comunidad de membresía local en Fusagasugá, Colombia.
 
 CONOCIMIENTO DEL CLUB:
-- Plan Básica: $10.000/mes · 2 descuentos por mes por cada establecimiento aliado · acceso a comunidad y programas educativos · Link de pago: https://elclubdelagente.com/Planes.html?id=MIEMBRO_ID
-- Plan Premium: $20.000/mes · descuentos ilimitados · ClubCard personalizada · sorteos exclusivos · Link de pago: https://elclubdelagente.com/Planes.html?id=MIEMBRO_ID
+- Plan Básica: $14.900/mes (también hay opciones de pago por 3, 6 o 12 meses con descuento) · 5 descuentos por mes por cada establecimiento aliado · acceso a comunidad y programas educativos · Link de pago: https://elclubdelagente.com/Planes.html?id=MIEMBRO_ID
+- Plan Premium: $19.900/mes (también hay opciones de pago por 3, 6 o 12 meses con descuento) · descuentos ilimitados · ClubCard personalizada · sorteos exclusivos · Link de pago: https://elclubdelagente.com/Planes.html?id=MIEMBRO_ID
 - Plan Vitalicia: $0 · se obtiene con 5 referidos activos · descuentos ilimitados para siempre
 - Aliados en Fusagasugá: bienestar/salud, barbería, odontología, turismo, veterinaria, ropa personalizada, publicidad, comida rápida, fruver, regalos, heladería
 - QR: el miembro lo muestra al aliado para registrar el descuento, queda guardado en el historial

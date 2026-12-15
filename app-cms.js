@@ -474,9 +474,9 @@ function abrirModalClubCard(slug) {
   document.getElementById('cc-modal-ov')?.classList.add('is-open');
 }
 
-// La promo de Black Friday ya terminó -- $9.900/$19.900 quedó como precio
-// normal para siempre, y ese precio ya vive en la tabla "planes", así que
-// esta vista ya no necesita ningún override especial.
+// La promo de Black Friday ya terminó -- el precio normal (hoy $14.900/
+// $19.900, con opciones de 3/6/12 meses en "planes_duraciones") ya vive en
+// la tabla "planes", así que esta vista ya no necesita ningún override especial.
 async function cargarPlanesPub() {
   const { data, error } = await supabase.from('planes').select('*').order('orden');
   if (error || !data?.length) return; // sin datos: deja el contenido estático de respaldo tal cual
