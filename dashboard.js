@@ -3975,7 +3975,7 @@ function abrirFormRecetaPrimaria(rp = {}) {
       </div>
     </div>
     <p style="font-size:12.5px;color:var(--tinta-60);margin:4px 0 14px">¿Qué insumos usa esta receta y cuánto de cada uno?</p>
-    <div id="rp-filas">${itemsActuales.length ? itemsActuales.map(r => filaRecetaInsumoHtml(r)).join("") : filaRecetaInsumoHtml()}</div>
+    <div id="rp-filas">${itemsActuales.length ? itemsActuales.map(r => filaRecetaInsumoHtml({ insumo_id: r.insumo_id, cantidad_usada: r.cantidad_usada })).join("") : filaRecetaInsumoHtml()}</div>
     <button type="button" class="btn" id="rp-add" style="margin-bottom:14px">+ Agregar insumo</button>
     <div id="rp-costo-preview" style="font-size:13px;font-weight:600;color:var(--tinta);margin-bottom:14px"></div>
     <button class="btn btn--primario" id="rp-save" data-id="${rp.id || ""}">${rp.id ? "Guardar cambios" : "Agregar receta primaria"}</button>
