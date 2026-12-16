@@ -6,10 +6,21 @@
 //    que ya existe en Perfil.html, sin tocar nada más. EXCEPTO a quien ya
 //    ganó la Vitalicia por referidos (vitalicia_pendiente=true): a ese se
 //    le activa la Vitalicia justo ese día, en vez de bajarlo.
-// 2) A quien le vence en 3 días, le manda un recordatorio por WhatsApp.
+// 2) A quien le vence en 3 días y a quien le vence mañana, le manda un
+//    recordatorio por WhatsApp (plantillas distintas, mismo criterio).
 // 3) Aliados y profesionales cuyo contrato (fecha_fin) venció y no se
 //    renovó se desactivan solos del Directorio; al profesional además se
 //    le quita la membresía vitalicia que traía por estar afiliado.
+//
+// MIGRACIÓN A PLANTILLA (2026-11-01): el recordatorio de renovación es un
+// mensaje que inicia el negocio (no una respuesta dentro de la ventana de
+// 24h), así que Meta exige una plantilla aprobada -- ya no se manda el
+// párrafo libre completo que redactaba la IA. Plantillas "recordatorio_
+// renovacion_v2" (3 días antes) y "recordatorio_renovacion_1dia" (1 día
+// antes), mismo patrón de variables en las dos: {{1}}=primer nombre,
+// {{2}}=frase corta según el número de personalidad de la persona (misma
+// idea que avisar-cumpleanos.ts -- la IA la redacta en el momento, solo esa
+// frase; si falla, cae a un respaldo fijo), {{3}}=link de pago de su plan.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -19,6 +30,13 @@ const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY")!;
 
 // Plantilla "vitalicia_referidos_3dias", ya aprobada por Meta -- {{1}}=primer nombre.
 const CONTENT_SID_VITALICIA_REFERIDOS_3DIAS = "HX13636f2eda495f25ab49aa1807d7d8a3";
+// Plantilla "recordatorio_renovacion_v2", ya aprobada por Meta.
+const CONTENT_SID_RECORDATORIO_RENOVACION = "HX023ee3ad2125404f0501fc552e50fe58";
+// Plantilla "recordatorio_renovacion_1dia", ya aprobada por Meta -- mismo
+// patrón de variables que la de 3 días ({{1}}=primer nombre, {{2}}=frase,
+// {{3}}=link), solo cambia el texto fijo de "Mañana vence..." en vez de
+// "Faltan solo 3 días...".
+const CONTENT_SID_RECORDATORIO_RENOVACION_1DIA = "HXad47d75a9fa4487e305e554f29f8724d";
 
 function calcularNumerologia(fechaNacimiento: string): number {
   const digits = fechaNacimiento.replace(/\D/g, "");
@@ -46,26 +64,32 @@ const RASGOS_NUMEROLOGIA: Record<number, string> = {
   33: "encarna la compasión, el servicio y el amor incondicional hacia los demás.",
 };
 
-// Redacta solo el cuerpo del mensaje -- SIN el link de renovación, que se
-// pega aparte y tal cual después (mismo criterio que el link de WhatsApp de
-// avisar-cumpleanos.ts: nunca confiarle a la IA un link/URL funcional, podría
-// parafrasearlo o escribirlo mal).
-async function redactarMsgRenovacionIA(primerNombre: string, rasgos: string, planLabel: string, fraseProgramas: string): Promise<string | null> {
-  const systemPrompt = `Eres parte del equipo de El Club de la Gente (Fusagasugá, Colombia) escribiendo UN mensaje de WhatsApp para recordarle a un miembro que su membresía ${planLabel} vence en 3 días y que debe renovarla.
+// Respaldo fijo si la IA falla o no responde -- mismo tono que se le pide,
+// con el conteo real de programas sociales (nunca inventado).
+function fraseRespaldoRenovacion(fraseProgramas: string): string {
+  return `Gracias a personas como tú, hoy seguimos impulsando ${fraseProgramas} que buscan llevar apoyo, oportunidades y esperanza a quienes más lo necesitan. Al renovar, sigues disfrutando tus descuentos y beneficios sin interrupción. 💙`;
+}
 
-Rasgos de personalidad de esta persona (úsalos solo como guía de TONO, nunca los menciones explícitamente ni expliques que vienen de un "perfil" o "número"): es ${rasgos}
+// Genera SOLO la frase corta de {{2}} -- la plantilla ya trae su propio
+// saludo, el aviso del vencimiento, el link y el cierre fijos, así que la IA
+// no debe repetir nada de eso. "cuando" es solo para darle contexto correcto
+// a la IA (ej. "en 3 días" / "mañana") -- igual se le pide que no lo mencione.
+async function redactarFraseRenovacionIA(rasgos: string, fraseProgramas: string, cuando: string): Promise<string | null> {
+  // Importante: NO pedirle un número exacto de caracteres/palabras (ver nota
+  // en avisar-cumpleanos.ts -- el modelo se pone a contar y devuelve vacío).
+  const systemPrompt = `Eres parte del equipo de El Club de la Gente (Fusagasugá, Colombia). Vas a escribir la mitad de un mensaje de WhatsApp que le recuerda a un miembro que su membresía vence ${cuando} y debe renovarla -- tu parte es solo el párrafo de en medio: el saludo, el aviso del vencimiento y el link de pago ya están fijos en otra parte del mensaje.
+
+Rasgos de personalidad de esta persona (úsalos como guía de TONO Y de contenido -- que se note que el mensaje es sobre ella, no genérico; nunca menciones explícitamente que vienen de un "perfil" o "número"): es ${rasgos}
 
 Contexto real para mencionar (no inventes otros datos):
-- Faltan 3 días para que venza su membresía ${planLabel}.
 - Gracias a membresías como la suya, el Club sostiene ${fraseProgramas} que llevan apoyo a quienes lo necesitan.
 - Al renovar, sigue disfrutando sus descuentos y beneficios sin interrupción.
 
 Instrucciones:
-- Máximo 5 líneas, cálido y natural, nunca genérico ni de plantilla.
-- Usa el nombre "${primerNombre}".
-- NO incluyas ningún link, URL ni firma al final -- eso se agrega aparte, después de tu mensaje.
-- Un par de emojis está bien, sin exagerar.
-- Responde ÚNICAMENTE con el texto final del mensaje, sin comillas ni explicaciones.`;
+- 2 o 3 oraciones, cálidas y con profundidad real -- que se sienta escrito para esa persona, no genérico.
+- NO saludes, NO menciones cuánto falta para que venza (eso ya está en otra parte del mensaje), NO incluyas ningún link ni firmes.
+- Un emoji está bien, sin exagerar.
+- Responde ÚNICAMENTE con el texto final, sin comillas ni explicaciones.`;
 
   try {
     const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -73,20 +97,108 @@ Instrucciones:
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${GROQ_API_KEY}` },
       body: JSON.stringify({
         model: "openai/gpt-oss-120b",
-        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: "Escribe el mensaje." }],
-        // 700, no 300 -- gpt-oss-120b gasta parte del presupuesto "pensando"
+        messages: [{ role: "system", content: systemPrompt }, { role: "user", content: "Escribe el párrafo." }],
+        // 1000, no 300 -- gpt-oss-120b gasta parte del presupuesto "pensando"
         // antes de escribir la respuesta final (ver avisar-cumpleanos.ts).
-        max_tokens: 700,
+        max_tokens: 1000,
         temperature: 0.8,
       }),
     });
     const data = await groqRes.json();
     const texto = data?.choices?.[0]?.message?.content?.trim();
-    return texto || null;
+    if (!texto) {
+      console.error("Frase de renovación vacía de la IA, respuesta completa:", JSON.stringify(data));
+      return null;
+    }
+    // La plantilla completa tiene ~1024 caracteres de tope entre el texto
+    // fijo y las variables -- 600 deja margen de sobra para 2-3 oraciones.
+    if (texto.length <= 600) return texto;
+    console.error("Frase de renovación de la IA demasiado larga, usando respaldo:", texto);
+    return null;
   } catch (e) {
-    console.error("Error generando mensaje de renovación con IA:", e);
+    console.error("Error generando frase de renovación con IA:", e);
     return null;
   }
+}
+
+// Recordatorio de WhatsApp N días antes del vencimiento -- compartido por
+// T-3 y T-1 (la única diferencia real entre ambos es la fecha, la plantilla
+// de Meta y el texto fijo de "cuándo vence"; la preferencia de notificación,
+// la frase de la IA y el log en "conversaciones" son iguales).
+async function enviarRecordatoriosRenovacion(
+  supabase: ReturnType<typeof createClient>,
+  fecha: string,
+  contentSid: string,
+  tituloFijo: string,
+  cuandoIA: string,
+  fraseProgramas: string,
+): Promise<number> {
+  const { data: raw, error: errRaw } = await supabase
+    .from("perfiles")
+    .select("id, nombre, whatsapp, plan, vitalicia_pendiente, fecha_nacimiento")
+    .not("plan", "in", "(gratis,vitalicia,sin_plan)")
+    .eq("fecha_vencimiento", fecha);
+  if (errRaw) console.error(`Error buscando por vencer (${fecha}):`, errRaw);
+
+  // A quien ya ganó la Vitalicia por referidos no se le pide pagar -- no
+  // necesita ningún recordatorio de renovación (eso se avisa aparte, ver T-3).
+  const porVencer = (raw || []).filter((p) => !p.vitalicia_pendiente);
+
+  // Respeta la preferencia real de "Recordatorio de renovación" de Mi Agente
+  // -- sin fila en preferencias_notificacion se asume que sí quiere (mismo
+  // default que trae esa pantalla), solo se excluye a quien la desactivó.
+  const ids = porVencer.map((p) => p.id);
+  let noQuieren = new Set<string>();
+  if (ids.length) {
+    const { data: prefs } = await supabase
+      .from("preferencias_notificacion")
+      .select("miembro_id")
+      .in("miembro_id", ids)
+      .eq("renueva", false);
+    noQuieren = new Set((prefs || []).map((r) => r.miembro_id));
+  }
+
+  let enviados = 0;
+  for (const p of porVencer) {
+    if (!p.whatsapp || noQuieren.has(p.id)) continue;
+    const primerNombre = (p.nombre || "").trim().split(" ")[0] || "";
+    // Link directo al pago de SU plan actual (Planes.html?renovar=<plan>
+    // salta la pantalla de elegir plan y va directo a la llave Bre-B) -- el
+    // &id=<miembroId> hace que funcione aunque no tenga sesión activa en ese
+    // dispositivo (checkout.js lo toma como miembroId directamente, mismo
+    // nivel de confianza que ya usa Bienvenida.html?id=).
+    const linkRenovar = `https://elclubdelagente.com/Planes.html?renovar=${p.plan}&id=${p.id}`;
+
+    const numerologia = p.fecha_nacimiento ? calcularNumerologia(p.fecha_nacimiento) : 0;
+    const rasgos = RASGOS_NUMEROLOGIA[numerologia];
+    const frase = (rasgos ? await redactarFraseRenovacionIA(rasgos, fraseProgramas, cuandoIA) : null) || fraseRespaldoRenovacion(fraseProgramas);
+    // Se guarda el texto ya armado (no la plantilla cruda) en "conversaciones"
+    // -- es lo que el Agente necesita ver en su historial para entender una
+    // respuesta que llegue sobre esto (ver whatsapp-receive-v2.ts).
+    const textoRenderizado = `¡Hola ${primerNombre}! 💙\n\n${tituloFijo}\n\n${frase}\n\n💙 Renueva aquí y sigamos haciendo la diferencia:\n${linkRenovar}\n\nEl Club de la Gente`;
+
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/whatsapp-send-3`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: p.whatsapp,
+          contentSid,
+          contentVariables: { "1": primerNombre, "2": frase, "3": linkRenovar },
+        }),
+      });
+      if (r.ok) {
+        enviados++;
+        const whatsappLocal = (p.whatsapp || "").replace(/\D/g, "");
+        await supabase.from("conversaciones").insert({ whatsapp: whatsappLocal, rol: "assistant", contenido: textoRenderizado });
+      } else {
+        console.error("whatsapp-send-3 rechazó el recordatorio a", p.whatsapp, r.status, await r.text().catch(() => ""));
+      }
+    } catch (e) {
+      console.error("Error enviando recordatorio a", p.whatsapp, e);
+    }
+  }
+  return enviados;
 }
 
 Deno.serve(async (_req: Request) => {
@@ -96,6 +208,9 @@ Deno.serve(async (_req: Request) => {
   const en3dias = new Date();
   en3dias.setDate(en3dias.getDate() + 3);
   const fecha3dias = en3dias.toISOString().slice(0, 10);
+  const en1dia = new Date();
+  en1dia.setDate(en1dia.getDate() + 1);
+  const fecha1dia = en1dia.toISOString().slice(0, 10);
 
   // 1) Vencidos: al que ganó Vitalicia por referidos se le activa ahora;
   //    al resto se le baja a sin_plan, como siempre.
@@ -132,17 +247,17 @@ Deno.serve(async (_req: Request) => {
     if (errBajar) console.error("Error bajando plan de vencidos:", errBajar);
   }
 
-  // 2) Recordatorio de WhatsApp a quien vence en 3 días
-  const { data: porVencerRaw, error: errPorVencer } = await supabase
+  // 2) Recordatorios de WhatsApp a quien vence en 3 días y a quien vence mañana
+  // A quien ya ganó la Vitalicia por referidos no se le pide pagar -- en el
+  // aviso de 3 días se le avisa aparte que en 3 días se activa sola, sin
+  // hacer nada (no recibe el de 1 día, ya sabe que no debe hacer nada).
+  const { data: vitaliciaPendiente3dias } = await supabase
     .from("perfiles")
-    .select("id, nombre, whatsapp, plan, vitalicia_pendiente, fecha_nacimiento")
+    .select("id, nombre, whatsapp, vitalicia_pendiente")
     .not("plan", "in", "(gratis,vitalicia,sin_plan)")
-    .eq("fecha_vencimiento", fecha3dias);
-
-  // A quien ya ganó la Vitalicia por referidos no se le pide pagar -- se le
-  // avisa que en 3 días se activa sola, sin hacer nada.
-  const porVencer = (porVencerRaw || []).filter((p) => !p.vitalicia_pendiente);
-  for (const p of (porVencerRaw || []).filter((p) => p.vitalicia_pendiente)) {
+    .eq("fecha_vencimiento", fecha3dias)
+    .eq("vitalicia_pendiente", true);
+  for (const p of vitaliciaPendiente3dias || []) {
     if (!p.whatsapp) continue;
     const primerNombre = (p.nombre || "").trim().split(" ")[0] || "";
     try {
@@ -160,25 +275,8 @@ Deno.serve(async (_req: Request) => {
     }
   }
 
-  if (errPorVencer) console.error("Error buscando por vencer:", errPorVencer);
-
-  // Respeta la preferencia real de "Recordatorio de renovación" de Mi
-  // Agente -- sin fila en preferencias_notificacion se asume que sí quiere
-  // (mismo default que trae esa pantalla), solo se excluye a quien la
-  // desactivó explícitamente.
-  const idsPorVencer = (porVencer || []).map((p) => p.id);
-  let noQuierenRenueva = new Set<string>();
-  if (idsPorVencer.length) {
-    const { data: prefsRenueva } = await supabase
-      .from("preferencias_notificacion")
-      .select("miembro_id")
-      .in("miembro_id", idsPorVencer)
-      .eq("renueva", false);
-    noQuierenRenueva = new Set((prefsRenueva || []).map((r) => r.miembro_id));
-  }
-
   // Cuántos programas sociales sostiene el Club ahora mismo -- se menciona
-  // en el recordatorio de renovación para que el miembro vea que su
+  // en los recordatorios de renovación para que el miembro vea que su
   // membresía no es solo para él. Es el conteo real de "programas" activos
   // (tabla que administra Admin -> Programas sociales), no un registro de
   // a cuál programa en particular fue SU plata -- eso no se rastrea.
@@ -189,36 +287,17 @@ Deno.serve(async (_req: Request) => {
   const nProgramas = programasActivos || 0;
   const fraseProgramas = nProgramas === 1 ? "1 programa social" : `${nProgramas} programas sociales`;
 
-  let recordatoriosEnviados = 0;
-  for (const p of porVencer || []) {
-    if (!p.whatsapp || noQuierenRenueva.has(p.id)) continue;
-    const primerNombre = (p.nombre || "").trim().split(" ")[0] || "";
-    // Link directo al pago de SU plan actual (Planes.html?renovar=<plan>
-    // salta la pantalla de elegir plan y va directo a la llave Bre-B) -- el
-    // &id=<miembroId> hace que funcione aunque no tenga sesión activa en
-    // ese dispositivo (checkout.js lo toma como miembroId directamente,
-    // mismo nivel de confianza que ya usa Bienvenida.html?id=).
-    const linkRenovar = `https://elclubdelagente.com/Planes.html?renovar=${p.plan}&id=${p.id}`;
-    const planLabel = { basica: "Básica", premium: "Premium" }[p.plan] || p.plan;
-    const msgRespaldo = `¡Hola, *${primerNombre}*! 💙🌿\n\n¡Faltan solo 3 días para que venza tu membresía de El Club de la Gente!\n\nQueremos recordarte que ser parte de este Club va mucho más allá de ahorrar. Gracias a personas como tú, hoy seguimos impulsando *${fraseProgramas} que buscan llevar apoyo, oportunidades y esperanza a quienes más lo necesitan.* ❤️\n\nAl renovar tu membresía, sigues disfrutando de tus descuentos y beneficios, y continúas siendo parte de una comunidad que cree que juntos podemos hacer algo bueno por los demás. 🤝\n\n💙 *Renueva aquí y sigamos haciendo la diferencia:*\n${linkRenovar}\n\n¡Gracias por creer en este propósito y ayudarnos a hacerlo posible! 🧡\n\n*El Club de la Gente*`;
-
-    const numerologia = p.fecha_nacimiento ? calcularNumerologia(p.fecha_nacimiento) : 0;
-    const rasgos = RASGOS_NUMEROLOGIA[numerologia];
-    const msgIA = rasgos ? await redactarMsgRenovacionIA(primerNombre, rasgos, planLabel, fraseProgramas) : null;
-    const msg = msgIA
-      ? `${msgIA}\n\n💙 *Renueva aquí y sigamos haciendo la diferencia:*\n${linkRenovar}\n\n*El Club de la Gente*`
-      : msgRespaldo;
-    try {
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/whatsapp-send-3`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: p.whatsapp, body: msg }),
-      });
-      if (r.ok) recordatoriosEnviados++;
-    } catch (e) {
-      console.error("Error enviando recordatorio a", p.whatsapp, e);
-    }
-  }
+  const recordatorios3dias = await enviarRecordatoriosRenovacion(
+    supabase, fecha3dias, CONTENT_SID_RECORDATORIO_RENOVACION,
+    "Faltan solo 3 días para que venza tu membresía de El Club de la Gente.",
+    "en 3 días", fraseProgramas,
+  );
+  const recordatorios1dia = await enviarRecordatoriosRenovacion(
+    supabase, fecha1dia, CONTENT_SID_RECORDATORIO_RENOVACION_1DIA,
+    "Mañana vence tu membresía de El Club de la Gente.",
+    "mañana", fraseProgramas,
+  );
+  const recordatoriosEnviados = recordatorios3dias + recordatorios1dia;
 
   // 3a) Aliados cuyo contrato venció sin renovar
   const { data: aliadosVencidos, error: errAliadosVenc } = await supabase
@@ -274,6 +353,8 @@ Deno.serve(async (_req: Request) => {
       ok: true,
       bajados: vencidos?.length || 0,
       recordatorios_enviados: recordatoriosEnviados,
+      recordatorios_3dias: recordatorios3dias,
+      recordatorios_1dia: recordatorios1dia,
       aliados_desactivados: aliadosVencidos?.length || 0,
       profesionales_desactivados: profVencidos?.length || 0,
     }),
