@@ -9,6 +9,10 @@ import { comprimirImagen } from './imagen.js';
 // cliente nunca encontraba nada por más que se reintentara.
 import { supabase } from './supabase.js';
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
+// Llave pública VAPID de notificaciones push -- no es secreta, viaja al
+// navegador a propósito (la privada vive solo en los Secrets de Supabase,
+// en la Edge Function "enviar-push").
+const VAPID_PUBLIC_KEY = "BK-opOXGA8p9Zmq8-LvHu_vQBsYA3o8Rvfh_1SAKWIHAxhllPWfVfFktyEbkAle1cJST8dmej5ZwKhCinr3I1GM";
 
 const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
@@ -6283,6 +6287,55 @@ function mostrarErrorCargaDash() {
   document.getElementById("dash-error-retry-btn").addEventListener("click", () => location.reload());
 }
 
+// ---- Notificaciones push ----
+// La Push API pide la llave VAPID como Uint8Array, no como el string
+// base64url que se guarda arriba.
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
+}
+
+// Deja la tarjeta de Configuración → Notificaciones en el estado correcto
+// según lo que ya sepa el navegador -- se llama una sola vez al cargar.
+async function inicializarPushUI() {
+  const card = $("#cfg-push-card");
+  const btn = $("#cfg-push-activar");
+  const estado = $("#cfg-push-estado");
+  if (!card || !btn) return;
+
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    card.hidden = true;
+    return;
+  }
+
+  // iOS solo soporta push en modo standalone (app agregada a la pantalla de
+  // inicio) -- en una pestaña normal de Safari la API falla en silencio.
+  const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (esIOS && !standalone) {
+    estado.textContent = "En iPhone, agrega el Club a tu pantalla de inicio (compartir → Agregar a inicio) para poder activarlas.";
+    btn.hidden = true;
+    return;
+  }
+
+  if (Notification.permission === "denied") {
+    estado.textContent = "Bloqueaste las notificaciones en este navegador. Actívalas desde los ajustes del sitio si cambias de opinión.";
+    btn.hidden = true;
+    return;
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      btn.textContent = "Notificaciones activadas ✓";
+      btn.disabled = true;
+    }
+  } catch (_) {}
+}
+
 /* ---------- INIT ---------- */
 document.addEventListener("DOMContentLoaded", () => {
   // Páginas de ContaClub (dominio propio, sin membresía del Club) cargan
@@ -6411,6 +6464,7 @@ document.addEventListener("DOMContentLoaded", () => {
     _whatsappPrevio = perfData?.whatsapp || "";
     const cfgWaActualEl = document.getElementById("cfg-wa-actual");
     if (cfgWaActualEl) cfgWaActualEl.textContent = _whatsappPrevio || "—";
+    inicializarPushUI();
 
     // Plan Gratis recién activado: mandar de una vez sus beneficios por
     // WhatsApp (mismo mensaje que usa el Agente cuando alguien en Gratis le
@@ -6743,6 +6797,42 @@ document.addEventListener("DOMContentLoaded", () => {
         btn.disabled = false; btn.textContent = "Eliminar mi cuenta";
       }
     });
+  });
+
+  // Activar notificaciones push
+  $("#cfg-push-activar")?.addEventListener("click", async () => {
+    const btn = $("#cfg-push-activar");
+    btn.disabled = true; btn.textContent = "Activando…";
+    try {
+      const permiso = await Notification.requestPermission();
+      if (permiso !== "granted") {
+        toast("Bloqueaste las notificaciones. Actívalas desde los ajustes del navegador si cambias de opinión.");
+        btn.disabled = false; btn.textContent = "Activar notificaciones";
+        return;
+      }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      });
+      const { data: { session } } = await supabase.auth.getSession();
+      const subJson = sub.toJSON();
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/guardar-push-subscription`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ endpoint: subJson.endpoint, keys: subJson.keys }),
+      });
+      if (!r.ok) {
+        toast("No pudimos activar las notificaciones. Intenta de nuevo.");
+        btn.disabled = false; btn.textContent = "Activar notificaciones";
+        return;
+      }
+      toast("Notificaciones activadas ✓");
+      btn.textContent = "Notificaciones activadas ✓";
+    } catch (e) {
+      toast("No pudimos activar las notificaciones. Intenta de nuevo.");
+      btn.disabled = false; btn.textContent = "Activar notificaciones";
+    }
   });
 
   // Cerrar sesión → inicio

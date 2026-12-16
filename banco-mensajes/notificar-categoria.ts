@@ -1,0 +1,55 @@
+// notificar-categoria — El Club de la Gente
+// Supabase Edge Function · JWT: OFF (la llama Admin.html directo, mismo
+// patrón ya usado ahí para whatsapp-send-3 -- herramienta interna, no
+// expuesta al público)
+//
+// Le avisa por notificación push a todos los miembros que marcaron cierta
+// categoría de interés en el Formulario de bienvenida. Lo usa Admin.html
+// para avisar de una promoción nueva de un aliado, y automáticamente cuando
+// un aliado se crea o se reactiva. Solo inserta en "notificaciones_miembro"
+// -- el Database Webhook configurado sobre esa tabla (ver enviar-push.ts) es
+// quien de verdad manda el push a cada fila insertada.
+//
+// POST { categorias: string[], titulo, cuerpo }
+//
+// "categorias" es un arreglo porque un aliado puede tener varias a la vez
+// (Admin.html permite marcar más de un chip de categoría) -- se avisa a
+// quien marcó CUALQUIERA de ellas como interés, no solo a quien las marcó
+// todas.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+  try {
+    const { categorias, titulo, cuerpo } = await req.json();
+    if (!Array.isArray(categorias) || !categorias.length || !titulo) return json({ error: "Falta categorias o titulo" }, 400);
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { data: perfiles, error: errP } = await supabase.from("perfiles").select("id, categorias_interes");
+    if (errP) return json({ error: errP.message }, 500);
+
+    const destinatarios = (perfiles || []).filter((p) => (p.categorias_interes || []).some((c: string) => categorias.includes(c)));
+    if (!destinatarios.length) return json({ ok: true, enviados: 0 });
+
+    const filas = destinatarios.map((p) => ({ miembro_id: p.id, titulo, cuerpo: cuerpo || "" }));
+    const { error: errIns } = await supabase.from("notificaciones_miembro").insert(filas);
+    if (errIns) return json({ error: errIns.message }, 500);
+
+    return json({ ok: true, enviados: filas.length });
+  } catch (e) {
+    console.error("Error en notificar-categoria:", e);
+    return json({ error: "Error interno" }, 500);
+  }
+});

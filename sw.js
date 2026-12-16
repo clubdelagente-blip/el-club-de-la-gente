@@ -9,7 +9,7 @@
 // query string, así que cachear por URL exacta es seguro: al subir "?v=N" el
 // Service Worker simplemente ve una URL nueva y no sirve nada viejo.
 
-const CACHE_NAME = "ecdlg-static-v2";
+const CACHE_NAME = "ecdlg-static-v3";
 
 // Extensiones que vale la pena cachear -- nunca HTML (las páginas cambian
 // seguido y deben pedirse siempre a la red primero) ni llamadas a Supabase.
@@ -61,6 +61,35 @@ self.addEventListener("fetch", (event) => {
         return res;
       }).catch(() => cacheado);
       return cacheado || enRed;
+    })
+  );
+});
+
+// Notificaciones push -- el payload lo arma enviar-push.ts (Edge Function)
+// como JSON {title, body, url}, así que acá solo hay que mostrarlo.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch (_) {}
+  event.waitUntil(
+    self.registration.showNotification(data.title || "El Club de la Gente", {
+      body: data.body || "",
+      icon: "icon-club.png",
+      badge: "icon-club.png",
+      data: { url: data.url || "/Perfil.html" },
+    })
+  );
+});
+
+// Al tocar la notificación: si ya hay una pestaña del Club abierta, la
+// enfoca en vez de abrir una nueva.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/Perfil.html";
+  event.waitUntil(
+    clients.matchAll({ type: "window" }).then((lista) => {
+      const abierta = lista.find((c) => c.url.includes(new URL(url, self.location).pathname));
+      if (abierta) return abierta.focus();
+      return clients.openWindow(url);
     })
   );
 });

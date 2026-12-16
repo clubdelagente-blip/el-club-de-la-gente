@@ -1761,6 +1761,15 @@ function bindFormAliado(){
       if(aliadoUserId){
         await supabase.from('perfiles').update({plan:'vitalicia'}).eq('id',aliadoUserId).neq('plan','vitalicia');
       }
+      // Aliado recién creado (nunca uno que solo se está editando) -> avisa
+      // una sola vez a quien marcó esa categoría de interés en el Club.
+      if(!id&&payload.categoria){
+        const categoriasNuevo=payload.categoria.split(',').map(s=>s.trim()).filter(Boolean);
+        if(categoriasNuevo.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({categorias:categoriasNuevo,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.'})
+        }).catch(()=>{});
+      }
       window.cerrarModal?.();cargarAliados();toast(id?'Aliado actualizado ✓':'Aliado agregado ✓');
     });
     const aliadoId=btn?.dataset?.id;
@@ -2410,6 +2419,7 @@ function htmlListaPromociones(promos,aliadoId,aliadoNombre){
       </div>
       <div style="display:flex;gap:6px;align-items:flex-start;flex-shrink:0">
         <button class="ad-btn ${p.en_carrusel?'ad-btn--verde':''}" data-carr-promo="${p.id}" data-carr="${p.en_carrusel}" style="font-size:12px" title="${p.en_carrusel?'Quitar del carrusel del landing':'Mostrar en el carrusel del landing (necesita foto)'}">${ic("image")}</button>
+        <button class="ad-btn" data-push-promo="${p.id}" style="font-size:12px" title="Notificar a los miembros interesados en esta categoría">${ic("bell")}</button>
         <button class="ad-btn" data-ed-promo="${p.id}" style="font-size:12px">${ic("pencil")}</button>
         <button class="ad-btn" data-rm-promo="${p.id}" style="font-size:12px">${ic("trash-2")}</button>
       </div>
@@ -2435,6 +2445,26 @@ function bindListaPromociones(aliadoId,aliadoNombre){
         if(activar&&!_promos.find(x=>x.id===btn.dataset.carrPromo)?.foto_url){toast('Esta promoción necesita una foto antes de mostrarse en el carrusel');return;}
         await supabase.from('promociones').update({en_carrusel:activar}).eq('id',btn.dataset.carrPromo);
         cargarYMostrarPromociones(aliadoId,aliadoNombre);
+      });
+    });
+    document.querySelectorAll('[data-push-promo]').forEach(btn=>{
+      btn.addEventListener('click',async()=>{
+        const p=_promos.find(x=>x.id===btn.dataset.pushPromo);if(!p)return;
+        const al=_aliados.find(x=>x.id===aliadoId);
+        const categorias=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);
+        if(!categorias.length){toast('Este aliado no tiene categoría asignada -- no se puede calcular a quién avisar');return;}
+        if(!confirm(`¿Avisarle por notificación a los miembros interesados en "${categorias.join(', ')}" sobre esta promo de ${aliadoNombre}?`))return;
+        btn.disabled=true;
+        try{
+          const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo:p.descripcion})
+          });
+          const j=await r.json().catch(()=>({}));
+          if(!r.ok){toast('Error: '+(j.error||'no se pudo enviar'));btn.disabled=false;return;}
+          toast(j.enviados?`Notificación enviada a ${j.enviados} miembros ✓`:'Nadie marcó interés en esa categoría todavía');
+        }catch(_){toast('Error de conexión. Intenta de nuevo.');}
+        btn.disabled=false;
       });
     });
     if(window.lucide)lucide.createIcons();
@@ -4190,7 +4220,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
     // esta ficha le subía y bajaba el plan personal del dueño entre vitalicia
     // y gratis -- eso fue lo que le pasó a Paola Benites. Ahora solo toca
     // "activo" del negocio, nunca el plan de la cuenta.
-    const togAl=e.target.closest('[data-tog-aliado]');if(togAl){const activo=togAl.dataset.activo==='true';const alId=togAl.dataset.togAliado;await supabase.from('aliados').update({activo:!activo}).eq('id',alId);cargarAliados();return;}
+    const togAl=e.target.closest('[data-tog-aliado]');if(togAl){const activo=togAl.dataset.activo==='true';const alId=togAl.dataset.togAliado;await supabase.from('aliados').update({activo:!activo}).eq('id',alId);
+      if(!activo){const al=_aliados.find(x=>x.id===alId);const categoriasAct=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);if(categoriasAct.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categorias:categoriasAct,titulo:`🎉 ${al.nombre} ya está activo`,cuerpo:al.descripcion||'Entra al Directorio para ver sus beneficios.'})}).catch(()=>{});}
+      cargarAliados();return;}
     const rmAl=e.target.closest('[data-rm-aliado]');if(rmAl&&confirm('¿Eliminar este aliado?')){const{error}=await supabase.from('aliados').delete().eq('id',rmAl.dataset.rmAliado);if(error){toast('No se pudo eliminar -- tiene productos, promociones o pedidos asociados');return;}cargarAliados();toast('Aliado eliminado');return;}
     const rmMiembro=e.target.closest('[data-rm-miembro]');
     if(rmMiembro){
