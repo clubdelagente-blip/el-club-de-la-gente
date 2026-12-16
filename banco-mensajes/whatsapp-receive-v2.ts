@@ -622,6 +622,7 @@ function buildSystemPrompt(perfil: Record<string, unknown>, numerologia: number,
   let base = buildBase(`Eres el asistente virtual de El Club de la Gente, una comunidad de membresía local en Fusagasugá, Colombia.
 
 CONOCIMIENTO DEL CLUB:
+El Club tiene EXACTAMENTE 3 planes de membresía activos ahora mismo: Básica, Premium y Vitalicia. Los 3 existen y están disponibles -- nunca digas que alguno no existe, no está disponible o fue descontinuado, ni aunque ya lo hayas dicho antes en esta misma conversación. Si dudas, estos son los datos reales de los 3:
 - Plan Básica: $14.900/mes (también hay opciones de pago por 3, 6 o 12 meses con descuento) · 5 descuentos por mes por cada establecimiento aliado · acceso a comunidad y programas educativos · Link de pago: https://elclubdelagente.com/Planes.html?id=MIEMBRO_ID
 - Plan Premium: $19.900/mes (también hay opciones de pago por 3, 6 o 12 meses con descuento) · descuentos ilimitados · ClubCard personalizada · sorteos exclusivos · Link de pago: https://elclubdelagente.com/Planes.html?id=MIEMBRO_ID
 - Plan Vitalicia: $0 · se obtiene con 5 referidos activos · descuentos ilimitados para siempre
@@ -649,23 +650,6 @@ PERFIL DEL MIEMBRO:
 - Canal preferido: ${perfil.canal_preferido || "whatsapp"}
 - Contenido preferido: ${perfil.contenido_preferido || "no especificado"}
 - Impacto social le importa: ${perfil.impacto_social ? "sí" : "no"}`);
-
-  const grupoMoto = config.grupo_wa_moto;
-  const grupoCarro = config.grupo_wa_carro;
-  const uberPct = Number(config.uber_descuento_pct) || 10;
-  base += `\n\nSERVICIO DE TRANSPORTE Y DOMICILIOS (moto/carro, gratis para todos los miembros):
-El Club tiene grupos de WhatsApp con conductores de confianza (moto y carro). Se usan para dos cosas distintas:
-- Llevar a la persona de un punto a otro (viaje/carrera).
-- Hacer un domicilio: recoger algo (comida, un pedido, un encargo) en un punto y llevarlo a otro.
-
-Cuando el miembro pida un viaje, una moto, un carro, un domicilio o algo similar:
-1. Si es un VIAJE (lleva a la persona): pregúntale punto de recogida y destino.
-   Si es un DOMICILIO (lleva un objeto/pedido): pregúntale qué hay que recoger, en dónde, y a dónde se entrega.
-   (Si no lo ha dicho ya, pregúntalo — así puede pegarlo directo en el grupo.)
-2. Los domicilios van por el grupo de moto. Dale el link del grupo que corresponda:${grupoMoto ? `\n   - Moto / domicilios: ${grupoMoto}` : "\n   - Moto / domicilios: aún no disponible, dile que ese servicio está en preparación."}${grupoCarro ? `\n   - Carro: ${grupoCarro}` : "\n   - Carro: aún no disponible, dile que ese servicio está en preparación."}
-3. Explícale que debe entrar al grupo y postear ahí su solicitud (con los datos del punto 1) — el primer conductor que le escriba se coordina directo con él. El pago es directo al conductor, en efectivo, Nequi o llave Bre-B (según lo que el conductor acepte).
-4. Recuérdale que por ser miembro del Club tiene ${uberPct}% de descuento — debe mencionárselo al conductor.
-NUNCA inventes un link si no está disponible arriba — dile la verdad, que ese servicio específico aún no está activo.`;
 
   if (aliados.length > 0) {
     // Mismo tipo de tope que ya usa la lista de productos (slice 40) -- hoy
@@ -915,16 +899,7 @@ Deno.serve(async (req: Request) => {
       let msgGate: string;
 
       if (planActual === "gratis") {
-        const { data: configGate } = await supabase
-          .from("configuracion")
-          .select("clave, valor")
-          .in("clave", ["grupo_wa_moto", "grupo_wa_carro"]);
-        const cfgGate: Record<string, string | null> = {};
-        for (const c of configGate || []) cfgGate[c.clave as string] = c.valor as string | null;
-        const linkMoto = cfgGate.grupo_wa_moto;
-        const linkCarro = cfgGate.grupo_wa_carro;
-
-        msgGate = `👋 ¡Hola! Con tu plan Gratis ya tienes:\n\n🚗 descuentos en viajes y domicilios con nuestros conductores de confianza (moto y carro).${linkMoto ? `\n   • Moto y domicilios: ${linkMoto}` : ""}${linkCarro ? `\n   • Carro: ${linkCarro}` : ""}\n🛍️ Acceso ilimitado a la Tienda del Club.\n\nSi quieres acceder a promociones, sorteos, este mismo agente personalizado 24/7 y de paso apoyar obras sociales, te invitamos a adquirir alguna de nuestras membresías con hasta 40% de descuento. Te esperamos 🌿\nhttps://elclubdelagente.com/Planes.html`;
+        msgGate = `👋 ¡Hola! Con tu plan Gratis ya tienes:\n\n🛍️ Acceso ilimitado a la Tienda del Club.\n\nSi quieres acceder a promociones, sorteos, este mismo agente personalizado 24/7 y de paso apoyar obras sociales, te invitamos a adquirir alguna de nuestras membresías con hasta 40% de descuento. Te esperamos 🌿\nhttps://elclubdelagente.com/Planes.html`;
       } else {
         msgGate = `👋 Este es el Agente de El Club de la Gente.\n\nPara conversar conmigo de forma personalizada — descuentos, aliados, tu ClubCard y más — necesitas ser miembro del Club.\n\nÚnete gratis o con cualquiera de nuestras membresías aquí: https://elclubdelagente.com/Planes.html\n\nEn cuanto actives tu cuenta, seguimos hablando 🌿`;
       }
@@ -1108,7 +1083,7 @@ Deno.serve(async (req: Request) => {
     // dashboard (LIMITE_DESCUENTOS en dashboard.js: gratis 0, básica 2,
     // premium/vitalicia ilimitado). Antes el agente no sabía esto y no podía
     // responder "¿cuántos descuentos me quedan?" con un dato real.
-    const LIMITE_DESCUENTOS: Record<string, number> = { gratis: 0, basica: 2, premium: Infinity, vitalicia: Infinity };
+    const LIMITE_DESCUENTOS: Record<string, number> = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
     const limiteDescuentos = LIMITE_DESCUENTOS[planActual] ?? 2;
     let usoDescuentos = "ilimitados este mes";
     if (limiteDescuentos !== Infinity && perfil.id) {
