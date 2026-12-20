@@ -59,6 +59,7 @@ Deno.serve(async (req: Request) => {
     if (errSubs) console.error("Error buscando push_subscriptions:", errSubs);
 
     const payloadJson = JSON.stringify({
+      id: record.id,
       title: record.titulo,
       body: record.cuerpo || "",
       url: record.url || "/Perfil.html",

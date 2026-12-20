@@ -4962,7 +4962,7 @@ async function cargarNotificacionesMiembro(userId) {
   if (drop) {
     drop.innerHTML = `<div style="padding:14px 16px;border-bottom:1px solid #ebebeb;font-weight:700;font-size:13px">Notificaciones</div>` +
       (lista.length ? lista.map(n => `
-        <div class="topbar-notif-item" style="padding:12px 16px;border-bottom:1px solid #f3f1ec;${n.leida ? "" : "background:#f7fbf8"}">
+        <div class="topbar-notif-item" data-notif-id="${n.id}" data-notif-url="${esc(n.url || "")}" style="padding:12px 16px;border-bottom:1px solid #f3f1ec;cursor:pointer;${n.leida ? "" : "background:#f7fbf8"}">
           <div style="font-weight:700;font-size:13px;margin-bottom:2px">${esc(n.titulo)}</div>
           ${n.cuerpo ? `<div style="font-size:12.5px;color:#777;line-height:1.4">${esc(n.cuerpo)}</div>` : ""}
           <div style="font-size:11px;color:#999;margin-top:4px">${new Date(n.created_at).toLocaleDateString("es-CO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
@@ -4972,6 +4972,17 @@ async function cargarNotificacionesMiembro(userId) {
       e.stopPropagation();
       drop.style.display = "none";
       abrirReintentarComprobante();
+    }));
+    // Tocar una notificación de la campanita cuenta como "abrirla", igual que
+    // tocar el push del sistema -- mismo campo abierta_en para medir de
+    // verdad cuántas se abren, sin importar por cuál canal haya sido. De
+    // paso, ahora sí navega a donde apunte "url" (antes no hacía nada).
+    drop.querySelectorAll("[data-notif-id]").forEach(item => item.addEventListener("click", (e) => {
+      if (e.target.closest("[data-reintentar-pago]")) return;
+      const id = item.dataset.notifId;
+      if (id) supabase.from("notificaciones_miembro").update({ abierta_en: new Date().toISOString() }).eq("id", id).is("abierta_en", null).then(() => {});
+      const url = item.dataset.notifUrl;
+      if (url) location.href = url;
     }));
   }
 }
