@@ -1867,12 +1867,13 @@ function bindFormAliado(){
         await supabase.from('perfiles').update({plan:'vitalicia'}).eq('id',aliadoUserId).neq('plan','vitalicia');
       }
       // Aliado recién creado (nunca uno que solo se está editando) -> avisa
-      // una sola vez a quien marcó esa categoría de interés en el Club.
-      if(!id&&payload.categoria){
-        const categoriasNuevo=payload.categoria.split(',').map(s=>s.trim()).filter(Boolean);
-        if(categoriasNuevo.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
+      // una sola vez a TODO el Club, sin importar categoría -- es una
+      // novedad del Club completo, no solo de quien marcó esa categoría de
+      // interés (eso ya pasa después, con sus promociones puntuales).
+      if(!id){
+        fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({categorias:categoriasNuevo,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.',url:aliadoGuardado?.id?`/Directorio.html?abrir=${aliadoGuardado.id}`:null})
+          body:JSON.stringify({todos:true,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.',url:aliadoGuardado?.id?`/Directorio.html?abrir=${aliadoGuardado.id}`:null})
         }).catch(()=>{});
       }
       window.cerrarModal?.();cargarAliados();toast(id?'Aliado actualizado ✓':'Aliado agregado ✓');

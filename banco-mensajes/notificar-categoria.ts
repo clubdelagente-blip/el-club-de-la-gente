@@ -10,12 +10,19 @@
 // -- el Database Webhook configurado sobre esa tabla (ver enviar-push.ts) es
 // quien de verdad manda el push a cada fila insertada.
 //
-// POST { categorias: string[], titulo, cuerpo, url? }
+// POST { categorias: string[], titulo, cuerpo, url? } o { todos: true, titulo, cuerpo, url? }
 //
 // "categorias" es un arreglo porque un aliado puede tener varias a la vez
 // (Admin.html permite marcar más de un chip de categoría) -- se avisa a
 // quien marcó CUALQUIERA de ellas como interés, no solo a quien las marcó
 // todas.
+//
+// "todos: true" ignora las categorías y le avisa a TODOS los miembros --
+// se usa solo para el anuncio único de "nuevo aliado en el Club" (la
+// primera vez que se activa, es noticia para todo el mundo, no solo para
+// quien ya marcó esa categoría de interés; las recomendaciones de sus
+// promociones después de eso sí van segmentadas por categoría, como
+// siempre).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -40,8 +47,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
 
   try {
-    const { categorias, titulo, cuerpo, url } = await req.json();
-    if (!Array.isArray(categorias) || !categorias.length || !titulo) return json({ error: "Falta categorias o titulo" }, 400);
+    const { categorias, todos, titulo, cuerpo, url } = await req.json();
+    if (!todos && (!Array.isArray(categorias) || !categorias.length)) return json({ error: "Falta categorias o todos" }, 400);
+    if (!titulo) return json({ error: "Falta titulo" }, 400);
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -50,7 +58,9 @@ Deno.serve(async (req: Request) => {
     const { data: perfiles, error: errP } = await supabase.from("perfiles").select("id, categorias_interes");
     if (errP) return json({ error: errP.message }, 500);
 
-    const destinatarios = (perfiles || []).filter((p) => (p.categorias_interes || []).some((c: string) => categorias.includes(c)));
+    const destinatarios = todos
+      ? (perfiles || [])
+      : (perfiles || []).filter((p) => (p.categorias_interes || []).some((c: string) => categorias.includes(c)));
     if (!destinatarios.length) return json({ ok: true, enviados: 0 });
 
     const filas = destinatarios.map((p) => ({ miembro_id: p.id, titulo, cuerpo: cuerpo || "", url: url || null }));
