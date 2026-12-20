@@ -1873,7 +1873,7 @@ function bindFormAliado(){
       if(!id){
         fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({todos:true,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.',url:aliadoGuardado?.id?`/Directorio.html?abrir=${aliadoGuardado.id}`:null})
+          body:JSON.stringify({todos:true,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.',url:aliadoGuardado?.id?`/Directorio.html?abrir=${aliadoGuardado.id}`:null,aliado_id:aliadoGuardado?.id||null})
         }).catch(()=>{});
       }
       window.cerrarModal?.();cargarAliados();toast(id?'Aliado actualizado ✓':'Aliado agregado ✓');
@@ -2603,7 +2603,7 @@ function bindListaPromociones(aliadoId,aliadoNombre){
           const cuerpo=vigencia?`${p.descripcion} (${vigencia})`:p.descripcion;
           const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
             method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo,url:`/Directorio.html?abrir=${aliadoId}&promo=${p.id}`})
+            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo,url:`/Directorio.html?abrir=${aliadoId}&promo=${p.id}`,aliado_id:aliadoId})
           });
           const j=await r.json().catch(()=>({}));
           if(!r.ok){toast('Error: '+(j.error||'no se pudo enviar'));btn.disabled=false;return;}

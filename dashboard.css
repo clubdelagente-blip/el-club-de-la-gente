@@ -349,6 +349,8 @@
 .perfil-cats, .perfil-wa { background: linear-gradient(135deg, #EAB749, #F6CE73); border-color: rgba(2,27,26,.12); }
 .perfil-cats .card__head { margin-bottom: 6px; }
 .perfil-cats__hint { font-size: 13px; color: rgba(2,27,26,.65); line-height: 1.55; margin-bottom: 18px; max-width: 46ch; }
+.perfil-cats__fatiga { font-size: 12.5px; color: #9c6a0d; background: rgba(245,166,35,.1); border: 1px solid rgba(245,166,35,.3); border-radius: 10px; padding: 10px 12px; margin-top: 12px; line-height: 1.5; }
+.perfil-cats__fatiga button { background: none; border: none; padding: 0; color: #9c6a0d; font-weight: 700; text-decoration: underline; cursor: pointer; font-size: inherit; font-family: inherit; }
 .perfil-wa { display: flex; align-items: flex-start; gap: 16px; }
 .perfil-wa__ic { width: 44px; height: 44px; flex: none; border-radius: 11px; background: rgba(2,27,26,.1); color: var(--negro); display: grid; place-items: center; }
 .perfil-wa__ic i { width: 21px; height: 21px; }

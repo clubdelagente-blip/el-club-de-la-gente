@@ -78,6 +78,21 @@ const limpiarApodo = (s) => String(s ?? '').trim().replace(/^(el|la|los|las)\s+/
 // usado tanto al cargar el perfil como justo al terminar el formulario de
 // bienvenida, para que quede interactivo desde el primer momento y no solo
 // después de recargar la página.
+// Detecta fatiga: si en los últimos 7 días el miembro ya silenció 2 o más
+// categorías, es una señal de que prefiere bajarle el volumen a todo, no ir
+// categoría por categoría -- en vez de esperar a que apague el push por
+// completo, se le ofrece hacerlo de una sola vez.
+async function revisarFatigaNotif(userId, catsRestantes) {
+  const aviso = document.getElementById("perfil-cats-fatiga");
+  if (!aviso) return;
+  const hace7dias = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { count } = await supabase.from("categorias_silenciadas_log")
+    .select("id", { count: "exact", head: true })
+    .eq("miembro_id", userId)
+    .gte("created_at", hace7dias);
+  aviso.style.display = (count || 0) >= 2 && (catsRestantes || []).length ? "block" : "none";
+}
+
 function renderChipsInteres(cats, silenciadas, userId) {
   const catsEl = document.getElementById("perfil-cats");
   if (!catsEl) return;
@@ -88,6 +103,7 @@ function renderChipsInteres(cats, silenciadas, userId) {
         return `<span class="chip-int${muda ? " chip-int--muda" : ""}" data-chip-cat="${esc(c)}" title="${muda ? "Silenciada -- toca para volver a activar sus notificaciones" : "Toca para silenciar sus notificaciones (sigues viendo sus descuentos igual)"}">${muda ? "🔕 " : ""}${esc(c)}</span>`;
       }).join("")
     : `<span style="font-size:12.5px;color:var(--tinta-suave, #888)">Aún no elegiste categorías — dale a "Actualizar" para escogerlas.</span>`;
+  revisarFatigaNotif(userId, (cats || []).filter(c => !mudas.has(c)));
   catsEl.querySelectorAll("[data-chip-cat]").forEach(chip => chip.addEventListener("click", async () => {
     const cat = chip.dataset.chipCat;
     const actuales = new Set(mudas);
@@ -96,13 +112,22 @@ function renderChipsInteres(cats, silenciadas, userId) {
     const nuevaLista = [...actuales];
     const { error } = await supabase.from("perfiles").update({ categorias_silenciadas: nuevaLista }).eq("id", userId);
     if (error) { toast("No pudimos guardar el cambio. Intenta de nuevo."); return; }
+    if (vaAQuedarMuda) await supabase.from("categorias_silenciadas_log").insert({ miembro_id: userId, categoria: cat });
     mudas.clear();
     nuevaLista.forEach(c => mudas.add(c));
     chip.classList.toggle("chip-int--muda", vaAQuedarMuda);
     chip.textContent = (vaAQuedarMuda ? "🔕 " : "") + cat;
     chip.title = vaAQuedarMuda ? "Silenciada -- toca para volver a activar sus notificaciones" : "Toca para silenciar sus notificaciones (sigues viendo sus descuentos igual)";
     toast(vaAQuedarMuda ? `Silenciaste "${cat}" -- seguirás viendo sus descuentos, solo no te llegarán notificaciones de esa categoría` : `Volviste a activar las notificaciones de "${cat}"`);
+    revisarFatigaNotif(userId, cats.filter(c => !mudas.has(c)));
   }));
+  document.getElementById("perfil-cats-silenciar-todas")?.addEventListener("click", async function silenciarTodas() {
+    const todas = [...cats];
+    const { error } = await supabase.from("perfiles").update({ categorias_silenciadas: todas }).eq("id", userId);
+    if (error) { toast("No pudimos guardar el cambio. Intenta de nuevo."); return; }
+    toast("Listo -- silenciamos todas tus categorías. Seguirás viendo todos tus descuentos igual.");
+    renderChipsInteres(cats, todas, userId);
+  }, { once: true });
 }
 // Igual que en directorio.js/app-cms.js: las descripciones (de aliado o de
 // producto) a veces vienen con **negrilla** en formato markdown -- esto las
@@ -4984,10 +5009,22 @@ let _tiendaCargada = false;
 let _miembroId = null;
 
 /* ---------- Notificaciones (campana del topbar) ---------- */
+// Contador del ícono de la app (Badging API) -- lo soportan Chrome/Edge en
+// Android y escritorio, con la PWA instalada; en los demás casos no hace
+// nada (try/catch) y el punto rojo de la campanita sigue siendo el aviso
+// principal, como siempre.
+function actualizarBadgeApp(n) {
+  try {
+    if (n > 0) navigator.setAppBadge?.(n);
+    else navigator.clearAppBadge?.();
+  } catch (_) {}
+}
+
 async function cargarNotificacionesMiembro(userId) {
   const { data } = await supabase.from("notificaciones_miembro").select("*").eq("miembro_id", userId).order("created_at", { ascending: false }).limit(20);
   const lista = data || [];
   const noLeidas = lista.filter(n => !n.leida).length;
+  actualizarBadgeApp(noLeidas);
   const dot = document.getElementById("topbar-notif-dot");
   if (dot) { dot.hidden = noLeidas === 0; dot.textContent = noLeidas > 9 ? "9+" : String(noLeidas || ""); }
   const drop = document.getElementById("topbar-notif-drop");
@@ -5149,6 +5186,7 @@ document.getElementById("topbar-notif-btn")?.addEventListener("click", async (e)
     }
     const dot = document.getElementById("topbar-notif-dot");
     if (dot) dot.hidden = true;
+    actualizarBadgeApp(0);
   }
 });
 document.addEventListener("click", (e) => {

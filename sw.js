@@ -9,7 +9,7 @@
 // query string, así que cachear por URL exacta es seguro: al subir "?v=N" el
 // Service Worker simplemente ve una URL nueva y no sirve nada viejo.
 
-const CACHE_NAME = "ecdlg-static-v4";
+const CACHE_NAME = "ecdlg-static-v5";
 
 // Extensiones que vale la pena cachear -- nunca HTML (las páginas cambian
 // seguido y deben pedirse siempre a la red primero) ni llamadas a Supabase.
@@ -66,15 +66,24 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Notificaciones push -- el payload lo arma enviar-push.ts (Edge Function)
-// como JSON {id, title, body, url}, así que acá solo hay que mostrarlo.
+// como JSON {id, title, body, url, image?, badge?}, así que acá solo hay
+// que mostrarlo. "image" (si viene, es la foto del aliado) hace que la
+// notificación se note mucho más entre las demás del celular -- no es solo
+// texto. "badge" prende el contador del ícono de la app (Badging API) con
+// cuántas notificaciones sin abrir tiene la persona, calculado del lado del
+// servidor -- funciona aunque el Club lleve días sin abrirse.
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data?.json() ?? {}; } catch (_) {}
+  if (typeof data.badge === "number" && "setAppBadge" in self.navigator) {
+    self.navigator.setAppBadge(data.badge).catch(() => {});
+  }
   event.waitUntil(
     self.registration.showNotification(data.title || "El Club de la Gente", {
       body: data.body || "",
       icon: "icon-club.png",
       badge: "icon-club.png",
+      image: data.image || undefined,
       data: { id: data.id || null, url: data.url || "/Perfil.html" },
     })
   );

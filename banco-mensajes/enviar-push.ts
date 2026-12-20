@@ -16,11 +16,18 @@
 // (ver PUSH_WEBHOOK_SECRET en los Secrets) -- sin eso, 401 directo.
 //
 // POST (body = payload estándar de un Database Webhook de Supabase)
-// { type: "INSERT", table: "notificaciones_miembro", record: { miembro_id, titulo, cuerpo, url, ... } }
+// { type: "INSERT", table: "notificaciones_miembro", record: { miembro_id, titulo, cuerpo, url, imagen_url, ... } }
 //
 // "url" es opcional -- a dónde abrir al tocar la notificación. Si la fila no
 // trae "url" (la mayoría de las 7 funciones de arriba no lo mandan), cae a
 // Perfil.html de toda la vida.
+//
+// "imagen_url" es opcional (la pone notificar-categoria.ts cuando la
+// notificación es de un aliado puntual) -- si viene, el push se manda con
+// foto grande, no solo texto. "badge" se calcula acá mismo (cuántas
+// notificaciones sin abrir tiene ese miembro ahora mismo) para que el
+// Service Worker pueda prender el contador del ícono de la app de una,
+// incluso si el celular nunca llegó a abrir el Club.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -58,11 +65,19 @@ Deno.serve(async (req: Request) => {
       .eq("miembro_id", record.miembro_id);
     if (errSubs) console.error("Error buscando push_subscriptions:", errSubs);
 
+    const { count: sinAbrir } = await supabase
+      .from("notificaciones_miembro")
+      .select("id", { count: "exact", head: true })
+      .eq("miembro_id", record.miembro_id)
+      .is("abierta_en", null);
+
     const payloadJson = JSON.stringify({
       id: record.id,
       title: record.titulo,
       body: record.cuerpo || "",
       url: record.url || "/Perfil.html",
+      image: record.imagen_url || undefined,
+      badge: sinAbrir ?? undefined,
     });
 
     let enviados = 0;

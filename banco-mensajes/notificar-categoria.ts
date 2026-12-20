@@ -10,7 +10,8 @@
 // -- el Database Webhook configurado sobre esa tabla (ver enviar-push.ts) es
 // quien de verdad manda el push a cada fila insertada.
 //
-// POST { categorias: string[], titulo, cuerpo, url? } o { todos: true, titulo, cuerpo, url? }
+// POST { categorias: string[], titulo, cuerpo, url?, aliado_id? } o
+//      { todos: true, titulo, cuerpo, url?, aliado_id? }
 //
 // "categorias" es un arreglo porque un aliado puede tener varias a la vez
 // (Admin.html permite marcar más de un chip de categoría) -- se avisa a
@@ -28,6 +29,21 @@
 // en su perfil (perfiles.categorias_silenciadas), no se le avisa por esa
 // categoría puntual -- sigue viendo sus descuentos igual, solo no le llega
 // la notificación. No aplica con "todos: true".
+//
+// "aliado_id" es opcional -- cuando viene (siempre que la notificación es
+// sobre un aliado puntual: promo nueva o aliado nuevo), se usa para:
+//  1) Ponerle a la notificación la foto del aliado (push con imagen, no solo
+//     texto -- se nota mucho más entre las demás notificaciones del celular)
+//     y un emoji al inicio del título según su categoría.
+//  2) Guardar ese aliado_id en la fila -- así después se puede cruzar con la
+//     tabla "descuentos" y saber si la notificación de verdad terminó en una
+//     compra, no solo en un clic (ver notificaciones-mejoras-v2.sql).
+// Si no viene (ej. la "Difusión push" manual de Admin, que no es de un
+// aliado puntual), todo funciona igual que antes, sin foto ni emoji.
+//
+// El cuerpo del mensaje se personaliza con el primer nombre de cada
+// destinatario ("¡Hola Juliana! ...") -- un texto genérico se pierde fácil
+// entre notificaciones de otras apps; un nombre de pila no.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -44,6 +60,23 @@ function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
+// Mismo criterio de palabras clave que iconoCategoria()/colorCategoria() en
+// directorio.js, pero a emoji -- así el aliado se reconoce de un vistazo en
+// el push, igual que ya se reconoce por ícono/color en el Directorio.
+const EMOJI_CAT: [RegExp, string][] = [
+  [/odont/i, "🦷"], [/veterinar|mascota/i, "🐾"], [/turis/i, "✈️"],
+  [/canasta|fruver|mercado|supermercado/i, "🥦"], [/ropa|moda|accesorio/i, "👕"],
+  [/helad/i, "🍦"], [/gastronom|comida|restaurante|cafeter/i, "🍔"], [/barber/i, "✂️"],
+  [/bienestar|salud|spa/i, "💆"], [/belleza|estetic/i, "✨"],
+  [/educaci|tutor/i, "🎓"], [/deporte|gym/i, "🏋️"], [/tecnolog/i, "💻"],
+  [/regalo/i, "🎁"],
+];
+function emojiCategoria(categoria: string | null | undefined): string {
+  const c = categoria || "";
+  for (const [rx, emoji] of EMOJI_CAT) if (rx.test(c)) return emoji;
+  return "🏪";
+}
+
 Deno.serve(async (req: Request) => {
   // Sin esto, el navegador bloquea la llamada que hace Admin.html ANTES de
   // que llegue a esta función (preflight CORS) -- se veía como "error de
@@ -52,7 +85,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
 
   try {
-    const { categorias, todos, titulo, cuerpo, url } = await req.json();
+    const { categorias, todos, titulo, cuerpo, url, aliado_id } = await req.json();
     if (!todos && (!Array.isArray(categorias) || !categorias.length)) return json({ error: "Falta categorias o todos" }, 400);
     if (!titulo) return json({ error: "Falta titulo" }, 400);
 
@@ -60,7 +93,17 @@ Deno.serve(async (req: Request) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const { data: perfiles, error: errP } = await supabase.from("perfiles").select("id, categorias_interes, categorias_silenciadas");
+    let tituloFinal = titulo;
+    let imagenUrl: string | null = null;
+    if (aliado_id) {
+      const { data: aliado } = await supabase.from("aliados").select("categoria, imagen_url").eq("id", aliado_id).maybeSingle();
+      if (aliado) {
+        tituloFinal = `${emojiCategoria(aliado.categoria)} ${titulo}`;
+        imagenUrl = aliado.imagen_url || null;
+      }
+    }
+
+    const { data: perfiles, error: errP } = await supabase.from("perfiles").select("id, nombre, categorias_interes, categorias_silenciadas");
     if (errP) return json({ error: errP.message }, 500);
 
     // "todos: true" (anuncio de aliado nuevo) no respeta el silencio por
@@ -74,7 +117,18 @@ Deno.serve(async (req: Request) => {
         );
     if (!destinatarios.length) return json({ ok: true, enviados: 0 });
 
-    const filas = destinatarios.map((p) => ({ miembro_id: p.id, titulo, cuerpo: cuerpo || "", url: url || null }));
+    const filas = destinatarios.map((p) => {
+      const primerNombre = (p.nombre || "").trim().split(" ")[0] || "";
+      const cuerpoPersonalizado = primerNombre ? `¡Hola ${primerNombre}! ${cuerpo || ""}` : (cuerpo || "");
+      return {
+        miembro_id: p.id,
+        titulo: tituloFinal,
+        cuerpo: cuerpoPersonalizado,
+        url: url || null,
+        aliado_id: aliado_id || null,
+        imagen_url: imagenUrl,
+      };
+    });
     const { error: errIns } = await supabase.from("notificaciones_miembro").insert(filas);
     if (errIns) return json({ error: errIns.message }, 500);
 
