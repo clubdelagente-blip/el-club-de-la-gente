@@ -584,7 +584,7 @@ function promoCardHtml(p, al) {
       ? `<button type="button" class="pm-wa-lock" data-promo-bloqueada>${ic("lock")}Mejora tu plan</button>`
       : "";
   return `
-  <div class="pm-card" style="--pm-cc:${cc}">
+  <div class="pm-card" id="promo-${p.id}" style="--pm-cc:${cc}">
     <div class="pm-pager" data-pm-carrusel aria-label="Desliza para ver fotos y videos de la promoción">
       <div class="pm-pager__track">
         <div class="pm-page pm-page--info">
@@ -1135,12 +1135,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (window.lucide) lucide.createIcons();
 
   // Si se llega con ?abrir=<id> (ej. desde "Aliados para ti" del Inicio del
-  // miembro), se abre la ficha de ese aliado directo, sin que tenga que
-  // buscarlo de nuevo en la grilla.
+  // miembro, o desde una notificación), se abre la ficha de ese aliado
+  // directo, sin que tenga que buscarlo de nuevo en la grilla. Si además
+  // trae ?promo=<id> (la notificación era sobre una promo puntual), baja
+  // directo hasta esa tarjeta en vez de dejarlo en el tope de la ficha --
+  // esa es la acción real que la notificación prometía, no solo la info
+  // general del aliado.
   const abrirId = _p.get("abrir");
+  const promoId = _p.get("promo");
   if (abrirId) {
-    history.replaceState({}, "", location.pathname + location.search.replace(/[?&]abrir=[^&]*/, "").replace(/^&/, "?"));
-    if (ALIADOS.some(a => a.id === abrirId)) openSheet(abrirId);
+    history.replaceState({}, "", location.pathname + location.search.replace(/[?&]abrir=[^&]*/, "").replace(/[?&]promo=[^&]*/, "").replace(/^&/, "?"));
+    if (ALIADOS.some(a => a.id === abrirId)) {
+      openSheet(abrirId).then(() => {
+        if (!promoId) return;
+        const tarjeta = document.getElementById(`promo-${promoId}`);
+        if (!tarjeta) return;
+        tarjeta.scrollIntoView({ behavior: "smooth", block: "center" });
+        tarjeta.classList.add("pm-destacada");
+        setTimeout(() => tarjeta.classList.remove("pm-destacada"), 2200);
+      });
+    }
   }
 
   // Buscador en vivo
