@@ -969,7 +969,7 @@ const DESTINOS_PUSH=[
 ];
 
 async function abrirDifusionPush(){
-  const{data:perfiles}=await supabase.from('perfiles').select('id,nombre,whatsapp,plan,fecha_vencimiento,categorias_interes');
+  const{data:perfiles}=await supabase.from('perfiles').select('id,nombre,whatsapp,plan,fecha_vencimiento,categorias_interes,categorias_silenciadas');
   const P=perfiles||[];
   const hoy=new Date();
   const en7dias=new Date(hoy.getTime()+7*24*60*60*1000);
@@ -983,7 +983,7 @@ async function abrirDifusionPush(){
   const audienciasCategoria=CATEGORIAS_INTERES.map(cat=>({
     id:'cat:'+cat,
     lbl:`Interesados en ${cat}`,
-    list:P.filter(p=>(p.categorias_interes||[]).includes(cat)),
+    list:P.filter(p=>(p.categorias_interes||[]).includes(cat)&&!(p.categorias_silenciadas||[]).includes(cat)),
   })).filter(a=>a.list.length>0);
   _difusionPushAudiencias=[...audienciasBase,...audienciasCategoria];
   $("#modal-body").innerHTML=`

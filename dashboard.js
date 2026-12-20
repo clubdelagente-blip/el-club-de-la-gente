@@ -72,6 +72,38 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 // "el Flaco" -> "Flaco": para que un apodo cariñoso escrito con artículo se
 // pueda usar directo en una frase ("Hey, Flaco") sin sonar raro ("Hey, el Flaco").
 const limpiarApodo = (s) => String(s ?? '').trim().replace(/^(el|la|los|las)\s+/i, '');
+
+// Pinta los chips de "Mis categorías de interés" (en Inicio) y los hace
+// clicables para silenciar solo esa categoría sin perder el descuento --
+// usado tanto al cargar el perfil como justo al terminar el formulario de
+// bienvenida, para que quede interactivo desde el primer momento y no solo
+// después de recargar la página.
+function renderChipsInteres(cats, silenciadas, userId) {
+  const catsEl = document.getElementById("perfil-cats");
+  if (!catsEl) return;
+  const mudas = new Set(silenciadas || []);
+  catsEl.innerHTML = (cats || []).length
+    ? cats.map(c => {
+        const muda = mudas.has(c);
+        return `<span class="chip-int${muda ? " chip-int--muda" : ""}" data-chip-cat="${esc(c)}" title="${muda ? "Silenciada -- toca para volver a activar sus notificaciones" : "Toca para silenciar sus notificaciones (sigues viendo sus descuentos igual)"}">${muda ? "🔕 " : ""}${esc(c)}</span>`;
+      }).join("")
+    : `<span style="font-size:12.5px;color:var(--tinta-suave, #888)">Aún no elegiste categorías — dale a "Actualizar" para escogerlas.</span>`;
+  catsEl.querySelectorAll("[data-chip-cat]").forEach(chip => chip.addEventListener("click", async () => {
+    const cat = chip.dataset.chipCat;
+    const actuales = new Set(mudas);
+    const vaAQuedarMuda = !actuales.has(cat);
+    if (vaAQuedarMuda) actuales.add(cat); else actuales.delete(cat);
+    const nuevaLista = [...actuales];
+    const { error } = await supabase.from("perfiles").update({ categorias_silenciadas: nuevaLista }).eq("id", userId);
+    if (error) { toast("No pudimos guardar el cambio. Intenta de nuevo."); return; }
+    mudas.clear();
+    nuevaLista.forEach(c => mudas.add(c));
+    chip.classList.toggle("chip-int--muda", vaAQuedarMuda);
+    chip.textContent = (vaAQuedarMuda ? "🔕 " : "") + cat;
+    chip.title = vaAQuedarMuda ? "Silenciada -- toca para volver a activar sus notificaciones" : "Toca para silenciar sus notificaciones (sigues viendo sus descuentos igual)";
+    toast(vaAQuedarMuda ? `Silenciaste "${cat}" -- seguirás viendo sus descuentos, solo no te llegarán notificaciones de esa categoría` : `Volviste a activar las notificaciones de "${cat}"`);
+  }));
+}
 // Igual que en directorio.js/app-cms.js: las descripciones (de aliado o de
 // producto) a veces vienen con **negrilla** en formato markdown -- esto las
 // convierte en <strong> real y respeta los saltos de línea, en vez de
@@ -6582,7 +6614,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("bienvenida-cerrar")?.addEventListener("click", () => cerrarModalTienda());
     }
 
-    const { data: perfData, error: perfError } = await supabase.from("perfiles").select("plan, nombre, fecha_nacimiento, whatsapp, rol, fecha_vencimiento, categorias_interes, respuestas_segmentacion, foto_url, tiene_mascotas, tiene_hijos, numero_miembro").eq("id", userId).maybeSingle();
+    const { data: perfData, error: perfError } = await supabase.from("perfiles").select("plan, nombre, fecha_nacimiento, whatsapp, rol, fecha_vencimiento, categorias_interes, categorias_silenciadas, respuestas_segmentacion, foto_url, tiene_mascotas, tiene_hijos, numero_miembro").eq("id", userId).maybeSingle();
     if (perfError) {
       // No mostrar "activa tu membresía" cuando en realidad es un error técnico
       // (ej. una columna que falta) — sería engañoso, parecería que no pagó.
@@ -6663,14 +6695,12 @@ document.addEventListener("DOMContentLoaded", () => {
     aplicarPlanUI(plan, perfData?.fecha_vencimiento);
     cargarAvisoPagoPendiente(userId);
 
-    // Categorías de interés reales (nada de datos de ejemplo)
-    const catsEl = document.getElementById("perfil-cats");
-    if (catsEl) {
-      const cats = perfData?.categorias_interes || [];
-      catsEl.innerHTML = cats.length
-        ? cats.map(c => `<span class="chip-int">${esc(c)}</span>`).join("")
-        : `<span style="font-size:12.5px;color:var(--tinta-suave, #888)">Aún no elegiste categorías — dale a "Actualizar" para escogerlas.</span>`;
-    }
+    // Categorías de interés reales (nada de datos de ejemplo) -- cada chip
+    // se puede silenciar sin perder la categoría entera: sigue contando
+    // para los descuentos y el directorio, solo deja de avisar por
+    // notificación. Mejor que el único interruptor de "todo o nada" que
+    // era apagar el push completo.
+    renderChipsInteres(perfData?.categorias_interes, perfData?.categorias_silenciadas, userId);
 
     // Segmentación del miembro nuevo: se dispara simplemente si todavía no
     // hay respuestas guardadas, sin importar cómo llegó a su perfil (registro
@@ -7046,10 +7076,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }).catch(() => {});
       }
 
-      const catsEl = document.getElementById("perfil-cats");
-      if (catsEl && categoriasParaEspejar) {
-        catsEl.innerHTML = categoriasParaEspejar.map(c => `<span class="chip-int">${esc(c)}</span>`).join("");
-      }
+      if (categoriasParaEspejar) renderChipsInteres(categoriasParaEspejar, [], session.user.id);
 
       mostrarSegInterstitial("seg-final-gracias");
       lanzarConfetiSeg();

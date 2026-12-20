@@ -23,6 +23,11 @@
 // quien ya marcó esa categoría de interés; las recomendaciones de sus
 // promociones después de eso sí van segmentadas por categoría, como
 // siempre).
+//
+// Si el miembro silenció alguna de esas categorías desde "Mis categorías"
+// en su perfil (perfiles.categorias_silenciadas), no se le avisa por esa
+// categoría puntual -- sigue viendo sus descuentos igual, solo no le llega
+// la notificación. No aplica con "todos: true".
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -55,12 +60,18 @@ Deno.serve(async (req: Request) => {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const { data: perfiles, error: errP } = await supabase.from("perfiles").select("id, categorias_interes");
+    const { data: perfiles, error: errP } = await supabase.from("perfiles").select("id, categorias_interes, categorias_silenciadas");
     if (errP) return json({ error: errP.message }, 500);
 
+    // "todos: true" (anuncio de aliado nuevo) no respeta el silencio por
+    // categoría a propósito -- no es una promo de una categoría puntual,
+    // es una novedad del Club completo.
     const destinatarios = todos
       ? (perfiles || [])
-      : (perfiles || []).filter((p) => (p.categorias_interes || []).some((c: string) => categorias.includes(c)));
+      : (perfiles || []).filter((p) =>
+          (p.categorias_interes || []).some((c: string) => categorias.includes(c)) &&
+          !(p.categorias_silenciadas || []).some((c: string) => categorias.includes(c))
+        );
     if (!destinatarios.length) return json({ ok: true, enviados: 0 });
 
     const filas = destinatarios.map((p) => ({ miembro_id: p.id, titulo, cuerpo: cuerpo || "", url: url || null }));
