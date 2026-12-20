@@ -560,10 +560,10 @@ function reproducirSonidoSeg(tipo = "seleccionar") {
     if (!_segAudioCtx) _segAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (_segAudioCtx.state === "suspended") _segAudioCtx.resume();
     const PERFILES = {
-      seleccionar: { freq: 540, freqFin: 700, dur: .08, vol: .05 },
-      avanzar: { freq: 440, freqFin: 660, dur: .12, vol: .06 },
-      atras: { freq: 440, freqFin: 320, dur: .1, vol: .05 },
-      exito: { freq: 523, freqFin: 784, dur: .3, vol: .07 },
+      seleccionar: { freq: 540, freqFin: 700, dur: .08, vol: .16 },
+      avanzar: { freq: 440, freqFin: 660, dur: .12, vol: .19 },
+      atras: { freq: 440, freqFin: 320, dur: .1, vol: .16 },
+      exito: { freq: 523, freqFin: 784, dur: .3, vol: .22 },
     };
     const p = PERFILES[tipo] || PERFILES.seleccionar;
     const ahora = _segAudioCtx.currentTime;
@@ -579,6 +579,13 @@ function reproducirSonidoSeg(tipo = "seleccionar") {
     osc.start(ahora);
     osc.stop(ahora + p.dur + .02);
   } catch {}
+}
+
+// Vibración corta al tocar -- solo responde en navegadores que la soportan
+// (Android/Chrome; en iPhone no existe la API, así que ahí simplemente no
+// pasa nada, sin errores).
+function vibrarSeg(patron = 12) {
+  try { navigator.vibrate?.(patron); } catch {}
 }
 
 // Ráfaga de emojis que se abren en abanico y caen -- el festejo visual al
@@ -769,6 +776,7 @@ async function cargarPreguntasSegmentacion() {
       if (multi) opt.classList.toggle("is-on");
       else $$(".seg-opt", q).forEach(o => o.classList.toggle("is-on", o === opt));
       reproducirSonidoSeg("seleccionar");
+      vibrarSeg(12);
       // Reinicia la animación de "pop" aunque ya tuviera la clase puesta
       // (forzar reflow con offsetWidth) -- si no, un segundo clic rápido en
       // la misma opción no se vería animar de nuevo.
@@ -6991,7 +6999,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     guardarBorradorSeg();
-    reproducirSonidoSeg(segSiguienteVisible(segBlock, 1) === null ? "exito" : "avanzar");
+    const esUltimaPregunta = segSiguienteVisible(segBlock, 1) === null;
+    reproducirSonidoSeg(esUltimaPregunta ? "exito" : "avanzar");
+    vibrarSeg(esUltimaPregunta ? [15, 50, 15] : 15);
 
     const { ok: guardadoOk, categoriasParaEspejar } = await guardarSegmentacionEnBD();
     if (!guardadoOk) {
@@ -7047,6 +7057,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#seg-prev").addEventListener("click", () => {
     guardarBorradorSeg();
     reproducirSonidoSeg("atras");
+    vibrarSeg(10);
     segMostrar(segSiguienteVisible(segBlock, -1) ?? 0);
   });
   $("#seg-skip").addEventListener("click", cerrarSeg);
