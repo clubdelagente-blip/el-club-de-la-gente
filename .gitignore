@@ -1,0 +1,9 @@
+# Llaves service_role de ambos proyectos de Supabase -- nunca deben
+# subirse a GitHub (son equivalentes a una contraseña maestra de la base
+# de datos).
+migracion-contaclub/config.js
+
+# Correo real y UUID de un miembro -- datos personales, no deben quedar
+# públicos en el historial del repo.
+contaclub-corregir-correo-goofres.sql
+migracion-contaclub/corregir-email.js

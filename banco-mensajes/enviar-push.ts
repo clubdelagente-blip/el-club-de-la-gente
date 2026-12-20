@@ -16,7 +16,11 @@
 // (ver PUSH_WEBHOOK_SECRET en los Secrets) -- sin eso, 401 directo.
 //
 // POST (body = payload estándar de un Database Webhook de Supabase)
-// { type: "INSERT", table: "notificaciones_miembro", record: { miembro_id, titulo, cuerpo, ... } }
+// { type: "INSERT", table: "notificaciones_miembro", record: { miembro_id, titulo, cuerpo, url, ... } }
+//
+// "url" es opcional -- a dónde abrir al tocar la notificación. Si la fila no
+// trae "url" (la mayoría de las 7 funciones de arriba no lo mandan), cae a
+// Perfil.html de toda la vida.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -57,7 +61,7 @@ Deno.serve(async (req: Request) => {
     const payloadJson = JSON.stringify({
       title: record.titulo,
       body: record.cuerpo || "",
-      url: "/Perfil.html",
+      url: record.url || "/Perfil.html",
     });
 
     let enviados = 0;

@@ -69,6 +69,9 @@ function animarNumeroCOP(el, target) {
 // Escapa texto que viene de otros usuarios (nombre de producto del aliado,
 // datos de envio del miembro) antes de insertarlo en innerHTML.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// "el Flaco" -> "Flaco": para que un apodo cariñoso escrito con artículo se
+// pueda usar directo en una frase ("Hey, Flaco") sin sonar raro ("Hey, el Flaco").
+const limpiarApodo = (s) => String(s ?? '').trim().replace(/^(el|la|los|las)\s+/i, '');
 // Igual que en directorio.js/app-cms.js: las descripciones (de aliado o de
 // producto) a veces vienen con **negrilla** en formato markdown -- esto las
 // convierte en <strong> real y respeta los saltos de línea, en vez de
@@ -548,6 +551,51 @@ function cerrarSeg() {
   if (_miembroId) localStorage.setItem(`ecdlg_segmentado_${_miembroId}`, "1");
 }
 
+// Guarda en Supabase las respuestas dinámicas tal como están en este momento.
+// Se llama en CADA "Siguiente" (no solo al llegar al final) -- así, si alguien
+// reabre el formulario para actualizar una sola respuesta y cierra la pestaña
+// antes de llegar al último bloque, lo que ya alcanzó a contestar no se pierde.
+async function guardarSegmentacionEnBD() {
+  const respuestas = { ..._respuestasSegPrevias };
+  let categoriasParaEspejar = null;
+  let apodoParaEspejar = null;
+  $$("#seg-dinamico .seg-q[data-pregunta-id]").forEach(q => {
+    const id = q.dataset.preguntaId;
+    const input = q.querySelector(".seg-input");
+    if (input) {
+      const v = input.value.trim();
+      if (v) respuestas[id] = v;
+      if (v && q.dataset.apodo === "1") apodoParaEspejar = limpiarApodo(v);
+      return;
+    }
+    const sel = [...$$(".seg-opt.is-on", q)].map(b => b.textContent.trim());
+    if (!sel.length) return;
+    const valor = q.dataset.multi === "1" ? sel : sel[0];
+    respuestas[id] = valor;
+    if (q.dataset.categorias === "1") categoriasParaEspejar = sel;
+  });
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { ok: false, categoriasParaEspejar, apodoParaEspejar };
+
+  const updates = { respuestas_segmentacion: respuestas };
+  if (categoriasParaEspejar) updates.categorias_interes = categoriasParaEspejar;
+  if (apodoParaEspejar) updates.apodo = apodoParaEspejar;
+
+  const { error: segUpdateError } = await supabase.from("perfiles").update(updates).eq("id", session.user.id);
+  if (segUpdateError) {
+    console.error("Error guardando segmentación:", segUpdateError);
+    return { ok: false, categoriasParaEspejar, apodoParaEspejar };
+  }
+  _respuestasSegPrevias = respuestas;
+  try { localStorage.removeItem(claveSegBorrador()); } catch {}
+  const perfil = JSON.parse(localStorage.getItem("ecdlg_perfil") || "{}");
+  if (categoriasParaEspejar) perfil.categorias = categoriasParaEspejar;
+  if (apodoParaEspejar) perfil.apodo = apodoParaEspejar;
+  localStorage.setItem("ecdlg_perfil", JSON.stringify(perfil));
+  return { ok: true, categoriasParaEspejar, apodoParaEspejar };
+}
+
 function mostrarInvitacionComunidad() {
   const el = $("#seg-final-comunidad");
   if (el) el.hidden = false;
@@ -644,7 +692,7 @@ async function cargarPreguntasSegmentacion() {
     return `
     <div class="seg-block">
       <div class="seg-block__title">${esc(p.bloque)}</div>
-      <div class="seg-q" data-pregunta-id="${p.id}" ${p.tipo === "multiple" ? 'data-multi="1"' : ""} ${p.obligatoria ? 'data-obligatoria="1"' : ""} ${p.guardar_como_categorias ? 'data-categorias="1"' : ""} ${p.es_autorizacion_datos ? 'data-autorizacion="1"' : ""} ${p.pregunta_padre_id ? `data-padre-id="${p.pregunta_padre_id}" data-mostrar-si="${esc(p.mostrar_si_respuesta || "")}" hidden` : ""}>
+      <div class="seg-q" data-pregunta-id="${p.id}" ${p.tipo === "multiple" ? 'data-multi="1"' : ""} ${p.obligatoria ? 'data-obligatoria="1"' : ""} ${p.guardar_como_categorias ? 'data-categorias="1"' : ""} ${p.guardar_como_apodo ? 'data-apodo="1"' : ""} ${p.es_autorizacion_datos ? 'data-autorizacion="1"' : ""} ${p.pregunta_padre_id ? `data-padre-id="${p.pregunta_padre_id}" data-mostrar-si="${esc(p.mostrar_si_respuesta || "")}" hidden` : ""}>
         <div class="seg-q__label">${esc(p.pregunta)}${p.obligatoria ? ' <span class="seg-q__hint">obligatoria</span>' : ""}${p.ayuda ? ` <span class="seg-q__hint">${esc(p.ayuda)}</span>` : ""}</div>
         ${p.tipo === "texto"
           ? `<input type="text" class="seg-input">`
@@ -6879,81 +6927,43 @@ document.addEventListener("DOMContentLoaded", () => {
 
     guardarBorradorSeg();
 
+    const { ok: guardadoOk, categoriasParaEspejar } = await guardarSegmentacionEnBD();
+    if (!guardadoOk) {
+      // No sigamos como si hubiera quedado guardado -- si no, la próxima
+      // sesión sigue viendo "sin respuestas" (reaparece el cuestionario)
+      // aunque la persona ya lo haya llenado, sin que nadie se entere del error.
+      toast("No pudimos guardar tus respuestas. Intenta de nuevo en un momento.");
+      return;
+    }
+
     if (segSiguienteVisible(segBlock, 1) === null) {
       // Ya no hay bloque fijo de nombre/apellido/fecha/WhatsApp (se quitó del
       // cuestionario, esos datos ya se piden en el registro) -- estos campos
-      // ya no existen en el DOM, así que estas lecturas siempre dan vacío y
-      // las actualizaciones de más abajo quedan como no-ops seguros.
+      // ya no existen en el DOM, así que esta lectura siempre da vacío y el
+      // aviso de bienvenida de abajo queda como no-op seguro.
       const nombre = $("#seg-nombre")?.value?.trim();
-      const apellido = $("#seg-apellido")?.value?.trim();
-      const fecha = $("#seg-fecha")?.value;
       const whatsapp = $("#seg-whatsapp")?.value?.trim();
-      const nombreCompleto = [nombre, apellido].filter(Boolean).join(" ");
 
-      // Leer las respuestas de todas las preguntas dinámicas por su id (no por
-      // posición, ya que el admin puede agregar/quitar/reordenar preguntas)
-      const respuestas = { ..._respuestasSegPrevias };
-      let categoriasParaEspejar = null;
-      $$("#seg-dinamico .seg-q[data-pregunta-id]").forEach(q => {
-        const id = q.dataset.preguntaId;
-        const input = q.querySelector(".seg-input");
-        if (input) {
-          const v = input.value.trim();
-          if (v) respuestas[id] = v;
-          return;
-        }
-        const sel = [...$$(".seg-opt.is-on", q)].map(b => b.textContent.trim());
-        if (!sel.length) return;
-        const valor = q.dataset.multi === "1" ? sel : sel[0];
-        respuestas[id] = valor;
-        if (q.dataset.categorias === "1") categoriasParaEspejar = sel;
-      });
-
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const updates = { respuestas_segmentacion: respuestas };
-        if (nombreCompleto) updates.nombre = nombreCompleto;
-        if (fecha) updates.fecha_nacimiento = fecha;
-        if (whatsapp) updates.whatsapp = whatsapp;
-        if (categoriasParaEspejar) updates.categorias_interes = categoriasParaEspejar;
-
-        const { error: segUpdateError } = await supabase.from("perfiles").update(updates).eq("id", session.user.id);
-        if (segUpdateError) {
-          // No lo demos por guardado si falló -- si no, la próxima sesión
-          // sigue viendo "sin respuestas" (reaparece el cuestionario) aunque
-          // la persona ya lo haya llenado, sin que nadie se entere del error.
-          console.error("Error guardando segmentación:", segUpdateError);
-          toast("No pudimos guardar tus respuestas. Intenta de nuevo en un momento.");
-          return;
-        }
-        try { localStorage.removeItem(claveSegBorrador()); } catch {}
-
+      // Mensaje de bienvenida por WhatsApp: solo si este es el primer momento
+      // en el que conocemos su número (ej. se registró con Google, que no pide
+      // WhatsApp al inicio) — si ya lo tenía desde el registro manual, ya lo
+      // recibió allá y no hay que duplicarlo.
+      if (!_whatsappPrevio && whatsapp) {
         const perfil = JSON.parse(localStorage.getItem("ecdlg_perfil") || "{}");
-        if (nombreCompleto) { perfil.nombre = nombreCompleto; perfil.primerNombre = nombre; }
-        if (fecha) perfil.fechaISO = fecha;
-        if (whatsapp) perfil.whatsapp = whatsapp;
-        if (categoriasParaEspejar) perfil.categorias = categoriasParaEspejar;
-        localStorage.setItem("ecdlg_perfil", JSON.stringify(perfil));
-
-        // Mensaje de bienvenida por WhatsApp: solo si este es el primer momento
-        // en el que conocemos su número (ej. se registró con Google, que no pide
-        // WhatsApp al inicio) — si ya lo tenía desde el registro manual, ya lo
-        // recibió allá y no hay que duplicarlo.
-        if (!_whatsappPrevio && whatsapp) {
-          const primerNombre = perfil.primerNombre || nombre || "";
-          const msgBienvenida = `¡Hola ${primerNombre}! 🌿 Bienvenido/a a El Club de la Gente.\n\nYa eres parte de una comunidad que ahorra, aprende y apoya a Fusagasugá. 🎉\n\nDesde aquí recibirás confirmaciones de tus descuentos y novedades del Club.\n\nEl Club de la Gente`;
-          fetch(`${SUPABASE_URL}/functions/v1/whatsapp-send-3`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ to: whatsapp, body: msgBienvenida }),
-          }).catch(() => {});
-        }
-
-        const catsEl = document.getElementById("perfil-cats");
-        if (catsEl && categoriasParaEspejar) {
-          catsEl.innerHTML = categoriasParaEspejar.map(c => `<span class="chip-int">${esc(c)}</span>`).join("");
-        }
+        const primerNombre = perfil.primerNombre || nombre || "";
+        const msgBienvenida = `¡Hola ${primerNombre}! 🌿 Bienvenido/a a El Club de la Gente.\n\nYa eres parte de una comunidad que ahorra, aprende y apoya a Fusagasugá. 🎉\n\nDesde aquí recibirás confirmaciones de tus descuentos y novedades del Club.\n\nEl Club de la Gente`;
+        fetch(`${SUPABASE_URL}/functions/v1/whatsapp-send-3`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to: whatsapp, body: msgBienvenida }),
+        }).catch(() => {});
       }
+
+      const catsEl = document.getElementById("perfil-cats");
+      if (catsEl && categoriasParaEspejar) {
+        catsEl.innerHTML = categoriasParaEspejar.map(c => `<span class="chip-int">${esc(c)}</span>`).join("");
+      }
+
       mostrarSegInterstitial("seg-final-gracias");
       // La tarjeta es un elemento fijo del HTML (no se redibuja cada vez) --
       // si ya quedó visible de una vuelta anterior, hay que ocultarla a mano

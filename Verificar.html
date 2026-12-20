@@ -583,6 +583,7 @@
           p_miembro_id: id, p_aliado_id: aliadoInfo.id, p_codigo: aliadoCodigo,
           p_categoria: aliadoInfo.categoria, p_descuento_pct: badgePromoAliado(p),
           p_compra: usaPorcentaje ? monto : null, p_ahorro: ahorro || 0,
+          p_promocion_id: p.id || null,
         });
 
         if (error || !res?.ok) {

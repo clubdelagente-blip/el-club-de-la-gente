@@ -208,7 +208,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/opus-recorder@8.0.5/dist/recorder.min.js"></script>
   <script src="admin-data.js?v=7"></script>
-  <script src="admin.js?v=40"></script>
+  <script src="admin.js?v=41"></script>
   <script type="module">
 /* ---- ADMIN CMS — inline para evitar caché ---- */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -951,6 +951,111 @@ async function enviarDifusionReal(audienciaId){
   window.cerrarModal?.();
 }
 window.enviarDifusionReal=enviarDifusionReal;
+
+/* ============================================================
+   DIFUSIÓN PUSH — versión de la difusión masiva para notificaciones
+   push (no WhatsApp). Misma lógica de audiencias, pero en vez de mandar
+   uno por uno por whatsapp-send-3, inserta en bloque en
+   "notificaciones_miembro" vía difusion-push.ts -- el Database Webhook
+   ya configurado manda el push de verdad a quien tenga la suscripción
+   activa, y de paso le queda en la campanita a todo el mundo.
+   ============================================================ */
+let _difusionPushAudiencias=[];
+const DESTINOS_PUSH=[
+  {id:'',lbl:'Inicio (Perfil)'},
+  {id:'/Directorio.html',lbl:'Directorio de aliados'},
+  {id:'/Planes.html',lbl:'Planes (renovar/mejorar)'},
+  {id:'custom',lbl:'Otra dirección…'},
+];
+
+async function abrirDifusionPush(){
+  const{data:perfiles}=await supabase.from('perfiles').select('id,nombre,whatsapp,plan,fecha_vencimiento,categorias_interes');
+  const P=perfiles||[];
+  const hoy=new Date();
+  const en7dias=new Date(hoy.getTime()+7*24*60*60*1000);
+  const audienciasBase=[
+    {id:'todos',lbl:'Todos los miembros',list:P},
+    {id:'premium',lbl:'Solo Premium',list:P.filter(p=>p.plan==='premium')},
+    {id:'basica',lbl:'Solo Básico',list:P.filter(p=>p.plan==='basica')},
+    {id:'vencen',lbl:'Vencen esta semana',list:P.filter(p=>p.fecha_vencimiento&&new Date(p.fecha_vencimiento)<=en7dias&&new Date(p.fecha_vencimiento)>=hoy)},
+    {id:'inactivos',lbl:'Miembros inactivos (sin plan)',list:P.filter(p=>!p.plan||p.plan==='sin_plan')},
+  ];
+  const audienciasCategoria=CATEGORIAS_INTERES.map(cat=>({
+    id:'cat:'+cat,
+    lbl:`Interesados en ${cat}`,
+    list:P.filter(p=>(p.categorias_interes||[]).includes(cat)),
+  })).filter(a=>a.list.length>0);
+  _difusionPushAudiencias=[...audienciasBase,...audienciasCategoria];
+  $("#modal-body").innerHTML=`
+    <div class="ad-field">
+      <label>Audiencia</label>
+      <div class="ag-aud" id="ag-aud">
+        ${audienciasBase.map((a,i)=>`
+          <div class="ag-aud__opt${i===0?' is-on':''}" data-aud="${a.id}">
+            <span class="ag-aud__radio"></span>
+            <span class="ag-aud__lbl">${a.lbl}</span>
+            <span class="ag-aud__n"><b>${a.list.length.toLocaleString('es-CO')}</b> miembros</span>
+          </div>`).join('')}
+      </div>
+    </div>
+    ${audienciasCategoria.length?`
+    <div class="ad-field">
+      <label>Por categoría de interés</label>
+      <div class="ag-aud" id="ag-aud-cat">
+        ${audienciasCategoria.map(a=>`
+          <div class="ag-aud__opt" data-aud="${a.id}">
+            <span class="ag-aud__radio"></span>
+            <span class="ag-aud__lbl">${a.lbl}</span>
+            <span class="ag-aud__n"><b>${a.list.length.toLocaleString('es-CO')}</b> miembros</span>
+          </div>`).join('')}
+      </div>
+    </div>`:''}
+    <div class="ad-field"><label>Título</label><input id="dp-titulo" maxlength="60" placeholder="Ej: 🎉 Nueva promo de la semana"></div>
+    <div class="ad-field"><label>Mensaje</label><textarea id="dp-cuerpo" rows="3" placeholder="Lo que va a leer en la notificación…"></textarea></div>
+    <div class="ad-field">
+      <label>Al tocarla, abrir…</label>
+      <select id="dp-destino">${DESTINOS_PUSH.map(d=>`<option value="${d.id}">${d.lbl}</option>`).join('')}</select>
+    </div>
+    <div class="ad-field" id="dp-url-custom-wrap" style="display:none"><label>Dirección (ej: /Directorio.html?abrir=ID)</label><input id="dp-url-custom" placeholder="/Directorio.html?abrir=..."></div>
+    <div class="ad-toolbar" style="margin:6px 0 0">
+      <span style="font-size:12px;color:rgba(242,240,234,.4)">${ic('info')} Llega como notificación push a quien la tenga activada, y queda en la campanita para todos</span>
+      <div class="ad-spacer"></div>
+      <button class="ad-btn ad-btn--verde" id="ag-bc-push-send">${ic('send-horizontal')} Enviar difusión</button>
+    </div>`;
+  $("#modal-title").textContent="Difusión push";
+  $("#modal-sub").textContent="Notificación a un grupo de miembros";
+  $("#ad-modal-ov").classList.add("is-open");
+  $("#dp-destino")?.addEventListener('change',(e)=>{
+    $("#dp-url-custom-wrap").style.display=e.target.value==='custom'?'block':'none';
+  });
+  if(window.lucide)lucide.createIcons();
+}
+window.abrirDifusionPush=abrirDifusionPush;
+
+async function enviarDifusionPush(audienciaId){
+  const aud=_difusionPushAudiencias.find(a=>a.id===audienciaId)||_difusionPushAudiencias[0];
+  const titulo=$("#dp-titulo")?.value.trim();
+  const cuerpo=$("#dp-cuerpo")?.value.trim();
+  if(!titulo){toast('Escribe un título');return;}
+  if(!aud||!aud.list.length){toast('Esa audiencia no tiene miembros');return;}
+  const destinoSel=$("#dp-destino")?.value||'';
+  const url=destinoSel==='custom'?($("#dp-url-custom")?.value.trim()||null):(destinoSel||null);
+  if(!confirm(`¿Enviar esta notificación a ${aud.list.length} miembros (${aud.lbl})?`))return;
+
+  const btn=$("#ag-bc-push-send");
+  if(btn){btn.disabled=true;btn.innerHTML=`${ic('loader')} Enviando…`;if(window.lucide)lucide.createIcons();}
+  try{
+    const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/difusion-push",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({miembro_ids:aud.list.map(p=>p.id),titulo,cuerpo,url})
+    });
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){toast('Error: '+(j.error||'no se pudo enviar'));if(btn){btn.disabled=false;btn.innerHTML=`${ic('send-horizontal')} Enviar difusión`;if(window.lucide)lucide.createIcons();}return;}
+    toast(`Difusión push enviada a ${j.enviados} miembros ✓`);
+    window.cerrarModal?.();
+  }catch(_){toast('Error de conexión. Intenta de nuevo.');if(btn){btn.disabled=false;btn.innerHTML=`${ic('send-horizontal')} Enviar difusión`;if(window.lucide)lucide.createIcons();}}
+}
+window.enviarDifusionPush=enviarDifusionPush;
 
 /* ---- AGENTE WHATSAPP: bandeja real ---- */
 let _agConvsAll=[], _agActive=null, _agQ='', _agPendingFile=null;
@@ -1744,7 +1849,7 @@ function bindFormAliado(){
       }
       const payload={nombre,nombre_responsable:$("#fa-responsable")?.value.trim()||null,fecha_nacimiento:$("#fa-fecha-nacimiento")?.value||null,categoria:$("#fa-cat")?.value.trim()||null,subcategorias,descripcion:$("#fa-desc")?.value.trim()||null,whatsapp:waAliado||null,whatsapp_atencion:waCliente||null,direccion:$("#fa-dir")?.value.trim()||null,maps_url:$("#fa-maps")?.value.trim()||null,instagram:$("#fa-instagram")?.value.trim()||null,ofrece_domicilio:$("#fa-domicilio")?.checked||false,ofrece_agenda:$("#fa-agenda")?.checked||false,codigo_aliado:$("#fa-codigo")?.value.trim()||null,imagen_url,fotos_carrusel:fotosCarrusel,fecha_inicio:$("#fa-fecha-inicio")?.value||null,fecha_fin:faFechaFin,contrato_url,planes_visibles:planesSel?.length?planesSel:['basica','premium'],activo:true,sellos_activo:$("#fa-sellos-activo")?.checked||false,sellos_meta:parseInt($("#fa-sellos-meta")?.value)||10,sellos_premio_tipo:$("#fa-sellos-tipo")?.value||'descuento',sellos_premio_desc:$("#fa-sellos-premio")?.value.trim()||null};
       const id=btn.dataset.id;
-      const{error}=id?await supabase.from('aliados').update(payload).eq('id',id):await supabase.from('aliados').insert(payload);
+      const{data:aliadoGuardado,error}=id?await supabase.from('aliados').update(payload).eq('id',id):await supabase.from('aliados').insert(payload).select('id').single();
       if(error){toast('Error: '+error.message);btn.disabled=false;return;}
       // Si este aliado ya tiene cuenta de acceso (user_id), sincroniza nombre,
       // WhatsApp y fecha de nacimiento a su perfil de una vez -- antes esto
@@ -1767,7 +1872,7 @@ function bindFormAliado(){
         const categoriasNuevo=payload.categoria.split(',').map(s=>s.trim()).filter(Boolean);
         if(categoriasNuevo.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
           method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({categorias:categoriasNuevo,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.'})
+          body:JSON.stringify({categorias:categoriasNuevo,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.',url:aliadoGuardado?.id?`/Directorio.html?abrir=${aliadoGuardado.id}`:null})
         }).catch(()=>{});
       }
       window.cerrarModal?.();cargarAliados();toast(id?'Aliado actualizado ✓':'Aliado agregado ✓');
@@ -2458,7 +2563,7 @@ function bindListaPromociones(aliadoId,aliadoNombre){
         try{
           const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
             method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo:p.descripcion})
+            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo:p.descripcion,url:`/Directorio.html?abrir=${aliadoId}`})
           });
           const j=await r.json().catch(()=>({}));
           if(!r.ok){toast('Error: '+(j.error||'no se pudo enviar'));btn.disabled=false;return;}
@@ -3836,6 +3941,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
         <div style="font-size:11px;color:rgba(26,26,24,.4);margin-top:4px">Si responde "No", antes de aceptarlo se le muestra una justificación con la opción de reconsiderar. Solo debería marcarse en UNA pregunta, con opciones "Sí"/"No".</div></div>
       <div class="ad-field" id="fp-cats-wrap"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="fp-cats" ${p.guardar_como_categorias?'checked':''} style="width:auto"> Usar como "categorías de interés"</label>
         <div style="font-size:11px;color:rgba(26,26,24,.4);margin-top:4px">Esta respuesta también alimenta la difusión de WhatsApp por categoría y "Mis categorías" en el perfil del miembro. Solo debería marcarse en UNA pregunta de varias opciones.</div></div>
+      <div class="ad-field" id="fp-apodo-wrap"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="fp-apodo" ${p.guardar_como_apodo?'checked':''} style="width:auto"> Usar como "apodo preferido"</label>
+        <div style="font-size:11px;color:rgba(26,26,24,.4);margin-top:4px">Esta respuesta se guarda como el apodo con el que le hablamos al miembro en mensajes personalizados. Solo debería marcarse en UNA pregunta de texto libre.</div></div>
       <div class="ad-field"><label>¿Depende de otra pregunta? (opcional)</label>
         <select id="fp-padre">
           <option value="">Ninguna — siempre visible</option>
@@ -3859,6 +3966,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         const tipo = $("#fp-tipo")?.value;
         const wrapOp = $("#fp-opciones-wrap"); if (wrapOp) wrapOp.style.display = tipo === 'texto' ? 'none' : '';
         const wrapCats = $("#fp-cats-wrap"); if (wrapCats) wrapCats.style.display = tipo === 'multiple' ? '' : 'none';
+        const wrapApodo = $("#fp-apodo-wrap"); if (wrapApodo) wrapApodo.style.display = tipo === 'texto' ? '' : 'none';
       };
       const actualizarPadre = () => {
         const padreId = $("#fp-padre")?.value;
@@ -3892,6 +4000,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
           obligatoria: !!$("#fp-obligatoria")?.checked,
           es_autorizacion_datos: !!$("#fp-autorizacion")?.checked,
           guardar_como_categorias: tipo === 'multiple' && !!$("#fp-cats")?.checked,
+          guardar_como_apodo: tipo === 'texto' && !!$("#fp-apodo")?.checked,
           pregunta_padre_id: padreId,
           mostrar_si_respuesta: padreId ? $("#fp-mostrarsi")?.value : null,
           orden: parseInt($("#fp-orden")?.value || 0),
@@ -4221,7 +4330,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     // y gratis -- eso fue lo que le pasó a Paola Benites. Ahora solo toca
     // "activo" del negocio, nunca el plan de la cuenta.
     const togAl=e.target.closest('[data-tog-aliado]');if(togAl){const activo=togAl.dataset.activo==='true';const alId=togAl.dataset.togAliado;await supabase.from('aliados').update({activo:!activo}).eq('id',alId);
-      if(!activo){const al=_aliados.find(x=>x.id===alId);const categoriasAct=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);if(categoriasAct.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categorias:categoriasAct,titulo:`🎉 ${al.nombre} ya está activo`,cuerpo:al.descripcion||'Entra al Directorio para ver sus beneficios.'})}).catch(()=>{});}
+      if(!activo){const al=_aliados.find(x=>x.id===alId);const categoriasAct=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);if(categoriasAct.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categorias:categoriasAct,titulo:`🎉 ${al.nombre} ya está activo`,cuerpo:al.descripcion||'Entra al Directorio para ver sus beneficios.',url:`/Directorio.html?abrir=${alId}`})}).catch(()=>{});}
       cargarAliados();return;}
     const rmAl=e.target.closest('[data-rm-aliado]');if(rmAl&&confirm('¿Eliminar este aliado?')){const{error}=await supabase.from('aliados').delete().eq('id',rmAl.dataset.rmAliado);if(error){toast('No se pudo eliminar -- tiene productos, promociones o pedidos asociados');return;}cargarAliados();toast('Aliado eliminado');return;}
     const rmMiembro=e.target.closest('[data-rm-miembro]');

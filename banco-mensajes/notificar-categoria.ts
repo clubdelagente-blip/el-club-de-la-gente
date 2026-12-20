@@ -10,7 +10,7 @@
 // -- el Database Webhook configurado sobre esa tabla (ver enviar-push.ts) es
 // quien de verdad manda el push a cada fila insertada.
 //
-// POST { categorias: string[], titulo, cuerpo }
+// POST { categorias: string[], titulo, cuerpo, url? }
 //
 // "categorias" es un arreglo porque un aliado puede tener varias a la vez
 // (Admin.html permite marcar más de un chip de categoría) -- se avisa a
@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
 
   try {
-    const { categorias, titulo, cuerpo } = await req.json();
+    const { categorias, titulo, cuerpo, url } = await req.json();
     if (!Array.isArray(categorias) || !categorias.length || !titulo) return json({ error: "Falta categorias o titulo" }, 400);
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
     const destinatarios = (perfiles || []).filter((p) => (p.categorias_interes || []).some((c: string) => categorias.includes(c)));
     if (!destinatarios.length) return json({ ok: true, enviados: 0 });
 
-    const filas = destinatarios.map((p) => ({ miembro_id: p.id, titulo, cuerpo: cuerpo || "" }));
+    const filas = destinatarios.map((p) => ({ miembro_id: p.id, titulo, cuerpo: cuerpo || "", url: url || null }));
     const { error: errIns } = await supabase.from("notificaciones_miembro").insert(filas);
     if (errIns) return json({ error: errIns.message }, 500);
 

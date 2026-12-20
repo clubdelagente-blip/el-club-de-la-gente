@@ -6,8 +6,9 @@
 //    que ya existe en Perfil.html, sin tocar nada más. EXCEPTO a quien ya
 //    ganó la Vitalicia por referidos (vitalicia_pendiente=true): a ese se
 //    le activa la Vitalicia justo ese día, en vez de bajarlo.
-// 2) A quien le vence en 3 días y a quien le vence mañana, le manda un
-//    recordatorio por WhatsApp (plantillas distintas, mismo criterio).
+// 2) A quien le vence en 3 días, a quien le vence mañana y a quien le
+//    vence hoy mismo, le manda un recordatorio por WhatsApp (plantillas
+//    distintas, mismo criterio).
 // 3) Aliados y profesionales cuyo contrato (fecha_fin) venció y no se
 //    renovó se desactivan solos del Directorio; al profesional además se
 //    le quita la membresía vitalicia que traía por estar afiliado.
@@ -16,11 +17,12 @@
 // mensaje que inicia el negocio (no una respuesta dentro de la ventana de
 // 24h), así que Meta exige una plantilla aprobada -- ya no se manda el
 // párrafo libre completo que redactaba la IA. Plantillas "recordatorio_
-// renovacion_v2" (3 días antes) y "recordatorio_renovacion_1dia" (1 día
-// antes), mismo patrón de variables en las dos: {{1}}=primer nombre,
-// {{2}}=frase corta según el número de personalidad de la persona (misma
-// idea que avisar-cumpleanos.ts -- la IA la redacta en el momento, solo esa
-// frase; si falla, cae a un respaldo fijo), {{3}}=link de pago de su plan.
+// renovacion_v2" (3 días antes), "recordatorio_renovacion_1dia" (1 día
+// antes) y "membresia_vencida_hoy" (el mismo día que se vence), mismo
+// patrón de variables en las tres: {{1}}=primer nombre, {{2}}=frase corta
+// según el número de personalidad de la persona (misma idea que avisar-
+// cumpleanos.ts -- la IA la redacta en el momento, solo esa frase; si
+// falla, cae a un respaldo fijo), {{3}}=link de pago de su plan.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -37,6 +39,10 @@ const CONTENT_SID_RECORDATORIO_RENOVACION = "HX023ee3ad2125404f0501fc552e50fe58"
 // {{3}}=link), solo cambia el texto fijo de "Mañana vence..." en vez de
 // "Faltan solo 3 días...".
 const CONTENT_SID_RECORDATORIO_RENOVACION_1DIA = "HXad47d75a9fa4487e305e554f29f8724d";
+// Plantilla "membresia_vencida_hoy", ya aprobada por Meta -- mismo patrón de
+// variables que las otras dos ({{1}}=primer nombre, {{2}}=frase, {{3}}=link),
+// se manda el mismo día que el plan ya se bajó a "sin_plan".
+const CONTENT_SID_MEMBRESIA_VENCIDA_HOY = "HX371335f8855ff3dce0890e8e3237f2de";
 
 function calcularNumerologia(fechaNacimiento: string): number {
   const digits = fechaNacimiento.replace(/\D/g, "");
@@ -121,45 +127,36 @@ Instrucciones:
   }
 }
 
-// Recordatorio de WhatsApp N días antes del vencimiento -- compartido por
-// T-3 y T-1 (la única diferencia real entre ambos es la fecha, la plantilla
-// de Meta y el texto fijo de "cuándo vence"; la preferencia de notificación,
-// la frase de la IA y el log en "conversaciones" son iguales).
+// Recordatorio de WhatsApp sobre la renovación -- compartido por T-3, T-1 y
+// T-0 (la única diferencia real entre los tres es QUIÉN califica, la
+// plantilla de Meta y el texto fijo de "cuándo vence"; la preferencia de
+// notificación, la frase de la IA y el log en "conversaciones" son iguales).
+// Recibe la lista de perfiles YA filtrada por quien llama (cada caso arma su
+// propio "quién califica": T-3/T-1 por fecha exacta, T-0 a partir de a quién
+// se le acaba de bajar el plan a "sin_plan" en el paso 1).
 async function enviarRecordatoriosRenovacion(
   supabase: ReturnType<typeof createClient>,
-  fecha: string,
+  perfiles: { id: string; nombre: string | null; whatsapp: string | null; plan: string; fecha_nacimiento: string | null }[],
   contentSid: string,
   tituloFijo: string,
   cuandoIA: string,
   fraseProgramas: string,
 ): Promise<number> {
-  const { data: raw, error: errRaw } = await supabase
-    .from("perfiles")
-    .select("id, nombre, whatsapp, plan, vitalicia_pendiente, fecha_nacimiento")
-    .not("plan", "in", "(gratis,vitalicia,sin_plan)")
-    .eq("fecha_vencimiento", fecha);
-  if (errRaw) console.error(`Error buscando por vencer (${fecha}):`, errRaw);
-
-  // A quien ya ganó la Vitalicia por referidos no se le pide pagar -- no
-  // necesita ningún recordatorio de renovación (eso se avisa aparte, ver T-3).
-  const porVencer = (raw || []).filter((p) => !p.vitalicia_pendiente);
+  if (!perfiles.length) return 0;
 
   // Respeta la preferencia real de "Recordatorio de renovación" de Mi Agente
   // -- sin fila en preferencias_notificacion se asume que sí quiere (mismo
   // default que trae esa pantalla), solo se excluye a quien la desactivó.
-  const ids = porVencer.map((p) => p.id);
-  let noQuieren = new Set<string>();
-  if (ids.length) {
-    const { data: prefs } = await supabase
-      .from("preferencias_notificacion")
-      .select("miembro_id")
-      .in("miembro_id", ids)
-      .eq("renueva", false);
-    noQuieren = new Set((prefs || []).map((r) => r.miembro_id));
-  }
+  const ids = perfiles.map((p) => p.id);
+  const { data: prefs } = await supabase
+    .from("preferencias_notificacion")
+    .select("miembro_id")
+    .in("miembro_id", ids)
+    .eq("renueva", false);
+  const noQuieren = new Set((prefs || []).map((r) => r.miembro_id));
 
   let enviados = 0;
-  for (const p of porVencer) {
+  for (const p of perfiles) {
     if (!p.whatsapp || noQuieren.has(p.id)) continue;
     const primerNombre = (p.nombre || "").trim().split(" ")[0] || "";
     // Link directo al pago de SU plan actual (Planes.html?renovar=<plan>
@@ -216,14 +213,18 @@ Deno.serve(async (_req: Request) => {
   //    al resto se le baja a sin_plan, como siempre.
   const { data: vencidos, error: errVencidos } = await supabase
     .from("perfiles")
-    .select("id, vitalicia_pendiente")
+    .select("id, nombre, whatsapp, plan, vitalicia_pendiente, fecha_nacimiento")
     .not("plan", "in", "(gratis,vitalicia,sin_plan)")
     .lte("fecha_vencimiento", hoy);
 
   if (errVencidos) console.error("Error buscando vencidos:", errVencidos);
 
   const idsAVitalicia = (vencidos || []).filter((p) => p.vitalicia_pendiente).map((p) => p.id);
-  const idsASinPlan = (vencidos || []).filter((p) => !p.vitalicia_pendiente).map((p) => p.id);
+  // Lista completa (no solo ids) de a quien se le baja el plan hoy -- se
+  // reusa más abajo para mandarle el recordatorio T-0, con el plan que
+  // tenía ANTES de bajarlo (para el link de renovación de su mismo plan).
+  const aVencidosSinPlan = (vencidos || []).filter((p) => !p.vitalicia_pendiente);
+  const idsASinPlan = aVencidosSinPlan.map((p) => p.id);
 
   if (idsAVitalicia.length) {
     const { error: errVitalicia } = await supabase
@@ -247,10 +248,29 @@ Deno.serve(async (_req: Request) => {
     if (errBajar) console.error("Error bajando plan de vencidos:", errBajar);
   }
 
-  // 2) Recordatorios de WhatsApp a quien vence en 3 días y a quien vence mañana
+  // 2) Recordatorios de WhatsApp a quien vence en 3 días, a quien vence
+  // mañana y a quien le vence justo hoy (T-0, el grupo de arriba al que se
+  // le acaba de bajar el plan).
   // A quien ya ganó la Vitalicia por referidos no se le pide pagar -- en el
   // aviso de 3 días se le avisa aparte que en 3 días se activa sola, sin
-  // hacer nada (no recibe el de 1 día, ya sabe que no debe hacer nada).
+  // hacer nada (no recibe el de 1 día ni el de hoy, ya sabe que no debe
+  // hacer nada).
+  const { data: porVencer3dias, error: err3dias } = await supabase
+    .from("perfiles")
+    .select("id, nombre, whatsapp, plan, vitalicia_pendiente, fecha_nacimiento")
+    .not("plan", "in", "(gratis,vitalicia,sin_plan)")
+    .eq("fecha_vencimiento", fecha3dias);
+  if (err3dias) console.error("Error buscando quien vence en 3 días:", err3dias);
+  const listaPara3dias = (porVencer3dias || []).filter((p) => !p.vitalicia_pendiente);
+
+  const { data: porVencer1dia, error: err1dia } = await supabase
+    .from("perfiles")
+    .select("id, nombre, whatsapp, plan, vitalicia_pendiente, fecha_nacimiento")
+    .not("plan", "in", "(gratis,vitalicia,sin_plan)")
+    .eq("fecha_vencimiento", fecha1dia);
+  if (err1dia) console.error("Error buscando quien vence mañana:", err1dia);
+  const listaPara1dia = (porVencer1dia || []).filter((p) => !p.vitalicia_pendiente);
+
   const { data: vitaliciaPendiente3dias } = await supabase
     .from("perfiles")
     .select("id, nombre, whatsapp, vitalicia_pendiente")
@@ -288,16 +308,21 @@ Deno.serve(async (_req: Request) => {
   const fraseProgramas = nProgramas === 1 ? "1 programa social" : `${nProgramas} programas sociales`;
 
   const recordatorios3dias = await enviarRecordatoriosRenovacion(
-    supabase, fecha3dias, CONTENT_SID_RECORDATORIO_RENOVACION,
+    supabase, listaPara3dias, CONTENT_SID_RECORDATORIO_RENOVACION,
     "Faltan solo 3 días para que venza tu membresía de El Club de la Gente.",
     "en 3 días", fraseProgramas,
   );
   const recordatorios1dia = await enviarRecordatoriosRenovacion(
-    supabase, fecha1dia, CONTENT_SID_RECORDATORIO_RENOVACION_1DIA,
+    supabase, listaPara1dia, CONTENT_SID_RECORDATORIO_RENOVACION_1DIA,
     "Mañana vence tu membresía de El Club de la Gente.",
     "mañana", fraseProgramas,
   );
-  const recordatoriosEnviados = recordatorios3dias + recordatorios1dia;
+  const recordatoriosHoy = await enviarRecordatoriosRenovacion(
+    supabase, aVencidosSinPlan, CONTENT_SID_MEMBRESIA_VENCIDA_HOY,
+    "Tu membresía de El Club de la Gente venció hoy.",
+    "hoy", fraseProgramas,
+  );
+  const recordatoriosEnviados = recordatorios3dias + recordatorios1dia + recordatoriosHoy;
 
   // 3a) Aliados cuyo contrato venció sin renovar
   const { data: aliadosVencidos, error: errAliadosVenc } = await supabase
@@ -355,6 +380,7 @@ Deno.serve(async (_req: Request) => {
       recordatorios_enviados: recordatoriosEnviados,
       recordatorios_3dias: recordatorios3dias,
       recordatorios_1dia: recordatorios1dia,
+      recordatorios_hoy: recordatoriosHoy,
       aliados_desactivados: aliadosVencidos?.length || 0,
       profesionales_desactivados: profVencidos?.length || 0,
     }),

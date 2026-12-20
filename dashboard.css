@@ -420,7 +420,7 @@
   transition: background .2s, color .2s, border-color .2s, transform .15s; font-family: var(--cuerpo);
 }
 .seg-opt:hover { border-color: var(--tinta); transform: translateY(-1px); }
-.seg-opt.is-on { background: var(--verde); color: #fff; border-color: var(--verde); transform: scale(1.04); box-shadow: 0 6px 16px -4px rgba(9,85,68,.4); }
+.seg-opt.is-on { background: var(--verde); color: #fff; border-color: var(--verde); transform: scale(1.04); }
 .seg-input { width: 100%; font-family: var(--cuerpo); font-size: 16px; padding: 14px 16px; border-radius: 6px; border: 1px solid var(--linea-fuerte); background: #fff; }
 .seg-input:focus { outline: none; border-color: var(--verde); }
 

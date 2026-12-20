@@ -168,12 +168,13 @@ async function resolverPlanVisitante() {
 // "descuentos" confiando en un límite calculado en el navegador, que se podía
 // saltar editando la URL (?usos=0). Ahora la base de datos vuelve a contar
 // los usos reales de este mes antes de dejar insertar.
-async function registrarDescuento({ aliado_id, categoria, descuento_pct, compra, ahorro, codigo }) {
+async function registrarDescuento({ aliado_id, categoria, descuento_pct, compra, ahorro, codigo, promocion_id }) {
   if (!MIEMBRO_ID) return { ok: false, error: null };
   const { data, error } = await supabase.rpc("aplicar_descuento_directorio", {
     p_miembro_id: MIEMBRO_ID, p_aliado_id: aliado_id, p_codigo: codigo,
     p_categoria: categoria, p_descuento_pct: descuento_pct,
     p_compra: compra || null, p_ahorro: ahorro || 0,
+    p_promocion_id: promocion_id || null,
   });
   if (error || !data?.ok) {
     const motivo = error?.message || { codigo_invalido: "Código incorrecto", sin_acceso: "Este plan no incluye descuentos de aliados", limite_alcanzado: "Ya se usó el límite mensual en este aliado" }[data?.error] || "desconocido";
@@ -1019,6 +1020,7 @@ function wireCalc(a) {
       const { ok, error } = await registrarDescuento({
         aliado_id: a.id, categoria: a.categoria,
         descuento_pct: etiquetaAplicada(p), compra: usaPorcentaje ? monto : null, ahorro, codigo,
+        promocion_id: p.id,
       });
       if (!ok) {
         toast("Error: " + (error?.message || "desconocido"), false);

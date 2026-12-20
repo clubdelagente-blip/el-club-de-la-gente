@@ -397,6 +397,7 @@ function renderAgente() {
     <div class="ad-toolbar">
       <div class="ad-card__title" id="ag-title">Conversaciones</div>
       <div class="ad-spacer"></div>
+      <button class="ad-btn" id="ag-broadcast-push">${ic("bell")} Difusión push</button>
       <button class="ad-btn ad-btn--verde" id="ag-broadcast">${ic("megaphone")} Difusión masiva</button>
     </div>
     <div class="ad-metrics" id="ag-stats" style="margin-bottom:18px"></div>
@@ -512,6 +513,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("#ag-rec-cancel")) { window.agCancelRecording?.(); return; }
     if (e.target.closest("#ag-rec-send")) { window.agSendRecording?.(); return; }
     if (e.target.closest("#ag-broadcast")) { window.abrirDifusionReal?.(); return; }
+    if (e.target.closest("#ag-broadcast-push")) { window.abrirDifusionPush?.(); return; }
     const verM = e.target.closest("[data-ver-miembro]");
     if (verM) { window.abrirMiembroReal?.(verM.dataset.verMiembro); return; }
     const aud = e.target.closest("[data-aud]");
@@ -521,6 +523,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("#ag-bc-send")) {
       const sel = $(".ag-aud .ag-aud__opt.is-on");
       window.enviarDifusionReal?.(sel?.dataset.aud || "todos");
+      return;
+    }
+    if (e.target.closest("#ag-bc-push-send")) {
+      const sel = $(".ag-aud .ag-aud__opt.is-on");
+      window.enviarDifusionPush?.(sel?.dataset.aud || "todos");
       return;
     }
 
