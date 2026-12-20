@@ -85,7 +85,7 @@ const ICONOS_CAT = [
   [/odont/i, "smile"], [/veterinar/i, "paw-print"], [/turis/i, "mountain-snow"],
   [/mascota/i, "paw-print"], [/canasta|fruver|mercado|supermercado/i, "shopping-basket"],
   [/ropa|moda|accesorio/i, "shirt"], [/helad/i, "ice-cream"], [/comida|restaurante|cafeter/i, "sandwich"],
-  [/barber/i, "scissors"], [/bienestar|salud|spa/i, "heart-pulse"], [/belleza|estetic/i, "sparkles"],
+  [/barber|cuidado personal/i, "scissors"], [/bienestar|salud|spa/i, "heart-pulse"], [/belleza|estetic/i, "sparkles"],
   [/educaci|tutor/i, "graduation-cap"], [/deporte|gym/i, "dumbbell"], [/tecnolog/i, "laptop"],
   [/regalo/i, "gift"],
 ];
@@ -100,7 +100,7 @@ function iconoCategoria(categoria) {
 const COLORES_CAT = [
   [/odont/i, "#4FA8E0"], [/veterinar|mascota/i, "#F5B942"], [/turis/i, "#2FA76F"],
   [/canasta|fruver|mercado|supermercado/i, "#8BC53F"], [/ropa|moda|accesorio/i, "#9B6BD9"],
-  [/helad/i, "#FF7AA8"], [/gastronom|comida|restaurante/i, "#DFA0B4"], [/cafeter/i, "#FF9F45"], [/barber/i, "#1E88A8"],
+  [/helad/i, "#FF7AA8"], [/gastronom|comida|restaurante/i, "#DFA0B4"], [/cafeter/i, "#FF9F45"], [/barber|cuidado personal/i, "#1E88A8"],
   [/bienestar|salud|spa/i, "#FF6B5C"], [/belleza|estetic/i, "#E85D9E"],
   [/educaci|tutor/i, "#5B6EE1"], [/deporte|gym/i, "#F4511E"], [/tecnolog/i, "#00BCD4"],
   [/regalo/i, "#EAB749"],

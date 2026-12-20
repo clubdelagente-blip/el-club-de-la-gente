@@ -66,7 +66,7 @@ function json(data: unknown, status = 200) {
 const EMOJI_CAT: [RegExp, string][] = [
   [/odont/i, "🦷"], [/veterinar|mascota/i, "🐾"], [/turis/i, "✈️"],
   [/canasta|fruver|mercado|supermercado/i, "🥦"], [/ropa|moda|accesorio/i, "👕"],
-  [/helad/i, "🍦"], [/gastronom|comida|restaurante|cafeter/i, "🍔"], [/barber/i, "✂️"],
+  [/helad/i, "🍦"], [/gastronom|comida|restaurante|cafeter/i, "🍔"], [/barber|cuidado personal/i, "✂️"],
   [/bienestar|salud|spa/i, "💆"], [/belleza|estetic/i, "✨"],
   [/educaci|tutor/i, "🎓"], [/deporte|gym/i, "🏋️"], [/tecnolog/i, "💻"],
   [/regalo/i, "🎁"],
