@@ -551,6 +551,64 @@ function cerrarSeg() {
   if (_miembroId) localStorage.setItem(`ecdlg_segmentado_${_miembroId}`, "1");
 }
 
+// Sonidos cortos del formulario (clic al elegir, avanzar/atrás, éxito final) --
+// se sintetizan con Web Audio en vez de usar archivos de audio, así no hay
+// que subir ni alojar ningún .mp3: suena igual de bien y pesa cero.
+let _segAudioCtx = null;
+function reproducirSonidoSeg(tipo = "seleccionar") {
+  try {
+    if (!_segAudioCtx) _segAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (_segAudioCtx.state === "suspended") _segAudioCtx.resume();
+    const PERFILES = {
+      seleccionar: { freq: 540, freqFin: 700, dur: .08, vol: .05 },
+      avanzar: { freq: 440, freqFin: 660, dur: .12, vol: .06 },
+      atras: { freq: 440, freqFin: 320, dur: .1, vol: .05 },
+      exito: { freq: 523, freqFin: 784, dur: .3, vol: .07 },
+    };
+    const p = PERFILES[tipo] || PERFILES.seleccionar;
+    const ahora = _segAudioCtx.currentTime;
+    const osc = _segAudioCtx.createOscillator();
+    const gain = _segAudioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(_segAudioCtx.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(p.freq, ahora);
+    osc.frequency.exponentialRampToValueAtTime(p.freqFin, ahora + p.dur);
+    gain.gain.setValueAtTime(p.vol, ahora);
+    gain.gain.exponentialRampToValueAtTime(.001, ahora + p.dur);
+    osc.start(ahora);
+    osc.stop(ahora + p.dur + .02);
+  } catch {}
+}
+
+// Ráfaga de emojis que se abren en abanico y caen -- el festejo visual al
+// terminar el formulario. Puro CSS + DOM, sin librerías.
+function lanzarConfetiSeg() {
+  const cont = document.getElementById("seg-confeti");
+  if (!cont) return;
+  const EMOJIS = ["🎉", "✨", "🌿", "🎊", "💚"];
+  cont.innerHTML = "";
+  for (let i = 0; i < 18; i++) {
+    const pieza = document.createElement("span");
+    pieza.className = "seg-confeti__pieza";
+    pieza.textContent = EMOJIS[i % EMOJIS.length];
+    // Abanico hacia arriba (-160° a -20°, con -90° = derecho hacia arriba),
+    // calculado en JS en vez de con las funciones trigonométricas de CSS
+    // (cos()/sin()) para que se vea igual en celulares más viejos.
+    const angulo = ((-160 + Math.random() * 140) * Math.PI) / 180;
+    const distancia = 110 + Math.random() * 100;
+    const dx = Math.cos(angulo) * distancia;
+    const dy = Math.sin(angulo) * distancia + 150; // +gravedad: termina cayendo
+    const duracion = (.8 + Math.random() * .5).toFixed(2);
+    const retraso = (Math.random() * .18).toFixed(2);
+    pieza.style.setProperty("--dx", dx.toFixed(0) + "px");
+    pieza.style.setProperty("--dy", dy.toFixed(0) + "px");
+    pieza.style.setProperty("--dur", duracion + "s");
+    pieza.style.setProperty("--delay", retraso + "s");
+    cont.appendChild(pieza);
+  }
+}
+
 // Guarda en Supabase las respuestas dinámicas tal como están en este momento.
 // Se llama en CADA "Siguiente" (no solo al llegar al final) -- así, si alguien
 // reabre el formulario para actualizar una sola respuesta y cierra la pestaña
@@ -710,6 +768,13 @@ async function cargarPreguntasSegmentacion() {
     $$(".seg-opt", q).forEach(opt => opt.addEventListener("click", () => {
       if (multi) opt.classList.toggle("is-on");
       else $$(".seg-opt", q).forEach(o => o.classList.toggle("is-on", o === opt));
+      reproducirSonidoSeg("seleccionar");
+      // Reinicia la animación de "pop" aunque ya tuviera la clase puesta
+      // (forzar reflow con offsetWidth) -- si no, un segundo clic rápido en
+      // la misma opción no se vería animar de nuevo.
+      opt.classList.remove("seg-pulse");
+      void opt.offsetWidth;
+      opt.classList.add("seg-pulse");
       actualizarCondicionalesSeg();
       guardarBorradorSeg();
     }));
@@ -6926,6 +6991,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     guardarBorradorSeg();
+    reproducirSonidoSeg(segSiguienteVisible(segBlock, 1) === null ? "exito" : "avanzar");
 
     const { ok: guardadoOk, categoriasParaEspejar } = await guardarSegmentacionEnBD();
     if (!guardadoOk) {
@@ -6965,6 +7031,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       mostrarSegInterstitial("seg-final-gracias");
+      lanzarConfetiSeg();
       // La tarjeta es un elemento fijo del HTML (no se redibuja cada vez) --
       // si ya quedó visible de una vuelta anterior, hay que ocultarla a mano
       // cuando esta vez NO toca mostrarla (no basta con no llamar a
@@ -6977,7 +7044,11 @@ document.addEventListener("DOMContentLoaded", () => {
       segMostrar(segSiguienteVisible(segBlock, 1));
     }
   });
-  $("#seg-prev").addEventListener("click", () => { guardarBorradorSeg(); segMostrar(segSiguienteVisible(segBlock, -1) ?? 0); });
+  $("#seg-prev").addEventListener("click", () => {
+    guardarBorradorSeg();
+    reproducirSonidoSeg("atras");
+    segMostrar(segSiguienteVisible(segBlock, -1) ?? 0);
+  });
   $("#seg-skip").addEventListener("click", cerrarSeg);
 
   // Pantallas especiales de la pregunta de autorización de datos
