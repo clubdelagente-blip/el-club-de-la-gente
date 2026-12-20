@@ -2502,6 +2502,43 @@ function bindFormProf(p={}){setTimeout(()=>{
 
 /* ---- PROMOCIONES ---- */
 let _promos=[];
+// Arma en español la línea de "cuándo aplica" de una promo (días, horario,
+// hasta cuándo) para meterla en el cuerpo de la notificación -- "si es el
+// caso": una promo sin restricciones (los 7 días, sin horario ni fecha
+// límite) no agrega nada, para no inventar texto de más.
+const DIAS_ORDEN_PROMO=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+const DIAS_LBL_PROMO={lunes:'lunes',martes:'martes',miercoles:'miércoles',jueves:'jueves',viernes:'viernes',sabado:'sábado',domingo:'domingo'};
+function pluralDiaPromo(d){return d==='sabado'?'sábados':d==='domingo'?'domingos':DIAS_LBL_PROMO[d]||d;}
+function describirDiasPromo(dias){
+  if(!Array.isArray(dias)||!dias.length||dias.length===7)return null;
+  const set=new Set(dias.map(d=>String(d).toLowerCase()));
+  const ordenados=DIAS_ORDEN_PROMO.filter(d=>set.has(d));
+  if(!ordenados.length)return null;
+  const esLunesAViernes=ordenados.length===5&&['lunes','martes','miercoles','jueves','viernes'].every(d=>set.has(d));
+  if(esLunesAViernes)return'de lunes a viernes';
+  if(ordenados.length===2&&set.has('sabado')&&set.has('domingo'))return'los fines de semana';
+  const nombres=ordenados.map(pluralDiaPromo);
+  return nombres.length>1?`los ${nombres.slice(0,-1).join(', ')} y ${nombres[nombres.length-1]}`:`los ${nombres[0]}`;
+}
+function formatearHoraPromo(hhmmss){
+  const[h,m]=String(hhmmss).split(':').map(Number);
+  const periodo=h<12?'a.m.':'p.m.';
+  let h12=h%12;if(h12===0)h12=12;
+  return m?`${h12}:${String(m).padStart(2,'0')} ${periodo}`:`${h12} ${periodo}`;
+}
+function formatearFechaPromo(yyyyMmDd){
+  const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const[y,m,d]=String(yyyyMmDd).split('-').map(Number);
+  return`${d} de ${MESES[m-1]}`;
+}
+function describirVigenciaPromo(p){
+  const partes=[];
+  const dias=describirDiasPromo(p.dias_aplica);
+  if(dias)partes.push(dias);
+  if(p.hora_inicio&&p.hora_fin)partes.push(`de ${formatearHoraPromo(p.hora_inicio)} a ${formatearHoraPromo(p.hora_fin)}`);
+  if(p.fecha_fin)partes.push(`hasta el ${formatearFechaPromo(p.fecha_fin)}`);
+  return partes.length?partes.join(', '):null;
+}
 async function cargarYMostrarPromociones(aliadoId,aliadoNombre){
   const{data}=await supabase.from('promociones').select('*').eq('aliado_id',aliadoId).order('created_at',{ascending:false});
   _promos=data||[];
@@ -2562,9 +2599,11 @@ function bindListaPromociones(aliadoId,aliadoNombre){
         if(!confirm(`¿Avisarle por notificación a los miembros interesados en "${categorias.join(', ')}" sobre esta promo de ${aliadoNombre}?`))return;
         btn.disabled=true;
         try{
+          const vigencia=describirVigenciaPromo(p);
+          const cuerpo=vigencia?`${p.descripcion} (${vigencia})`:p.descripcion;
           const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
             method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo:p.descripcion,url:`/Directorio.html?abrir=${aliadoId}`})
+            body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo,url:`/Directorio.html?abrir=${aliadoId}`})
           });
           const j=await r.json().catch(()=>({}));
           if(!r.ok){toast('Error: '+(j.error||'no se pudo enviar'));btn.disabled=false;return;}
