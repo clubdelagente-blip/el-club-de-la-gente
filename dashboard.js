@@ -872,6 +872,11 @@ function actualizarCondicionalesSeg() {
 async function iniciarSegmentacion(perfil, irABloque = 0) {
   _segEsPrimeraVez = irABloque === 0;
   await cargarPreguntasSegmentacion();
+  // La pregunta de "autorizo el uso de mis datos" solo tiene sentido en el
+  // Formulario de bienvenida real (primera vez) -- al reabrir para
+  // "Actualizar categorías" no hay que volver a pedirla, ya quedó
+  // respondida y guardada desde entonces.
+  $$('#seg-dinamico .seg-q[data-autorizacion="1"]').forEach(q => { q.hidden = !_segEsPrimeraVez; });
   if (perfil) prepararCamposConocidos(perfil);
   let bloqueInicial = irABloque === "categorias" ? _catBlockIndex : irABloque;
   // La bienvenida solo se muestra en la entrada normal, de cero -- no cuando
