@@ -984,7 +984,7 @@ async function cargarDescuentos(userId, whatsapp) {
       if (limite === 0) {
         banner.style.display = "flex";
         banner.innerHTML = `<span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <span style="display:inline-flex;align-items:center;gap:4px;background:#0f4423;color:#fff;font-weight:800;font-size:12.5px;padding:5px 11px;border-radius:20px;white-space:nowrap">🔥 Más del 70% OFF</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;background:#0f4423;color:#fff;font-weight:800;font-size:12.5px;padding:5px 11px;border-radius:20px;white-space:nowrap">Más del 70% OFF</span>
           <span>Solo para las primeras 50 personas — los descuentos de aliados son exclusivos desde Básico · <a href="Planes.html" style="color:#0f4423;font-weight:800;text-decoration:underline">Ver membresías →</a></span>
         </span>`;
         banner.style.background = "#e8f5ee";
@@ -1046,6 +1046,8 @@ async function cargarDescuentos(userId, whatsapp) {
     if (elDescMes) elDescMes.textContent = "0";
     if (elAliadosMes) elAliadosMes.textContent = "0";
     if (elAhorroTotal) elAhorroTotal.textContent = fmtCOP(0);
+    const heroCard = document.getElementById("hero-ahorro-card"), heroEmpieza = document.getElementById("hero-empieza");
+    if (heroCard && heroEmpieza) { heroCard.hidden = true; heroEmpieza.hidden = false; }
 
     const actEl = $("#actividad");
     if (actEl) actEl.innerHTML = `
@@ -1092,7 +1094,13 @@ async function cargarDescuentos(userId, whatsapp) {
   const elDescMes = document.getElementById("stat-descuentos-mes");
   const elAliadosMes = document.getElementById("stat-aliados-mes");
   const elAhorroTotal = document.getElementById("stat-ahorro-total");
-  if (elAhorroMes) animarNumeroCOP(elAhorroMes, ahorroMes);
+  // Un mes que apenas empieza no se muestra como "$0": se muestra lo que lleva en total.
+  const lblAhorro = document.getElementById("hero-ahorro-lbl");
+  const verTotal = !!lblAhorro && ahorroMes === 0 && ahorroTotal > 0;
+  if (lblAhorro) lblAhorro.textContent = verTotal ? "Con el Club has ahorrado" : "Este mes has ahorrado";
+  if (elAhorroMes) animarNumeroCOP(elAhorroMes, verTotal ? ahorroTotal : ahorroMes);
+  const cardProgreso = document.getElementById("card-progreso");
+  if (cardProgreso) cardProgreso.hidden = false;
   if (elDescMes) elDescMes.textContent = countMes;
   if (elAliadosMes) elAliadosMes.textContent = aliadosMes;
   if (elAhorroTotal) elAhorroTotal.textContent = fmtCOP(ahorroTotal);
@@ -1100,7 +1108,7 @@ async function cargarDescuentos(userId, whatsapp) {
   const elTrend = document.getElementById("hero-ahorro-trend");
   const elTrendTxt = document.getElementById("hero-ahorro-trend-txt");
   if (elTrend && elTrendTxt) {
-    if (ahorroMesAnterior > 0) {
+    if (ahorroMesAnterior > 0 && !verTotal) {
       const variacion = Math.round(((ahorroMes - ahorroMesAnterior) / ahorroMesAnterior) * 100);
       elTrendTxt.textContent = `${variacion >= 0 ? "+" : ""}${variacion}% vs. el mes pasado`;
       elTrend.hidden = false;
@@ -1120,7 +1128,7 @@ async function cargarDescuentos(userId, whatsapp) {
     for (let m = claveMes; mesesConAhorro.has(m); m--) racha++;
     if (racha >= 2) {
       card.hidden = false;
-      txtEl.textContent = `🔥 ${racha} meses seguidos ahorrando`;
+      txtEl.textContent = `${racha} meses seguidos ahorrando`;
       const dots = [];
       for (let i = 5; i >= 0; i--) {
         const clave = claveMes - i;
@@ -4821,13 +4829,17 @@ async function cargarReferidos(userId) {
 
   copiarBtn?.addEventListener("click", () => {
     navigator.clipboard.writeText(link).then(() => {
-      copiarBtn.innerHTML = "¡Copiado!";
+      copiarBtn.innerHTML = `<i data-lucide="check"></i>`;
+      if (window.lucide) lucide.createIcons();
+      toast("Link copiado");
       setTimeout(() => {
-        copiarBtn.innerHTML = `<i data-lucide="link" style="width:14px;height:14px"></i> Copiar mi link`;
+        copiarBtn.innerHTML = `<i data-lucide="link"></i>`;
         if (window.lucide) lucide.createIcons();
       }, 2000);
     });
   });
+  const waBtn = document.getElementById("ref-wa");
+  if (waBtn) waBtn.href = "https://wa.me/?text=" + encodeURIComponent(`Te invito a El Club de la Gente: descuentos en negocios de Fusagasugá con tu ClubCard. Entra con mi link: ${link}`);
 
   const [{ data: count }, { data: miPerfil }] = await Promise.all([
     supabase.rpc("contar_referidos", { p_user_id: userId, p_solo_pagantes: true }),
@@ -4852,7 +4864,15 @@ async function cargarReferidos(userId) {
     if (badge) badge.hidden = false;
   } else {
     const faltan = 5 - total;
-    if (msg) msg.textContent = `Te falta${faltan === 1 ? "" : "n"} ${faltan} referido${faltan === 1 ? "" : "s"} activo${faltan === 1 ? "" : "s"}.`;
+    if (msg) msg.textContent = total === 0
+      ? "Con 5 referidos activos, tu membresía es Vitalicia."
+      : `Te falta${faltan === 1 ? "" : "n"} ${faltan} referido${faltan === 1 ? "" : "s"} activo${faltan === 1 ? "" : "s"} para la Vitalicia.`;
+  }
+  // Quien ya es Vitalicia no gana meses ni metas: solo la invitación.
+  if (miPerfil?.plan === "vitalicia") {
+    const card = document.getElementById("card-referidos");
+    const titulo = document.getElementById("ref-titulo");
+    if (card && titulo) { card.classList.add("es-vitalicia"); titulo.textContent = "Invita a tu gente a ahorrar contigo"; }
   }
 }
 
@@ -4928,6 +4948,15 @@ function inicializarBloqueo() {
     const el = document.getElementById(id);
     if (el) { el.style.display = "flex"; el.addEventListener("click", abrirModalActivar); }
   });
+
+  // Arriba, en vez de una cifra vacía: la invitación a elegir plan
+  const heroCard = document.getElementById("hero-ahorro-card"), heroEmpieza = document.getElementById("hero-empieza");
+  if (heroCard && heroEmpieza) {
+    heroCard.hidden = true; heroEmpieza.hidden = false;
+    heroEmpieza.querySelector("p").textContent = "Elige tu plan y paga menos en los negocios aliados.";
+    const cta = heroEmpieza.querySelector("a");
+    cta.href = "Planes.html"; cta.firstChild.textContent = "Ver planes ";
+  }
 
   // Ocultar banner de usos (no aplica a usuarios sin plan)
   const bu = document.getElementById("banner-usos");
@@ -6312,23 +6341,25 @@ async function cargarProfesionalesClub(plan) {
   if (window.lucide) lucide.createIcons();
 }
 
-/* ---------- CARRUSEL MARCAS ---------- */
-// Antes mostraba "marcas_aliadas" (marcas afiliadas, cargadas a mano desde
-// Admin). Ahora muestra los aliados reales marcados como "destacado" (la
-// estrella en Admin > Aliados).
+/* ---------- ALIADOS DESTACADOS (Inicio) ---------- */
+// Aliados reales marcados como "destacado" (la estrella en Admin > Aliados).
+const urlMini = (url, w) => {
+  const base = "/storage/v1/object/public/";
+  if (!url || !/supabase\.co/.test(url) || !url.includes(base)) return url || "";
+  return url.replace("/object/public/", "/render/image/public/").split("?")[0] + `?width=${w}&height=${w * 2}&resize=contain&quality=70`;
+};
+const imgMini = (url, w, cls) => `<img class="${cls}" src="${esc(urlMini(url, w))}" data-o="${esc(url)}" onerror="this.onerror=null;this.src=this.dataset.o" alt="" loading="lazy">`;
+
 async function cargarMarcasCarrusel() {
   const track = document.getElementById("marcas-track-dash");
   const wrap  = document.getElementById("marcas-carrusel-dash");
   if (!track) return;
-  const { data } = await supabase.from("aliados_publico").select("nombre,imagen_url,instagram").eq("destacado", true);
+  const { data } = await supabase.from("aliados_publico").select("id,nombre,imagen_url,instagram").eq("destacado", true);
   if (!data || !data.length) { if (wrap) wrap.style.display = "none"; return; }
-  const items = [...data, ...data];
-  track.innerHTML = items.map(m => `<div class="marcas-carrusel__item">
-    <a href="${m.instagram || 'Directorio.html'}" target="_blank" rel="noopener" title="${esc(m.nombre)}">
-      <img src="${m.imagen_url}" alt="${esc(m.nombre)}">
-    </a>
-    <span class="marcas-carrusel__sep">✷</span>
-  </div>`).join("");
+  track.innerHTML = data.map(m => `<a class="ali-item" href="Directorio.html?abrir=${m.id}">
+    ${m.imagen_url ? imgMini(m.imagen_url, 160, "ali-item__img") : `<span class="ali-item__img">${ic("store")}</span>`}
+    <span>${esc(m.nombre)}</span></a>`).join("");
+  if (window.lucide) lucide.createIcons();
 }
 
 // Mismo criterio de "tipo de promo" que badgePromo() de directorio.js --
@@ -6336,22 +6367,20 @@ async function cargarMarcasCarrusel() {
 function badgePromoDash(p) {
   if (p.tipo === "porcentaje") {
     const pct = p.descuento_pct || (p.precio_normal && p.ahorro_fijo ? Math.round((p.ahorro_fijo / p.precio_normal) * 100) : null);
-    return pct != null ? `${pct}%` : "% dcto.";
+    return pct != null ? `${p.pct_hasta ? "<small>Hasta</small> " : ""}${pct}%` : "Descuento";
   }
   if (p.tipo === "2x1") return "2×1";
   if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${COP(p.ahorro_fijo)}` : "Descuento";
   if (p.tipo === "precio_especial") return p.precio_descuento != null ? COP(p.precio_descuento) : "Precio especial";
-  if (p.tipo === "regalo") return "🎁";
+  if (p.tipo === "regalo") return "Regalo";
   return "Promo";
 }
 
-/* ---------- PROMOCIÓN DEL DÍA (Inicio) ----------
+/* ---------- DESCUENTOS PARA TI (Inicio) ----------
    Promos reales vigentes hoy (dentro de fecha_inicio/fecha_fin y, si aplica
-   solo ciertos días, que hoy sea uno de ellos), filtradas a los aliados de
-   las categorías de interés que el miembro eligió en "Queremos conocerte
-   mejor". Sin categorías elegidas, o sin ninguna promo vigente en esas
-   categorías, cae a un producto al azar de la Tienda del Club -- nunca se
-   queda vacío, y nunca le muestra promos sin relación con sus gustos. */
+   solo ciertos días, que hoy sea uno de ellos). Van primero las de las
+   categorías de interés del miembro y después las demás. Si no hay ninguna
+   vigente, se muestran productos de la Tienda del Club. */
 async function cargarPromoDelDia(categoriasInteres = []) {
   const wrap = document.getElementById("promo-dia-wrap");
   const tituloEl = document.getElementById("promo-dia-titulo");
@@ -6360,68 +6389,56 @@ async function cargarPromoDelDia(categoriasInteres = []) {
 
   const DIAS_SEMANA_ES = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
   const hoy = new Date();
-  const hoyISO = hoy.toISOString().slice(0, 10);
+  const hoyISO = hoy.toLocaleDateString("en-CA"); // fecha local, no UTC
   const diaHoy = DIAS_SEMANA_ES[hoy.getDay()];
+  const fotoDe = (p) => [...(Array.isArray(p.fotos_urls) ? p.fotos_urls : []), p.foto_url]
+    .find(u => u && !/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u)) || "";
+  const tarjeta = ({ href, foto, logo, pct, nombre, txt, icono }) => `
+    <a class="desc-card" href="${href}">
+      <span class="desc-card__foto${foto ? "" : " sin-foto"}">
+        ${foto ? imgMini(foto, 480, "") : logo ? imgMini(logo, 200, "desc-card__logo") : ic(icono)}
+        <b class="desc-card__pct${/\d/.test(pct) ? "" : " es-txt"}">${pct}</b>
+      </span>
+      <span class="desc-card__nombre">${esc(nombre)}</span>
+      <span class="desc-card__txt">${esc(txt)}</span>
+    </a>`;
 
-  let deHoy = [];
-  let aliadosMap = new Map();
-
-  if (categoriasInteres.length) {
-    const { data: promosRaw } = await supabase.from("promociones")
-      .select("id, titulo, descripcion, tipo, descuento_pct, ahorro_fijo, precio_normal, precio_descuento, fecha_inicio, fecha_fin, dias_aplica, aliado_id")
-      .eq("activa", true);
-
-    const vigentesHoy = (promosRaw || []).filter(p => {
-      const enRango = (!p.fecha_inicio || p.fecha_inicio <= hoyISO) && (!p.fecha_fin || p.fecha_fin >= hoyISO);
-      const aplicaHoy = !p.dias_aplica || !p.dias_aplica.length || p.dias_aplica.includes(diaHoy);
-      return enRango && aplicaHoy;
-    });
-
-    if (vigentesHoy.length) {
-      const idsAliados = [...new Set(vigentesHoy.map(p => p.aliado_id))];
-      const { data: aliadosData } = await supabase.from("aliados_publico").select("id, nombre, imagen_url, categoria").in("id", idsAliados);
-      aliadosMap = new Map((aliadosData || []).map(a => [a.id, a]));
-      deHoy = vigentesHoy.filter(p => categoriasInteres.includes(aliadosMap.get(p.aliado_id)?.categoria)).slice(0, 3);
-    }
+  const { data: promosRaw } = await supabase.from("promociones").select("*").eq("activa", true).order("created_at", { ascending: false });
+  const vigentes = (promosRaw || []).filter(p => {
+    const enRango = (!p.fecha_inicio || p.fecha_inicio <= hoyISO) && (!p.fecha_fin || p.fecha_fin >= hoyISO);
+    return enRango && (!p.dias_aplica || !p.dias_aplica.length || p.dias_aplica.includes(diaHoy));
+  });
+  let aliados = new Map();
+  if (vigentes.length) {
+    const { data } = await supabase.from("aliados_publico").select("id, nombre, imagen_url, categoria").in("id", [...new Set(vigentes.map(p => p.aliado_id))]);
+    aliados = new Map((data || []).map(a => [a.id, a]));
   }
+  const leGusta = (p) => categoriasInteres.includes(aliados.get(p.aliado_id)?.categoria);
+  // "vuelta": la 1.ª promo de cada aliado va antes que la 2.ª de cualquiera.
+  const porAliado = {};
+  const orden = vigentes.filter(p => aliados.has(p.aliado_id))
+    .sort((a, b) => !!fotoDe(b) - !!fotoDe(a))
+    .map(p => ({ p, vuelta: porAliado[p.aliado_id] = (porAliado[p.aliado_id] || 0) + 1 }))
+    .sort((a, b) => (a.vuelta - b.vuelta) || (leGusta(b.p) - leGusta(a.p)))
+    .map(x => x.p).slice(0, 8);
 
-  wrap.hidden = false;
-
-  if (deHoy.length) {
-    tituloEl.textContent = "🎉 Promoción" + (deHoy.length > 1 ? "es" : "") + " de hoy";
-    grid.innerHTML = deHoy.map(p => {
-      const al = aliadosMap.get(p.aliado_id);
-      return `
-      <a class="aliado-mini" href="Directorio.html?abrir=${p.aliado_id}">
-        ${al?.imagen_url
-          ? `<img class="aliado-mini__ic" src="${esc(al.imagen_url)}" alt="" style="object-fit:cover">`
-          : `<span class="aliado-mini__ic">${ic("tag")}</span>`}
-        <span>
-          <span class="aliado-mini__name">${esc(al?.nombre || "Aliado")}</span><br>
-          <span class="aliado-mini__cat">${esc(p.titulo || p.descripcion || "")}</span>
-        </span>
-        <span class="aliado-mini__pct">${badgePromoDash(p)}</span>
-      </a>`;
+  if (orden.length) {
+    tituloEl.textContent = orden.some(leGusta) ? "Descuentos para ti" : "Descuentos de hoy";
+    grid.innerHTML = orden.map(p => {
+      const al = aliados.get(p.aliado_id);
+      return tarjeta({ href: `Directorio.html?abrir=${p.aliado_id}&promo=${p.id}`, foto: fotoDe(p), logo: al.imagen_url, icono: "tag",
+        pct: badgePromoDash(p), nombre: al.nombre || "Aliado", txt: p.titulo || p.descripcion || "" });
     }).join("");
   } else {
     const { data: productos } = await supabase.from("productos")
       .select("id, nombre, descripcion, imagen_url, precio_normal, precio_descuento")
-      .eq("activo", true);
+      .eq("activo", true).limit(6);
     if (!productos || !productos.length) { wrap.hidden = true; return; }
-    const p = productos[Math.floor(Math.random() * productos.length)];
-    const tieneDescuento = p.precio_descuento != null && p.precio_normal != null && p.precio_descuento < p.precio_normal;
-    tituloEl.textContent = "🛍️ Producto destacado de hoy";
-    grid.innerHTML = `
-    <a class="aliado-mini" href="Perfil.html?panel=tienda&producto=${p.id}">
-      ${p.imagen_url
-        ? `<img class="aliado-mini__ic" src="${esc(p.imagen_url)}" alt="" style="object-fit:cover">`
-        : `<span class="aliado-mini__ic">${ic("package")}</span>`}
-      <span>
-        <span class="aliado-mini__name">${esc(p.nombre)}</span><br>
-        <span class="aliado-mini__cat">${esc((p.descripcion || "").slice(0, 60))}</span>
-      </span>
-      <span class="aliado-mini__pct">${tieneDescuento ? `<span class="aliado-mini__antes">${COP(p.precio_normal)}</span>` : ""}${COP(p.precio_descuento ?? p.precio_normal)}</span>
-    </a>`;
+    tituloEl.textContent = "De la Tienda del Club";
+    const todos = wrap.querySelector(".ini-sec__cab a");
+    if (todos) todos.href = "Perfil.html?panel=tienda";
+    grid.innerHTML = productos.map(p => tarjeta({ href: `Perfil.html?panel=tienda&producto=${p.id}`, foto: p.imagen_url, icono: "package",
+      pct: COP(p.precio_descuento ?? p.precio_normal), nombre: p.nombre, txt: (p.descripcion || "").slice(0, 60) })).join("");
   }
   if (window.lucide) lucide.createIcons();
 }
