@@ -92,6 +92,15 @@
   addEventListener("pageshow", cardDeFrente);
   document.addEventListener("visibilitychange", function () { if (document.hidden) cardDeFrente(); });
 
+  // Un toque a mitad del giro lo devolvería a destiempo de las caras: se espera a que termine.
+  var ultimoGiro = -9999;
+  document.addEventListener("click", function (e) {
+    var boton = e.target.closest("#cc-flip-toggle"), flip = e.target.closest(".app .ccv2__flip");
+    if (!boton && (!flip || e.target.closest(".ccv2__flip button"))) return;
+    var t = performance.now();
+    if (t - ultimoGiro < 1100) e.stopPropagation(); else ultimoGiro = t;
+  }, true);
+
   // Remate al llegar: la tarjeta visible se asienta y le pasa un brillo.
   // Empieza cuando la pantalla ya está quieta y desde su tamaño normal.
   var finBrillo = 0;
