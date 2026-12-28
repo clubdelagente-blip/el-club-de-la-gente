@@ -38,12 +38,13 @@
   const pausa = porId("escena-pausa");
   let visible = true;
 
+  // Pide la foto reducida; si falla, intenta con la original.
   const cargarImagen = (src) => new Promise((ok, mal) => {
     const img = new Image();
     img.onload = () => ok(img);
-    img.onerror = mal;
+    img.onerror = () => { img.onerror = mal; img.src = src; };
     img.alt = "";
-    img.src = src;
+    img.src = window.CLUB.mini(src, 640);
   });
   const quieto = () => raiz.classList.contains("sin-movimiento") || !visible || document.hidden;
 
@@ -61,7 +62,7 @@
     const img = await cargarImagen(p.foto); // si falla, se salta esta promo
     tiquete.classList.remove("is-fuera");
     card.classList.add("is-valida");
-    await espera(420);
+    await espera(180);
 
     img.className = "escena__img";
     foto.appendChild(img);
@@ -73,9 +74,9 @@
     porId("esc-pre").textContent = p.hasta ? "Hasta" : "";
     const logo = porId("esc-logo");
     logo.hidden = !p.logo;
-    if (p.logo) logo.src = p.logo;
+    if (p.logo) logo.src = window.CLUB.mini(p.logo, 96);
 
-    await espera(260);
+    await espera(200);
     tiquete.classList.add("is-fuera");
     contarPct(porId("esc-pct"), p.pct);
     await espera(700);
@@ -83,13 +84,19 @@
     foto.querySelectorAll(".escena__img:not(:last-child), .escena__marca").forEach((n) => n.remove());
   }
 
-  let escenaActiva = false;
   async function iniciarEscena() {
-    const promos = window.PROMOS_ESCENA || [];
-    if (!escena || escenaActiva || !promos.length) return;
-    escenaActiva = true;
-    while (!raiz.classList.contains("listo")) await espera(80);
-    if (!reducido.matches) await espera(500); // deja terminar la entrada del título
+    if (!escena || !window.CLUB) return;
+    let promos, aliados;
+    try { [promos, aliados] = await Promise.all([window.CLUB.escena, window.CLUB.aliados]); }
+    catch (e) { return; } // sin conexión: quedan la ClubCard y la marca
+    if (!promos.length) return;
+    const porAliado = new Map(aliados.map((a) => [a.id, a]));
+    promos.forEach((p) => {
+      const a = porAliado.get(p.aliado_id);
+      p.aliado = a?.nombre || "";
+      p.logo = a?.imagen_url || "";
+    });
+    while (!raiz.classList.contains("listo")) await espera(50);
     if (promos.length > 1 && !reducido.matches) pausa.hidden = false;
 
     let i = 0, fallos = 0;
@@ -98,11 +105,11 @@
       catch (e) { fallos++; i++; continue; }
       if (promos.length < 2 || reducido.matches) return;
       i++;
-      await espera(3600);
+      cargarImagen(promos[i % promos.length].foto).catch(() => {}); // la siguiente, lista de una vez
+      await espera(4200);
       while (quieto()) await espera(300);
     }
   }
-  window.addEventListener("club:promos", iniciarEscena);
   iniciarEscena();
 
   if (escena) {
@@ -133,8 +140,7 @@
   pausa?.addEventListener("click", () => {
     const parado = raiz.classList.toggle("sin-movimiento");
     pausa.setAttribute("aria-label", parado ? "Reanudar animaciones" : "Pausar animaciones");
-    pausa.innerHTML = `<i data-lucide="${parado ? "play" : "pause"}"></i>`;
-    if (window.lucide) lucide.createIcons();
+    pausa.querySelector("path").setAttribute("d", parado ? "M8 5v14l11-7z" : "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z");
   });
 
   /* ---------- Ejemplo de ahorro: el precio baja al aparecer ---------- */

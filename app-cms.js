@@ -84,13 +84,10 @@ function esMediaVideo(url) {
 function mediosPromo(p) {
   return (Array.isArray(p.fotos_urls) && p.fotos_urls.length ? p.fotos_urls : (p.foto_url ? [p.foto_url] : [])).slice(0, 4);
 }
-// Una promo con fecha de cierre ya pasada no se muestra en la portada.
-function promoVigente(p) {
-  if (!p.fecha_fin) return true;
-  const h = new Date();
-  const hoy = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
-  return p.fecha_fin >= hoy;
-}
+// Foto reducida (window.CLUB.mini, definida en index.html). Si la versión
+// reducida falla, el navegador vuelve sola a la foto original.
+const imgMini = (url, w, extra = "") => `<img src="${esc(window.CLUB?.mini(url, w) || url)}" data-o="${esc(url)}" onerror="this.onerror=null;this.src=this.dataset.o" ${extra}>`;
+
 /* ---------- Tarjeta de promoción de la PORTADA ----------
    Propia de esta página (el Directorio y Admin siguen con su .pm-card).
    Vive en una página pública: es solo vitrina, NUNCA da acceso directo a
@@ -102,18 +99,18 @@ function promoCardHtml(p, al, i) {
   const portada = medios[0];
   const fotoHtml = !portada ? ic("image") : esMediaVideo(portada)
     ? `<video src="${esc(portada)}" muted playsinline preload="metadata"></video>`
-    : `<img src="${esc(portada)}" alt="" loading="lazy">`;
+    : imgMini(portada, 640, 'alt="" loading="lazy"');
   const pre = p.tipo === "porcentaje" && p.pct_hasta ? "Hasta " : "";
   const badge = badgePromo(p);
   const suf = p.tipo === "porcentaje" && badge.endsWith("%") ? " OFF" : "";
   const cond = condicionesTexto(p);
   const galeria = medios.length ? `<div class="pv-galeria">${medios.map(u => esMediaVideo(u)
     ? `<video src="${esc(u)}" controls muted playsinline preload="metadata"></video>`
-    : `<img src="${esc(u)}" alt="">`).join("")}</div>` : "";
+    : /\.gif(\?|$)/i.test(u) ? `<img src="${esc(u)}" alt="">` : imgMini(u, 1000, 'alt=""')).join("")}</div>` : "";
   return `
   <article class="pv fade-up" style="--delay:${Math.min(i, 4) * 80}ms">
     <div class="pv__foto">${fotoHtml}<span class="pv__badge">${pre ? `<small>${pre}</small>` : ""}${esc(badge)}${suf ? `<small>${suf}</small>` : ""}</span></div>
-    <div class="pv__aliado">${al?.imagen_url ? `<img src="${esc(al.imagen_url)}" alt="" loading="lazy">` : ""}<span>${esc(al?.nombre || "")}</span></div>
+    <div class="pv__aliado">${al?.imagen_url ? imgMini(al.imagen_url, 96, 'alt="" loading="lazy"') : ""}<span>${esc(al?.nombre || "")}</span></div>
     <h3 class="pv__titulo">${esc(p.titulo || "Promoción")}</h3>
     ${cond ? `<p class="pv__cond">${esc(cond)}</p>` : ""}
     <button type="button" class="enlace pv__mas" data-pm-vermas aria-label="Ver más de ${esc(p.titulo || "la promoción")}">Ver más ${ic("arrow-right")}</button>
@@ -132,10 +129,10 @@ function promoCardHtml(p, al, i) {
 async function cargarMarcasPub() {
   const track = document.getElementById('marcas-track-landing');
   if (!track) return;
-  const { data } = await supabase.from('aliados_publico').select('nombre,imagen_url,categoria,instagram').eq('destacado', true);
-  if (!data?.length) { track.closest('.cinta').style.display = 'none'; return; }
+  const data = ((await window.CLUB?.aliados.catch(() => null)) || []).filter(a => a.destacado);
+  if (!data.length) { track.closest('.cinta').style.display = 'none'; return; }
   const item = (m, copia) => `<a class="marca" href="${esc(m.instagram || 'Directorio.html')}" target="_blank" rel="noopener"${copia ? ' aria-hidden="true" tabindex="-1"' : ''}>
-    <img src="${esc(m.imagen_url || 'icon-club.png')}" alt="" width="56" height="56">
+    ${imgMini(m.imagen_url || 'isotipo-sm.webp', 168, 'alt="" width="56" height="56" fetchpriority="low"')}
     <span><b>${esc(m.nombre)}</b>${m.categoria ? `<small>${esc(m.categoria)}</small>` : ''}</span></a>`;
   // Dos mitades idénticas (carrusel-auto.js hace el bucle a la mitad exacta);
   // con pocos aliados cada mitad se repite para llenar pantallas anchas.
@@ -634,23 +631,13 @@ async function cargarVacantesPub() {
 
 /* ---------- Carrusel de promociones destacadas (solo visual) ---------- */
 async function cargarCarruselPromos() {
-  const { data, error } = await supabase
-    .from('promociones')
-    .select('*')
-    .eq('en_carrusel', true)
-    .eq('activa', true)
-    .or('foto_url.not.is.null,fotos_urls.not.is.null')
-    .order('created_at', { ascending: false });
-
-  const promos = (data || []).filter(promoVigente);
-  if (error || !promos.length) return;
-
-  const aliadoIds = [...new Set(promos.map(p => p.aliado_id))];
-  const { data: aliadosData } = await supabase
-    .from('aliados_publico')
-    .select('id, nombre, categoria, whatsapp, whatsapp_atencion, imagen_url, direccion')
-    .in('id', aliadoIds);
-  const aliadosMap = new Map((aliadosData || []).map(a => [a.id, a]));
+  if (!window.CLUB) return; // solo la portada
+  const [promos, aliados] = await Promise.all([
+    window.CLUB.promos.catch(() => []),
+    window.CLUB.aliados.catch(() => []),
+  ]);
+  if (!promos.length) return;
+  const aliadosMap = new Map(aliados.map(a => [a.id, a]));
 
   const wrap = document.getElementById('promo-carrusel-wrap');
   const track = document.getElementById('promo-carrusel-track');
@@ -667,14 +654,7 @@ async function cargarCarruselPromos() {
   observarTarjetasNuevas(track);
   if (window.lucide) lucide.createIcons();
 
-  // Las mismas promos alimentan la escena del hero (landing.js). Se deja
-  // también en window por si este módulo termina antes de que escuche.
-  window.PROMOS_ESCENA = promos
-    .filter(p => pctDerivada(p) != null && mediosPromo(p)[0] && !esMediaVideo(mediosPromo(p)[0]) && !(p.foto_url || '').includes('flyer=1'))
-    .map(p => {
-      const al = aliadosMap.get(p.aliado_id);
-      return { foto: mediosPromo(p)[0], titulo: p.titulo || '', pct: pctDerivada(p), hasta: !!p.pct_hasta, aliado: al?.nombre || '', logo: al?.imagen_url || '' };
-    });
+  // landing.js muestra las flechas si hay más promos de las que caben
   window.dispatchEvent(new Event('club:promos'));
 }
 
