@@ -368,11 +368,11 @@ html body.app { overflow-x: clip; }
 .app .ccv2 { max-width: 460px; }
 /* Giro pausado: arranca y frena suave. La perspectiva corta marca más el 3D. */
 .app .ccv2 { perspective: 1000px; }
-.app .ccv2__flip { transition: transform 1.35s cubic-bezier(0.5, 0.02, 0.3, 1); }
+.app .ccv2__flip { transition: transform 1.7s cubic-bezier(0.5, 0.02, 0.3, 1); }
 /* La cara que no se ve queda oculta de verdad, no solo "de espaldas": Safari y
    algunos Android pintan un instante la de atrás al volver a la pantalla.
-   El cambio ocurre cuando la tarjeta está de canto (a los 0.57s del giro; si cambia la duración o la curva, recalcular). */
-.app .ccv2-card { transition: visibility 0s 0.57s; }
+   El cambio ocurre cuando la tarjeta está de canto (a los 0.72s del giro; si cambia la duración o la curva, recalcular). */
+.app .ccv2-card { transition: visibility 0s 0.72s; }
 .app .ccv2__flip:not(.is-back) .ccv2-card--back, .app .ccv2__flip.is-back .ccv2-card--front { visibility: hidden; }
 .app .ccv2__flip.sin-giro, .app .ccv2__flip.sin-giro .ccv2-card { transition: none; }
 .app .ccv2-card { border-radius: 20px; box-shadow: 0 26px 44px -20px rgba(16, 28, 20, .6); }
