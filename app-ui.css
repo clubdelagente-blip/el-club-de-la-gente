@@ -169,6 +169,8 @@ html.con-intro body { overflow: hidden; }
 }
 
 /* ---------- Encabezado ---------- */
+/* "hidden" en html y body a la vez anula los encabezados fijos; "clip" recorta igual sin ese efecto. */
+html body.app { overflow-x: clip; }
 .app .topbar { background: var(--fondo); backdrop-filter: none; border-bottom: 1px solid transparent; padding: 16px 36px; transition: background-color .25s, border-color .25s; }
 .app.con-scroll .topbar { background: #fff; border-color: var(--linea); }
 .app .topbar__title { font-size: 0; letter-spacing: 0; }
@@ -193,7 +195,7 @@ html.con-intro body { overflow: hidden; }
   /* el título grande va en la página; el chico aparece al desplazarse */
   .app .topbar__title b { display: inline-block; opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .35s var(--sale); }
   .app.con-scroll .topbar__title b { opacity: 1; transform: none; }
-  .app[data-panel="inicio"] .topbar { background: var(--bosque); }
+  .app[data-panel="inicio"] .topbar { background: var(--bosque); border-color: transparent; }
   .app[data-panel="inicio"] .topbar__logo { display: block; }
   .app[data-panel="inicio"] .topbar__title { display: none; }
   .app[data-panel="inicio"] .topbar-notif-badge { border-color: var(--bosque); }
@@ -283,9 +285,10 @@ html.con-intro body { overflow: hidden; }
 .desc-card { flex: none; width: 218px; scroll-snap-align: start; color: var(--tinta); text-decoration: none; display: flex; flex-direction: column; transition: transform .35s var(--sale); }
 .desc-card:active { transform: scale(.975); }
 .desc-card__foto { position: relative; display: grid; place-items: center; height: 212px; border-radius: 22px; overflow: hidden; background: var(--crema-2); margin-bottom: 11px; }
-.desc-card__foto > img { width: 100%; height: 100%; object-fit: cover; }
+/* Posición absoluta: dentro de un grid, Safari calcula mal el 100% de alto y corre la foto. */
+.desc-card__foto > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .desc-card__foto.sin-foto { background: var(--verde-soft); color: var(--verde); }
-.desc-card__foto > img.desc-card__logo { width: 96px; height: 96px; border-radius: 50%; margin-bottom: 26px; }
+.desc-card__foto > img.desc-card__logo { inset: 44px auto auto calc(50% - 48px); width: 96px; height: 96px; border-radius: 50%; }
 .desc-card__pct { position: absolute; left: 10px; bottom: 10px; background: var(--amarillo); color: var(--tinta); font: 800 25px/1 var(--display); letter-spacing: -.03em; padding: 8px 12px; border-radius: 13px; }
 .desc-card__pct.es-txt { font-size: 18px; letter-spacing: -.015em; padding: 9px 12px; }
 .desc-card__pct small { font: 600 13px/1 var(--cuerpo); letter-spacing: 0; }
@@ -586,7 +589,7 @@ html.con-intro body { overflow: hidden; }
 @media (max-width: 860px) {
   .app .dir-top .wrap { display: flex; justify-content: center; }
   .app .dir-top .logo, .app .dir-top__right { display: none; }
-  .app .dir-top { position: static; height: calc(var(--seguro-arriba) + 6px); overflow: hidden; }
+  .app .dir-top { position: sticky; top: 0; height: calc(var(--seguro-arriba) + 6px); overflow: hidden; background: var(--fondo) !important; border: 0; }
   .app .wrap { padding-inline: 18px; }
   .app .dir-card { padding: 20px 12px 16px; }
   .app .dir-card__logo { width: 68px; height: 68px; margin-bottom: 12px; }
