@@ -216,7 +216,7 @@ function iniciales(nombre) {
 }
 
 const PLAN_LABEL = { sin_plan: "Sin activar", gratis: "Gratis", basica: "Básico", premium: "Premium", vitalicia: "Vitalicia" };
-const LIMITE_DESCUENTOS = { gratis: 0, basica: 2, premium: Infinity, vitalicia: Infinity };
+const LIMITE_DESCUENTOS = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
 
 // Pinta en pantalla el plan activo (ClubCard, tarjeta "Plan activo"/"subir de
 // plan", fecha de renovación) -- se usa tanto en la carga inicial como desde
@@ -1026,9 +1026,15 @@ async function cargarDescuentos(userId, whatsapp) {
   // Uber y Profesionales no cuentan contra ese límite mensual.
   const limite = LIMITE_DESCUENTOS[u.plan] ?? 2;
   if (limite !== Infinity) {
+    // El límite es POR ALIADO: se avisa en cuáles ya se gastó este mes.
     const inicioMes = new Date(); inicioMes.setDate(1); inicioMes.setHours(0,0,0,0);
-    const usosMes = (aliadosData || []).filter(d => new Date(d.created_at) >= inicioMes).length;
-    const restantes = Math.max(0, limite - usosMes);
+    const usosPorAliado = new Map();
+    (aliadosData || []).filter(d => d.aliado_id && new Date(d.created_at) >= inicioMes).forEach(d => {
+      const x = usosPorAliado.get(d.aliado_id) || { nombre: d.aliado_nombre || "un aliado", usos: 0 };
+      x.usos++;
+      usosPorAliado.set(d.aliado_id, x);
+    });
+    const agotados = [...usosPorAliado.values()].filter(x => x.usos >= limite).map(x => x.nombre);
     const banner = document.getElementById("banner-usos");
     if (banner) {
       if (limite === 0) {
@@ -1041,11 +1047,14 @@ async function cargarDescuentos(userId, whatsapp) {
         banner.style.color = "#095544";
       } else {
         banner.style.display = "flex";
-        banner.innerHTML = restantes > 0
-          ? `<span>${ic("ticket-percent")} Te quedan <b>${restantes} descuento${restantes !== 1 ? "s" : ""}</b> este mes · <a href="Planes.html" style="color:#095544;font-weight:700">Actualizar a Premium</a></span>`
-          : `<span style="color:#b45309">${ic("alert-triangle")} Llegaste al límite de ${limite} descuento${limite !== 1 ? "s" : ""} este mes · <a href="Planes.html" style="color:#b45309;font-weight:700">Actualizar a Premium</a></span>`;
-        banner.style.background = restantes > 0 ? "#e8f5ee" : "#fef3c7";
-        banner.style.color = restantes > 0 ? "#095544" : "#b45309";
+        const irPremium = (color) => `<a href="Planes.html" style="color:${color};font-weight:700">Actualizar a Premium</a>`;
+        const nombres = document.createElement("i");
+        nombres.textContent = agotados.join(", ");
+        banner.innerHTML = agotados.length
+          ? `<span style="color:#b45309">${ic("alert-triangle")} Ya usaste tus ${limite} descuentos de este mes en <b>${nombres.innerHTML}</b>. En los demás aliados sigues teniendo los tuyos · ${irPremium("#b45309")}</span>`
+          : `<span>${ic("ticket-percent")} Tienes <b>${limite} descuentos al mes en cada aliado</b> · ${irPremium("#095544")}</span>`;
+        banner.style.background = agotados.length ? "#fef3c7" : "#e8f5ee";
+        banner.style.color = agotados.length ? "#b45309" : "#095544";
       }
       if (window.lucide) lucide.createIcons();
     }
@@ -1084,7 +1093,7 @@ async function cargarDescuentos(userId, whatsapp) {
   ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
   if (!data?.length) {
-    const dirHref = `Directorio.html?miembro=${userId}&wa=${encodeURIComponent(whatsapp || "")}&plan=${u.plan || "basica"}&usos=0`;
+    const dirHref = `Directorio.html?miembro=${userId}&wa=${encodeURIComponent(whatsapp || "")}&plan=${u.plan || "basica"}`;
     const elAhorroMes = document.getElementById("stat-ahorro-mes");
     const elDescMes = document.getElementById("stat-descuentos-mes");
     const elAliadosMes = document.getElementById("stat-aliados-mes");
@@ -4905,15 +4914,7 @@ async function cargarReferidos(userId) {
 
 /* ---------- Links a Directorio con datos del miembro (mismo esquema que Verificar.html) ---------- */
 async function actualizarLinksAliados(userId, plan, whatsapp) {
-  const limite = LIMITE_DESCUENTOS[plan] ?? 1;
-  let usos = 0;
-  if (limite !== Infinity) {
-    const inicioMes = new Date(); inicioMes.setDate(1); inicioMes.setHours(0, 0, 0, 0);
-    const { count } = await supabase.from("descuentos").select("id", { count: "exact", head: true })
-      .eq("miembro_id", userId).gte("created_at", inicioMes.toISOString());
-    usos = count || 0;
-  }
-  const qs = `?miembro=${userId}&wa=${encodeURIComponent(whatsapp || "")}&plan=${plan || "basica"}&usos=${usos}`;
+  const qs = `?miembro=${userId}&wa=${encodeURIComponent(whatsapp || "")}&plan=${plan || "basica"}`;
   document.querySelectorAll('a[href="Directorio.html"]').forEach(a => a.href = "Directorio.html" + qs);
 }
 

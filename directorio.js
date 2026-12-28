@@ -123,12 +123,11 @@ function ccVars(categoria) {
 const _p = new URLSearchParams(location.search);
 const MIEMBRO_ID  = _p.get("miembro");
 const MIEMBRO_WA  = _p.get("wa") || "";
-const MIEMBRO_USOS = parseInt(_p.get("usos") || "0", 10);
 const PLAN_URL = _p.get("plan"); // viene de Verificar.html cuando un aliado escanea a un miembro
 
 const LIMITE_DESCUENTOS = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
 let PLAN_ACTUAL = "gratis";
-let LIMITE_ALCANZADO = false;
+let LIMITE_ALCANZADO = false; // es POR ALIADO: se recalcula al abrir cada ficha (openSheet)
 let SIN_ACCESO_ALIADOS = false; // Gratis: 0 descuentos de aliado, mensaje distinto a "llegaste al límite"
 
 // Quién tiene el navegador abierto ahora mismo (si hay sesión). Se usa para
@@ -161,6 +160,23 @@ async function resolverPlanVisitante() {
     if (data?.plan && data.plan !== "sin_plan") return data.plan;
   }
   return "gratis";
+}
+
+// ¿Este miembro ya gastó sus descuentos del mes EN ESTE ALIADO? El conteo lo da
+// la base de datos y exige el código del negocio, así que solo se sabe de una
+// si el dispositivo ya lo tiene guardado (Verificar.html). Si no, se deja
+// seguir: al confirmar, aplicar_descuento_directorio vuelve a revisar.
+async function limiteAlcanzadoEn(aliadoId) {
+  const limite = LIMITE_DESCUENTOS[PLAN_ACTUAL] ?? 1;
+  if (!MIEMBRO_ID || limite === Infinity || limite === 0) return false;
+  try {
+    const auth = JSON.parse(localStorage.getItem("ecdlg_aliado_auth") || "null");
+    if (auth?.id !== aliadoId || !auth.codigo) return false;
+    const { data } = await supabase.rpc("estado_aliado_para_miembro", {
+      p_miembro_id: MIEMBRO_ID, p_aliado_id: aliadoId, p_codigo: auth.codigo,
+    });
+    return !!data?.ok && (data.usos_aliado || 0) >= limite;
+  } catch (_) { return false; }
 }
 
 // El límite mensual y el código del negocio se revalidan DENTRO de la función
@@ -380,6 +396,10 @@ async function openSheet(aliadoId) {
   } else {
     a._miResena = null;
   }
+
+  const alcanzado = await limiteAlcanzadoEn(a.id);
+  if (aliadoActual !== a) return; // abrieron otra ficha mientras cargaba
+  LIMITE_ALCANZADO = alcanzado;
 
   sheetInner.innerHTML = sheetAliado(a);
   if (window.lucide) lucide.createIcons();
@@ -876,7 +896,7 @@ function sheetAliado(a) {
         : LIMITE_ALCANZADO
         ? `<div style="margin-top:16px;padding:16px;background:#fef3c7;border-radius:12px;text-align:center">
             <div style="font-weight:700;color:#b45309;font-size:14px;margin-bottom:4px">⚠ Límite mensual alcanzado</div>
-            <p style="font-size:12px;color:#92400e;line-height:1.4">Este miembro ya usó los descuentos disponibles de su plan este mes.</p>
+            <p style="font-size:12px;color:#92400e;line-height:1.4">Este miembro ya usó sus descuentos de este mes en este aliado. En los demás aliados sigue teniendo los suyos.</p>
            </div>`
         : `<button class="btn btn--primario btn--bloque" id="calc-aplicar" style="margin-top:16px">Aplicar descuento &rarr;</button>
            <div id="calc-codigo-wrap" style="display:none;margin-top:16px">
@@ -1123,7 +1143,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     PLAN_ACTUAL = await conTimeout(resolverPlanVisitante(), 12000);
     const limite = LIMITE_DESCUENTOS[PLAN_ACTUAL] ?? 1;
-    LIMITE_ALCANZADO = !!(MIEMBRO_ID && limite !== Infinity && MIEMBRO_USOS >= limite);
     SIN_ACCESO_ALIADOS = limite === 0;
 
     await conTimeout(cargarAliados(), 12000);

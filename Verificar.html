@@ -257,8 +257,8 @@
     function renderOk(p, usos, limite, aliadoInfo, sellosActuales) {
       const rolLabel = { miembro: "Miembro", aliado: "Aliado comercial", profesional: "Profesional" }[p.rol] || "Miembro";
       const planNombre = PLAN_NOMBRE[p.plan] || "Básico";
-      const planLabel = limite === Infinity ? `${planNombre} · Ilimitado` : `${planNombre} · ${usos}/${limite} usos este mes`;
-      const dirUrl = `Directorio.html?miembro=${id}&wa=${encodeURIComponent(p.whatsapp||"")}&plan=${p.plan||"basica"}&usos=${usos}`;
+      const planLabel = limite === Infinity ? `${planNombre} · Ilimitado` : `${planNombre} · ${aliadoInfo ? `${usos}/${limite} usos este mes en este aliado` : `${limite} descuentos al mes por aliado`}`;
+      const dirUrl = `Directorio.html?miembro=${id}&wa=${encodeURIComponent(p.whatsapp||"")}&plan=${p.plan||"basica"}`;
       card.innerHTML = `
         <div class="estado-ic estado-ic--ok">✓</div>
         <div class="estado-lbl estado-lbl--ok">Membresía activa</div>
@@ -294,7 +294,7 @@
       const estadoDetalle = sinAcceso ? "No incluido en Gratis" : `${limite} de ${limite} este mes`;
       const parrafo = sinAcceso
         ? "Los descuentos de aliados son exclusivos desde el plan Básico en adelante. El plan Gratis sí incluye Uber y la Tienda del Club."
-        : `Este miembro usó su${limite!==1?"s":""} ${limite} descuento${limite!==1?"s":""} del mes. No aplica más descuentos hasta el próximo mes.`;
+        : `Este miembro usó su${limite!==1?"s":""} ${limite} descuento${limite!==1?"s":""} del mes en este aliado. Aquí no aplica más hasta el próximo mes, pero en los demás aliados sigue teniendo los suyos.`;
       // El precio sale del plan Premium editado en Admin (no se repite a mano
       // aquí) -- si por lo que sea no cargó, cae a un texto genérico en vez
       // de mostrar un precio que puede quedar desactualizado.
@@ -307,7 +307,7 @@
       const precioPremiumPrep = planPremium?.tieneDuraciones ? "desde" : "por solo";
       const msg = sinAcceso
         ? `¡Hola ${p.nombre}! 👋 Los descuentos de aliados son exclusivos desde el plan Básico.\n\nActualiza tu membresía y aprovecha el Club sin restricciones.\n\nEl Club de la Gente`
-        : `¡Hola ${p.nombre}! 👋 Llegaste al límite de ${limite} descuento${limite!==1?"s":""} del mes con tu membresía ${planNombre}.\n\n¿Quieres descuentos ilimitados? Actualiza a Premium${precioPremiumTxt ? ` ${precioPremiumPrep} ${precioPremiumTxt}` : ""} y aprovecha el Club sin restricciones.\n\nEl Club de la Gente`;
+        : `¡Hola ${p.nombre}! 👋 Llegaste al límite de ${limite} descuento${limite!==1?"s":""} del mes en ${aliadoInfo?.nombre || "este aliado"} con tu membresía ${planNombre}.\n\n¿Quieres descuentos ilimitados? Actualiza a Premium${precioPremiumTxt ? ` ${precioPremiumPrep} ${precioPremiumTxt}` : ""} y aprovecha el Club sin restricciones.\n\nEl Club de la Gente`;
       const waUrl = `https://wa.me/${numero}?text=${encodeURIComponent(msg)}`;
       card.innerHTML = `
         <div class="estado-ic estado-ic--lim">⚠</div>
@@ -837,10 +837,9 @@
             usos = estado.usos_aliado || 0;
             sellosActuales = estado.sellos_actuales || 0;
           }
-        } else if (limite !== Infinity) {
-          const { data: total } = await supabaseClient.rpc("contar_usos_mes_miembro", { p_miembro_id: id });
-          usos = total || 0;
         }
+        // Sin negocio identificado no hay límite que mostrar: es por aliado, no
+        // la suma de todos.
 
         if (limite !== Infinity && usos >= limite) {
           renderLimite(data, limite, aliadoInfo, sellosActuales, planPremium);
