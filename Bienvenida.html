@@ -5,11 +5,9 @@
   <script src="https://js.sentry-cdn.com/c008db963bd16390827cbba643292144.min.js" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-K062DHDKP"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-K062DHDKP');</script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0A4F2A">
   <title>El Club de la Gente — Bienvenida</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -50,7 +48,7 @@
     .pregunta-nota { font-size: 13px; color: var(--tinta-40); margin-bottom: 26px; line-height: 1.5; }
     .opts { display: flex; flex-direction: column; gap: 10px; }
     .opt-btn {
-      display: block; width: 100%; padding: 15px; border-radius: 12px; font-family: 'Inter', sans-serif;
+      display: block; width: 100%; padding: 15px; border-radius: 12px; font-family: var(--sans);
       font-size: 15px; font-weight: 700; letter-spacing: .02em; cursor: pointer; border: none;
     }
     .opt-btn--si { background: var(--verde); color: #fff; }
@@ -68,11 +66,16 @@
     .loading, .error-msg { font-size: 14px; text-align: center; }
     .error-msg { color: var(--rojo); font-weight: 600; }
   </style>
+  <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app-ui.css?v=1">
+  <script src="app-ui.js?v=1"></script>
 </head>
-<body>
+<body class="app-suelta">
+  <script>ClubUI.intro();</script>
 
   <a class="logo" href="/">
-    <img src="logo-club.png" alt="El Club de la Gente" style="height:38px;width:auto;">
+    <img src="logo-club-sm.webp" alt="El Club de la Gente" style="height:38px;width:auto;">
   </a>
 
   <div class="card" id="card">

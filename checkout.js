@@ -143,7 +143,7 @@ function abrirSelectorDuracion(plan) {
   const lista = DURACIONES[plan] || [];
   if (!lista.length) return;
   duracionPlanActivo = plan;
-  $("#duracion-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${p?.tag || p?.nombre || ""}?`;
+  $("#duracion-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${(p?.tag || p?.nombre || "").replace(/^plan /i, "")}?`;
   $("#duracion-grid").innerHTML = lista.map(duracionOpcionHtml).join("");
   mostrar("view-duracion", 2);
 }

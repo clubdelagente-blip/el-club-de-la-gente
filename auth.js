@@ -141,7 +141,7 @@ function duracionOpcionHtmlPago(d) {
 // pagar) -- si no tiene (no debería pasar hoy, solo basica/premium llegan
 // aquí), se salta directo a mostrarPagoPrevio con el precio de "planes".
 function mostrarDuracionPrevia(plan) {
-  $("#dp-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${plan.tag || plan.nombre || ""}?`;
+  $("#dp-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${(plan.tag || plan.nombre || "").replace(/^plan /i, "")}?`;
   $("#dp-grid").innerHTML = duracionesPrevioState.map(duracionOpcionHtmlPago).join("");
   mostrarVista("view-duracion-previa");
   $(".stepper").style.visibility = "hidden";

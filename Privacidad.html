@@ -8,22 +8,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Política de Privacidad — El Club de la Gente</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
+    @font-face { font-family: "Bricolage Grotesque"; src: url("fuentes/bricolage-club.woff2") format("woff2"); font-weight: 600 800; font-stretch: 88% 100%; font-display: swap; }
+    @font-face { font-family: "Figtree"; src: url("fuentes/figtree-club.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --black:       #1A1A1A;
-      --black-deep:  #111111;
-      --cream:       #F2EFE9;
-      --cream-dark:  #E8E4DC;
-      --green:       #4A7C59;
-      --green-light: #6DA07A;
-      --green-pale:  #E8F0EA;
-      --border:      #D5CFC4;
-      --text:        #2A2A2A;
-      --text-light:  #5A5550;
-      --white:       #FAFAF8;
+      --black:       #1B211E;
+      --black-deep:  #0A4F2A;
+      --cream:       #F4F6F0;
+      --cream-dark:  #E9EDE4;
+      --green:       #0C7A37;
+      --green-light: #F5C518;
+      --green-pale:  #E4F2E7;
+      --border:      #D3DACF;
+      --text:        #1B211E;
+      --text-light:  #4E5852;
+      --white:       #FFFFFF;
     }
 
     html { scroll-behavior: smooth; }
@@ -31,7 +32,7 @@
     body {
       background: var(--cream);
       color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: "Figtree", -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 16px;
       line-height: 1.8;
     }
@@ -75,7 +76,7 @@
     }
 
     .hero-left h1 {
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-weight: 900;
       font-size: clamp(26px, 3.5vw, 44px);
       color: #FFFFFF;
@@ -115,7 +116,7 @@
     }
 
     .hero-right h2 {
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-weight: 700;
       font-size: clamp(22px, 2.5vw, 32px);
       color: var(--black);
@@ -162,7 +163,7 @@
     .toc-inner { max-width: 860px; margin: 0 auto; }
 
     .toc-wrapper h2 {
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.25em;
@@ -215,7 +216,7 @@
     .clause:last-of-type { border-bottom: none; }
 
     .clause-num {
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-weight: 900;
       font-size: 42px;
       color: var(--green);
@@ -227,7 +228,7 @@
     .clause-body {}
 
     .clause-title {
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-weight: 700;
       font-size: 19px;
       color: var(--black);
@@ -263,7 +264,7 @@
       color: #FFF;
       padding: 11px 16px;
       text-align: left;
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-weight: 700;
       font-size: 13px;
       letter-spacing: 0.04em;
@@ -288,7 +289,7 @@
       border-top: 2px solid var(--green);
     }
     .doc-footer .slogan {
-      font-family: 'Anton', sans-serif;
+      font-family: "Bricolage Grotesque", sans-serif;
       font-style: italic;
       font-size: 19px;
       color: #FFF;
@@ -298,6 +299,11 @@
     .doc-footer a { color: var(--green-light); text-decoration: none; }
 
     .anchor-target { scroll-margin-top: 80px; }
+    /* Sobre verde, textos claros */
+    .header-label, .hero-left p, .toc-list a { color: rgba(255,255,255,.88); }
+    .header-label { font-size: 15px; letter-spacing: 0; text-transform: none; }
+    .header-divider { background: rgba(255,255,255,.3); }
+    .toc-num { color: var(--green-light); }
   </style>
 </head>
 <body>

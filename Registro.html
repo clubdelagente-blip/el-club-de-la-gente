@@ -5,25 +5,25 @@
   <script src="https://js.sentry-cdn.com/c008db963bd16390827cbba643292144.min.js" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-K062DHDKP"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-K062DHDKP');</script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>El Club de la Gente — Únete al club</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-club.png?v=2" type="image/png">
   <link rel="apple-touch-icon" href="icon-club.png?v=2">
-  <meta name="theme-color" content="#095544">
+  <meta name="theme-color" content="#0A4F2A">
   <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="El Club">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=145">
   <link rel="stylesheet" href="auth.css?v=9">
+  <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app-ui.css?v=1">
+  <script src="app-ui.js?v=1"></script>
 </head>
-<body class="auth-body">
-  <div class="page-loader" id="page-loader"><img src="icon-club-isotipo.png" alt=""></div>
-  <script>(function(){var l=document.getElementById('page-loader');function ocultar(){if(!l)return;l.classList.add('is-hidden');setTimeout(function(){l.remove();},400);}window.addEventListener('load',ocultar);setTimeout(ocultar,4000);})();</script>
+<body class="auth-body app">
+  <script>ClubUI.intro();</script>
 
   <!-- ============================================================
        PANEL IZQUIERDO — editorial
@@ -31,7 +31,7 @@
   <aside class="auth-aside" data-screen-label="Auth · panel">
     <div class="auth-aside__top">
       <a class="logo" href="/" aria-label="El Club de la Gente">
-        <img src="logo-club.png" alt="El Club de la Gente" class="logo-img--inv" style="height:38px;width:auto;filter:invert(1);">
+        <img src="logo-club-sm.webp" alt="El Club de la Gente" class="logo-img--inv" style="height:38px;width:auto;filter:invert(1);">
       </a>
       <div class="auth-aside__meta">
 </div>
@@ -56,7 +56,7 @@
     <div class="auth-grain" aria-hidden="true"></div>
 
     <div class="auth-main__bar">
-      <a class="auth-back" href="/"><i data-lucide="arrow-left"></i> Volver al inicio</a>
+      <a class="auth-back" href="/"><i data-lucide="arrow-left"></i> Volver</a>
       <div class="stepper">
         <span class="st is-active"><span class="num">1</span><span>Registro</span></span>
         <span class="sep"></span>
@@ -66,6 +66,7 @@
       </div>
     </div>
 
+    <div class="auth-cabeza" aria-hidden="true"><span class="auth-cabeza__sello"></span></div>
     <div class="auth-main__center">
       <div class="auth-card">
 
@@ -443,7 +444,7 @@
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
-  <script type="module" src="auth.js?v=82"></script>
+  <script type="module" src="auth.js?v=83"></script>
 
   <template id="__bundler_thumbnail">
     <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">

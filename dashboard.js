@@ -226,6 +226,8 @@ function aplicarPlanUI(plan, fechaVencimiento) {
   if (plan) {
     localStorage.setItem("ecdlg_plan", plan);
     const sbPlanEl = document.getElementById("sb-plan-name"); if (sbPlanEl) sbPlanEl.textContent = PLAN_LABEL[plan] || plan;
+    ["perfil-plan", "menu-plan"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = PLAN_LABEL[plan] || plan; });
+    const estadoEl = document.getElementById("perfil-estado"); if (estadoEl) estadoEl.textContent = plan === "sin_plan" ? "Sin activar" : "Activo";
 
     // Gratis/básica: en vez de la tarjeta "Plan activo", se muestra una
     // invitación a subir de plan que lleva directo a pagar.
@@ -253,20 +255,21 @@ function aplicarPlanUI(plan, fechaVencimiento) {
   // -- hay dos cajas con esta clase (la de Premium/Vitalicia y la de
   // Gratis/Básico "Cambiar de plan"), así que se rellenan las dos.
   const sbRenuevaEls = document.querySelectorAll(".sb-plan__renueva");
-  const ccRenuevaEl = document.querySelector(".cc-card-renueva");
+  // La ClubCard sale dos veces (Inicio y Mi ClubCard): se llenan ambas.
+  const ponerRenueva = (t) => document.querySelectorAll(".cc-card-renueva").forEach(el => el.textContent = t);
   if (plan === "vitalicia") {
     sbRenuevaEls.forEach(el => el.textContent = "Vitalicia — no vence");
-    if (ccRenuevaEl) ccRenuevaEl.textContent = "Vitalicia";
+    ponerRenueva("Vitalicia");
   } else if (plan === "gratis") {
     sbRenuevaEls.forEach(el => el.textContent = "Plan gratuito");
-    if (ccRenuevaEl) ccRenuevaEl.textContent = "—";
+    ponerRenueva("—");
   } else if (fechaVencimiento && (plan === "basica" || plan === "premium")) {
     const dVenc = new Date(fechaVencimiento + "T00:00:00");
     sbRenuevaEls.forEach(el => el.textContent = "Renueva el " + dVenc.toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }));
-    if (ccRenuevaEl) ccRenuevaEl.textContent = dVenc.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
+    ponerRenueva(dVenc.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" }));
   } else {
     sbRenuevaEls.forEach(el => el.textContent = "Sin membresía activa");
-    if (ccRenuevaEl) ccRenuevaEl.textContent = "—";
+    ponerRenueva("—");
   }
 }
 
@@ -498,17 +501,23 @@ async function quitarFoto() {
 }
 
 /* ---------- Navegación de paneles ---------- */
-const TITULOS = { inicio: "Inicio", negocio: "Mi negocio", perfil: "Mi perfil", clubcard: "Mi ClubCard", tienda: "Tienda", educacion: "Educación", vacantes: "Bolsa de trabajo", "profesionales-club": "Profesionales", programas: "Programas", descuentos: "Mis descuentos", sellos: "Mis sellos", agente: "Mi Agente", config: "Configuración" };
+const TITULOS = { inicio: "Inicio", negocio: "Mi negocio", perfil: "Mi perfil", clubcard: "Mi ClubCard", tienda: "Tienda", educacion: "Educación", vacantes: "Bolsa de trabajo", "profesionales-club": "Profesionales", programas: "Programas", descuentos: "Mis ahorros", sellos: "Mis sellos", agente: "Mi Agente", soporte: "Soporte técnico", profesional: "Mi consultorio", conductor: "Mis viajes", config: "Configuración" };
 // Cambia el panel visible sin tocar el historial -- lo usa irPanel() (que sí
 // lo agrega) y el listener de popstate (para no crear una entrada nueva al
 // volver atrás, que crearía un loop).
-function mostrarPanel(panel) {
+function mostrarPanel(panel, op) {
+  // window.ClubUI (app-ui.js) desliza una pantalla sobre la otra; en ContaClub
+  // no existe y el cambio es directo, como siempre.
+  if (window.ClubUI) return ClubUI.transicion(panel, () => pintarPanel(panel), op);
+  pintarPanel(panel);
+  $(".dash-content").scrollTo?.({ top: 0 });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function pintarPanel(panel) {
   $$(".panel-view").forEach(v => v.classList.toggle("is-active", v.dataset.panel === panel));
   $$(".sb-link[data-panel]").forEach(l => l.classList.toggle("is-active", l.dataset.panel === panel));
   $("#topbar-title").innerHTML = `Mi cuenta · <b>${TITULOS[panel] || ""}</b>`;
   if ($("#dash").classList.contains("menu-open")) { $("#dash").classList.remove("menu-open"); desbloquearScroll(); }
-  $(".dash-content").scrollTo?.({ top: 0 });
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // Navegación real entre paneles: agrega una entrada al historial del
@@ -516,7 +525,7 @@ function mostrarPanel(panel) {
 // regrese al panel anterior en vez de salir de toda la página.
 function irPanel(panel) {
   if (history.state?.panel !== panel) {
-    history.pushState({ panel }, "", location.href);
+    history.pushState({ panel, previo: true }, "", location.href);
   }
   mostrarPanel(panel);
 }
@@ -543,7 +552,7 @@ function cargarPanelSiHaceFalta(panel) {
 // con las demás páginas) -- acá solo hace falta escuchar popstate para que
 // ese history.back() muestre el panel correcto en vez de salir de la página.
 window.addEventListener("popstate", (e) => {
-  if (e.state?.panel) mostrarPanel(e.state.panel);
+  if (e.state?.panel) mostrarPanel(e.state.panel, { volver: true, sinMover: e.hasUAVisualTransition });
 });
 
 /* ============================================================
@@ -6562,8 +6571,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // apuntando a "Perfil.html?panel=soporte") -- si no viene o no es válido, cae
   // al de siempre ("inicio").
   const panelUrl = new URLSearchParams(location.search).get("panel");
-  const panelInicial = panelUrl && TITULOS[panelUrl] ? panelUrl : "inicio";
-  history.replaceState({ panel: panelInicial }, "", location.href);
+  // Al volver desde otra página (Directorio, Planes...) se retoma la sección
+  // en la que iba, que quedó guardada en el historial.
+  const panelPrevio = history.state?.panel || panelUrl;
+  const panelInicial = panelPrevio && TITULOS[panelPrevio] ? panelPrevio : "inicio";
+  history.replaceState({ ...history.state, panel: panelInicial }, "", location.href);
   mostrarPanel(panelInicial);
   cargarPanelSiHaceFalta(panelInicial);
   // getSession() puede devolver null al reabrir la app (PWA en segundo plano)
@@ -6622,6 +6634,9 @@ document.addEventListener("DOMContentLoaded", () => {
     sessionStorage.removeItem("ecdlg_reload_sesion");
     const userId = session.user.id;
     _miembroId = userId;
+    // Con enlace directo a "Mis sellos" la primera carga salió antes de saber
+    // quién es el miembro y la sección se quedaba cargando para siempre.
+    if ($('.panel-view[data-panel="sellos"]')?.classList.contains("is-active")) cargarSellos();
     generarQR(userId);
     configurarLinkVerificacion(userId);
     cargarNotificacionesMiembro(userId);
@@ -6765,6 +6780,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!el.querySelector("img")) el.textContent = nombre.split(" ").filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
       });
       document.getElementById("sb-name").textContent = nombre;
+      const perfilNombreEl = document.getElementById("perfil-name"); if (perfilNombreEl) perfilNombreEl.textContent = nombre;
       document.getElementById("greet-name").textContent = "Hola, " + nombre.split(" ")[0] + ".";
       const p = JSON.parse(localStorage.getItem("ecdlg_perfil") || "{}");
       p.nombre = nombre;
@@ -6845,6 +6861,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $$(".sb-link[data-panel]").forEach(l => l.addEventListener("click", () => {
     irPanel(l.dataset.panel);
     cargarPanelSiHaceFalta(l.dataset.panel);
+  }));
+
+  // Barra inferior y menú de Perfil (app-ui.css)
+  $$("[data-ir]").forEach(b => b.addEventListener("click", () => {
+    irPanel(b.dataset.ir);
+    cargarPanelSiHaceFalta(b.dataset.ir);
   }));
 
   // Avatar del topbar: acceso directo a Configuración (foto, usuario, contraseña)
