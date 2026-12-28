@@ -1084,7 +1084,7 @@ Deno.serve(async (req: Request) => {
     // premium/vitalicia ilimitado). Antes el agente no sabía esto y no podía
     // responder "¿cuántos descuentos me quedan?" con un dato real.
     const LIMITE_DESCUENTOS: Record<string, number> = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
-    const limiteDescuentos = LIMITE_DESCUENTOS[planActual] ?? 2;
+    const limiteDescuentos = LIMITE_DESCUENTOS[planActual] ?? 0; // sin plan activo: ninguno, igual que la base de datos
     let usoDescuentos = "ilimitados este mes";
     if (limiteDescuentos !== Infinity && perfil.id) {
       const inicioMes = new Date();
