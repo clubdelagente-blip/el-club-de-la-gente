@@ -23,7 +23,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
   <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app-ui.css?v=4">
+  <link rel="stylesheet" href="app-ui.css?v=5">
   <script src="app-ui.js?v=5"></script>
 </head>
 <body class="dash-body app con-barra">
@@ -131,12 +131,18 @@
           <div class="ini-cabeza">
             <h1 id="greet-name">Hola.</h1>
             <div class="hero-ahorro" id="hero-ahorro-card" role="button" tabindex="0">
-              <div class="hero-ahorro__lbl">Este mes has ahorrado</div>
+              <div class="hero-ahorro__lbl" id="hero-ahorro-lbl">Este mes has ahorrado</div>
               <div class="hero-ahorro__num" id="stat-ahorro-mes">—</div>
               <div class="hero-ahorro__pie">
                 <div class="hero-ahorro__trend" id="hero-ahorro-trend" hidden><i data-lucide="trending-up"></i> <span id="hero-ahorro-trend-txt"></span></div>
                 <div class="hero-ahorro__ver">Ver mes a mes <i data-lucide="chevron-right"></i></div>
               </div>
+            </div>
+            <!-- Mientras no haya usado ningún descuento, en vez de "$0" -->
+            <div class="ini-empieza" id="hero-empieza" hidden>
+              <b>Empieza a ahorrar hoy</b>
+              <p>Muestra tu ClubCard en un negocio aliado y paga menos.</p>
+              <a href="Directorio.html">Ver aliados <i data-lucide="arrow-right"></i></a>
             </div>
           </div>
 
@@ -196,72 +202,57 @@
             <p style="font-size:13px;color:#7c4a0a;margin:0"><span id="aviso-pago-pendiente-txt"></span></p>
           </div>
 
-          <!-- Accesos rápidos -->
+          <!-- Descuentos vigentes: primero los de sus categorías de interés -->
+          <section class="ini-sec" id="promo-dia-wrap">
+            <div class="ini-sec__cab"><h2 id="promo-dia-titulo">Descuentos para ti</h2><a href="Directorio.html">Ver todos <i data-lucide="chevron-right"></i></a></div>
+            <div class="desliza" id="promo-dia-grid"><span class="desc-card is-carga"></span><span class="desc-card is-carga"></span></div>
+          </section>
+
+          <!-- Accesos rápidos (el resto está en Perfil). En computador no salen: ya están en la barra lateral -->
           <div class="qa-grid">
-            <button class="sb-link " data-panel="descuentos"><span class="qa-ic"><i data-lucide="receipt"></i></span>Mis ahorros</button>
             <button class="sb-link qa--sol" data-panel="sellos"><span class="qa-ic"><i data-lucide="stamp"></i></span>Mis sellos</button>
             <button class="sb-link qa--cielo" data-panel="educacion"><span class="qa-ic"><i data-lucide="graduation-cap"></i></span>Educación</button>
             <button class="sb-link qa--barro" data-panel="vacantes"><span class="qa-ic"><i data-lucide="briefcase"></i></span>Trabajo</button>
-            <button class="sb-link qa--cielo" data-panel="profesionales-club"><span class="qa-ic"><i data-lucide="stethoscope"></i></span>Expertos</button>
-            <button class="sb-link qa--barro" data-panel="programas"><span class="qa-ic"><i data-lucide="heart-handshake"></i></span>Causas</button>
-            <button class="sb-link " data-panel="agente"><span class="qa-ic"><i data-lucide="message-circle"></i></span>Mi agente</button>
-            <a class="qa-btn qa--sol" href="https://whatsapp.com/channel/0029VbEBnPBFsn0bRwaC8x05" target="_blank" rel="noopener"><span class="qa-ic"><i data-lucide="users"></i></span>Comunidad</a>
-          </div>
-
-          <!-- Promoción del día -->
-          <div id="promo-dia-wrap" style="background:linear-gradient(135deg,#0e4a23 0%,#095544 100%);border-radius:14px;padding:20px;margin-bottom:20px;box-shadow:0 4px 18px rgba(9,85,68,.25)" hidden>
-            <div id="promo-dia-titulo" style="font-size:15px;font-weight:800;color:#fff;text-align:center;margin-bottom:14px;letter-spacing:.01em">Promoción de hoy</div>
-            <div id="promo-dia-grid" style="display:flex;flex-direction:column;gap:8px"></div>
-          </div>
-          <div class="stats-mini">
-            <div class="stat-mini">
-              <span class="stat-mini__ic"><i data-lucide="ticket-percent"></i></span>
-              <div><div class="stat-mini__num" id="stat-descuentos-mes">—</div><div class="stat-mini__lbl">Descuentos este mes</div></div>
-            </div>
-            <div class="stat-mini">
-              <span class="stat-mini__ic"><i data-lucide="store"></i></span>
-              <div><div class="stat-mini__num" id="stat-aliados-mes">—</div><div class="stat-mini__lbl">Aliados visitados</div></div>
-            </div>
-            <div class="stat-mini">
-              <span class="stat-mini__ic"><i data-lucide="sparkles"></i></span>
-              <div><div class="stat-mini__num" id="stat-ahorro-total">—</div><div class="stat-mini__lbl">Ahorro acumulado</div></div>
-            </div>
-          </div>
-
-          <!-- Racha de meses seguidos ahorrando (se llena con datos reales, se oculta si aún no hay racha) -->
-          <div class="card" id="card-racha" style="margin-bottom:20px" hidden>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-              <span id="racha-txt" style="font-size:13px;font-weight:700"></span>
-            </div>
-            <div id="racha-dots" style="display:flex;gap:7px"></div>
+            <button class="sb-link" data-panel="perfil"><span class="qa-ic"><i data-lucide="layout-grid"></i></span>Ver todo</button>
           </div>
 
           <div id="banner-usos" style="display:none;align-items:center;gap:8px;padding:12px 16px;border-radius:12px;font-size:13px;margin-bottom:20px;line-height:1.4"></div>
 
-          <!-- Tarjeta referidos -- arriba del carrusel de aliados a propósito
-               (más visible que al fondo del Inicio, donde estaba antes). -->
-          <div id="card-referidos" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:linear-gradient(135deg,#EAB749 0%,#F6CE73 100%);color:var(--negro);padding:20px 24px;border-radius:14px;margin-bottom:20px">
-            <div style="flex:1;min-width:220px">
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:3px;flex-wrap:wrap">
-                <span style="font-size:14px;font-weight:700">Gana 1 mes gratis por cada persona que ayudas a ahorrar</span>
-                <span id="ref-badge" style="font-size:10.5px;font-weight:700;letter-spacing:.06em;background:rgba(2,27,26,.1);padding:2px 9px;border-radius:99px" hidden>¡ACTIVA!</span>
-              </div>
-              <div id="ref-msg" style="font-size:12px;opacity:.85;margin-bottom:12px">Invita 5 amigos al Club y obtén tu membresía vitalicia sin pagar nada.</div>
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-                <div style="flex:1;max-width:260px;height:7px;background:rgba(2,27,26,.15);border-radius:99px;overflow:hidden">
-                  <div id="ref-barra" style="height:100%;background:var(--negro);border-radius:99px;transition:width .4s;width:0%"></div>
-                </div>
-                <span id="ref-contador" style="font-size:12px;font-weight:700;white-space:nowrap">0 de 5</span>
-              </div>
-              <a href="Terminos.html#c15" target="_blank" style="font-size:11.5px;color:rgba(2,27,26,.7);text-decoration:underline">Ver cómo funciona en los términos y condiciones →</a>
+          <!-- Progreso: cifras del mes y racha juntas. Se oculta si aún no ha usado descuentos -->
+          <div class="card progreso" id="card-progreso" hidden>
+            <div class="ini-sec__cab"><h2>Tu progreso</h2><button type="button" class="sb-link" data-panel="descuentos">Ver detalle <i data-lucide="chevron-right"></i></button></div>
+            <div class="stats-mini">
+              <div class="stat-mini"><div class="stat-mini__num" id="stat-descuentos-mes">—</div><div class="stat-mini__lbl">Descuentos este mes</div></div>
+              <div class="stat-mini"><div class="stat-mini__num" id="stat-aliados-mes">—</div><div class="stat-mini__lbl">Aliados visitados</div></div>
+              <div class="stat-mini"><div class="stat-mini__num" id="stat-ahorro-total">—</div><div class="stat-mini__lbl">Ahorro acumulado</div></div>
             </div>
-            <button id="ref-copiar" style="display:flex;align-items:center;gap:6px;background:rgba(2,27,26,.1);border:none;color:var(--negro);padding:9px 14px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0"><i data-lucide="link" style="width:14px;height:14px"></i> Copiar mi link</button>
+            <div class="racha" id="card-racha" hidden>
+              <span class="racha__txt"><i data-lucide="flame"></i> <span id="racha-txt"></span></span>
+              <div id="racha-dots"></div>
+            </div>
           </div>
 
-          <!-- Carrusel de marcas Amazon -->
-          <div class="marcas-carrusel" id="marcas-carrusel-dash" style="border-radius:14px;margin-bottom:20px" aria-label="Aliados destacados">
-            <div class="marcas-carrusel__track" id="marcas-track-dash"></div>
+          <!-- Referidos: 1 mes por cada persona y Vitalicia al llegar a 5 (Términos, cláusula 15) -->
+          <div class="ref" id="card-referidos">
+            <h2 id="ref-titulo">Gana 1 mes gratis por cada persona que invites</h2>
+            <p>Se suma cuando esa persona activa su membresía. <a href="Terminos.html#c15" target="_blank">Cómo funciona</a></p>
+            <div class="ref__meta">
+              <span id="ref-msg">Con 5 referidos activos, tu membresía es Vitalicia.</span>
+              <span id="ref-badge" hidden>¡Activa!</span>
+              <span id="ref-contador">0 de 5</span>
+              <div class="ref__barra"><div id="ref-barra" style="width:0%"></div></div>
+            </div>
+            <div class="ref__btns">
+              <a id="ref-wa" href="#" target="_blank" rel="noopener"><i data-lucide="message-circle"></i> Invitar por WhatsApp</a>
+              <button id="ref-copiar" type="button" aria-label="Copiar mi link"><i data-lucide="link"></i></button>
+            </div>
           </div>
+
+          <!-- Aliados destacados -->
+          <section class="ini-sec" id="marcas-carrusel-dash">
+            <div class="ini-sec__cab"><h2>Aliados destacados</h2><a href="Directorio.html">Ver todos <i data-lucide="chevron-right"></i></a></div>
+            <div class="desliza desliza--ali" id="marcas-track-dash"></div>
+          </section>
 
         </section>
 
@@ -292,6 +283,7 @@
               <button type="button" class="fila qa--barro" data-ir="vacantes"><span class="fila__ic"><i data-lucide="briefcase"></i></span><span>Bolsa de trabajo</span><i data-lucide="chevron-right"></i></button>
               <button type="button" class="fila qa--cielo" data-ir="profesionales-club"><span class="fila__ic"><i data-lucide="stethoscope"></i></span><span>Profesionales</span><i data-lucide="chevron-right"></i></button>
               <button type="button" class="fila qa--barro" data-ir="programas"><span class="fila__ic"><i data-lucide="heart-handshake"></i></span><span>Programas sociales</span><i data-lucide="chevron-right"></i></button>
+              <a class="fila qa--sol" href="https://whatsapp.com/channel/0029VbEBnPBFsn0bRwaC8x05" target="_blank" rel="noopener"><span class="fila__ic"><i data-lucide="users"></i></span><span>Comunidad<small>Canal de WhatsApp del Club</small></span><i data-lucide="chevron-right"></i></a>
             </div></div>
             <div><h2>Ayuda y cuenta</h2><div class="menu-app__grupo">
               <button type="button" class="fila " data-ir="agente"><span class="fila__ic"><i data-lucide="message-circle"></i></span><span>Mi agente de WhatsApp</span><i data-lucide="chevron-right"></i></button>
@@ -1706,7 +1698,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
   <script src="carrusel-auto.js?v=5"></script>
-  <script type="module" src="dashboard.js?v=316"></script>
+  <script type="module" src="dashboard.js?v=317"></script>
   <script type="module" src="agente.js?v=3"></script>
 
   <template id="__bundler_thumbnail">
