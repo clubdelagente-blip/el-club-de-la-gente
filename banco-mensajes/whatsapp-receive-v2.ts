@@ -1080,7 +1080,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Descuentos usados este mes -- mismo límite y conteo que ya usa el
-    // dashboard (LIMITE_DESCUENTOS en dashboard.js: gratis 0, básica 2,
+    // dashboard (LIMITE_DESCUENTOS en dashboard.js: gratis 0, básica 5 por aliado,
     // premium/vitalicia ilimitado). Antes el agente no sabía esto y no podía
     // responder "¿cuántos descuentos me quedan?" con un dato real.
     const LIMITE_DESCUENTOS: Record<string, number> = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
@@ -1090,13 +1090,29 @@ Deno.serve(async (req: Request) => {
       const inicioMes = new Date();
       inicioMes.setDate(1);
       inicioMes.setHours(0, 0, 0, 0);
-      const { count: usosMes } = await supabase
+      // El límite es POR ALIADO, no la suma de todos.
+      const { data: usosMes } = await supabase
         .from("descuentos")
-        .select("id", { count: "exact", head: true })
+        .select("aliado_id, aliado_nombre")
         .eq("miembro_id", perfil.id as string)
         .gte("created_at", inicioMes.toISOString());
-      const restantes = Math.max(0, limiteDescuentos - (usosMes || 0));
-      usoDescuentos = `${restantes} de ${limiteDescuentos} este mes (ya usó ${usosMes || 0})`;
+      const porAliado = new Map<string, { nombre: string; usos: number }>();
+      for (const d of usosMes || []) {
+        if (!d.aliado_id) continue;
+        const x = porAliado.get(d.aliado_id) || { nombre: d.aliado_nombre || "un aliado", usos: 0 };
+        x.usos++;
+        porAliado.set(d.aliado_id, x);
+      }
+      if (limiteDescuentos === 0) {
+        usoDescuentos = "0: su plan no incluye descuentos de aliados";
+      } else {
+        const detalle = [...porAliado.values()]
+          .map((x) => `${x.nombre}: le quedan ${Math.max(0, limiteDescuentos - x.usos)}`)
+          .join("; ");
+        usoDescuentos = `${limiteDescuentos} al mes en CADA aliado. ${
+          detalle ? `Este mes ya usó en: ${detalle}. En los demás le quedan los ${limiteDescuentos}` : "Este mes no ha usado ninguno"
+        }`;
+      }
     }
 
     // Referidos activos -- mismo conteo que usa dashboard.js para desbloquear
