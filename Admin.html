@@ -1051,7 +1051,7 @@ async function enviarDifusionPush(audienciaId){
   const btn=$("#ag-bc-push-send");
   if(btn){btn.disabled=true;btn.innerHTML=`${ic('loader')} Enviando…`;if(window.lucide)lucide.createIcons();}
   try{
-    const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/difusion-push",{
+    const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/difusion-push-ts",{
       method:"POST",headers:await cabecerasAdmin(),
       body:JSON.stringify({miembro_ids:aud.list.map(p=>p.id),titulo,cuerpo,url})
     });

@@ -1,4 +1,4 @@
-// difusion-push — El Club de la Gente
+// difusion-push — El Club de la Gente (desplegada en Supabase como "difusion-push-ts")
 // Supabase Edge Function · JWT: OFF (se verifica a mano: exige el token de
 // sesión de una cuenta con rol='admin'. Antes no pedía nada y cualquiera con
 // la URL, visible en Admin.html, podía notificar a todo el Club)
