@@ -720,8 +720,10 @@ html.con-intro body { overflow: hidden; }
 }
 @media (min-width: 861px) and (max-width: 1080px) { .app .qa-grid { grid-template-columns: repeat(4, 1fr); } .app .ini-top { grid-template-columns: 1fr; } .app .cc-float-wrap { max-width: 440px; justify-self: center; } }
 
-/* ---------- Sin movimiento ---------- */
+/* ---------- Reducir movimiento ---------- */
+/* Por decisión del Club, la entrada, el giro de la ClubCard y los deslizamientos
+   se ven en todos los celulares: muchos Android marcan "reducir movimiento" solo
+   por ahorrar batería. Con ese ajuste se apaga únicamente lo que se repite sin fin. */
 @media (prefers-reduced-motion: reduce) {
-  .app *, .app *::before, .app *::after, .app-suelta *, .intro-app, .intro-app *, .intro-app::before { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .auth-cabeza__sello::after { animation: none !important; }
 }

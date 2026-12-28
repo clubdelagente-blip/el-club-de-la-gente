@@ -7,7 +7,6 @@
    ============================================================ */
 (function () {
   var raiz = document.documentElement;
-  var quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var ISO_G = "M53.23 75.44C58.31 75.10 62.23 74.33 67.24 72.70C68.17 72.40 69.40 71.91 70.95 71.22C75.30 69.28 76.65 69.17 79.48 70.52C81.26 71.37 81.52 71.27 80.61 70.07C80.27 69.63 79.89 68.82 79.67 68.09C79.29 66.81 79.18 53.45 79.54 52.10C79.89 50.75 80.78 49.52 81.95 48.72C82.60 48.28 82.90 47.90 82.73 47.73C82.66 47.66 78.48 47.61 68.37 47.58L54.10 47.53L54.10 47.83C54.10 48.07 54.23 48.25 54.79 48.79C55.66 49.65 56.09 50.26 56.50 51.28L56.83 52.10L62.63 52.12L68.43 52.15L68.50 56.37C68.60 61.91 68.47 63.00 67.58 64.32C65.39 67.59 55.88 69.58 48.10 68.41C38.97 67.03 32.55 62.05 30.43 54.69C28.47 47.88 31.17 40.12 37.11 35.48C46.27 28.33 61.94 28.72 71.38 36.34C72.23 37.02 72.88 37.66 74.28 39.20C75.17 40.16 75.30 39.92 75.06 37.75C74.90 36.28 74.75 35.30 74.47 33.84C73.76 30.05 73.50 28.49 73.33 26.90C73.16 25.35 73.09 25.30 71.77 25.80C70.35 26.34 67.88 26.27 63.77 25.57C62.36 25.34 60.21 25.03 59.38 24.95C59.03 24.92 58.37 24.85 57.91 24.80C50.50 23.96 42.64 24.57 36.96 26.43C14.62 33.73 10.17 58.67 29.14 70.21C32.97 72.54 36.75 73.91 42.04 74.90C45.21 75.49 49.43 75.69 53.23 75.44Z";
   var ISO_C = "M55.24 66.16C56.88 65.99 58.64 65.65 59.86 65.28C60.32 65.13 60.91 64.98 61.18 64.93C62.33 64.71 64.03 64.33 64.17 64.25C64.31 64.18 64.34 63.82 64.39 61.45C64.43 59.96 64.48 58.23 64.51 57.61C64.60 55.93 64.38 55.65 63.71 56.60C62.51 58.31 62.00 58.85 60.74 59.75C57.95 61.74 53.49 62.27 50.02 61.01C41.77 58.03 39.45 46.87 45.73 40.36C50.59 35.33 59.45 35.80 63.19 41.29C64.29 42.91 64.68 42.82 64.50 40.97C64.46 40.54 64.40 38.88 64.37 37.29C64.33 35.69 64.28 34.37 64.26 34.34C64.23 34.32 63.57 34.16 62.79 33.99C62.01 33.82 60.74 33.51 59.96 33.30C51.64 31.01 42.79 32.73 37.62 37.64C31.84 43.13 31.06 52.56 35.87 58.98C39.72 64.14 47.37 66.97 55.24 66.16Z";
 
@@ -34,7 +33,7 @@
       setTimeout(function () {
         el.classList.add("is-fuera"); raiz.classList.remove("con-intro"); raiz.classList.add("intro-lista");
         setTimeout(function () { el.remove(); }, 750);
-      }, Math.max(0, (quieto ? 300 : 1500) - (performance.now() - t0)));
+      }, Math.max(0, 1500 - (performance.now() - t0)));
     }
     document.addEventListener("DOMContentLoaded", salir);
     setTimeout(salir, 3500); // con mala conexión no se queda tapando la app
@@ -66,7 +65,7 @@
   addEventListener("pagereveal", function (e) {
     if (!e.viewTransition) return;
     e.viewTransition.ready.catch(function () {}); // saltarla no es un error
-    if (quieto || conIntro) { e.viewTransition.skipTransition(); return; }
+    if (conIntro) { e.viewTransition.skipTransition(); return; }
     var act = window.navigation && navigation.activation, volver = false, de = document.referrer;
     if (act && act.from) {
       de = act.from.url;
@@ -93,7 +92,7 @@
     op = op || {};
     if (actual === panel) { cambiar(); return; }
     var hacer = function () { cambiar(); alCambiar(panel); };
-    if (actual === null || quieto || op.sinMover) { hacer(); return; }
+    if (actual === null || op.sinMover) { hacer(); return; }
     var tipo = sentido(actual, panel, op.volver);
     if (enCurso) enCurso.skipTransition();
     if (!document.startViewTransition) { // navegadores viejos: entra solo lo nuevo
