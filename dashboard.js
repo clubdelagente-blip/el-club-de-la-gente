@@ -216,7 +216,7 @@ function iniciales(nombre) {
 }
 
 const PLAN_LABEL = { sin_plan: "Sin activar", gratis: "Gratis", basica: "Básico", premium: "Premium", vitalicia: "Vitalicia" };
-const LIMITE_DESCUENTOS = { gratis: 0, basica: 2, premium: Infinity, vitalicia: Infinity };
+const LIMITE_DESCUENTOS = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
 
 // Pinta en pantalla el plan activo (ClubCard, tarjeta "Plan activo"/"subir de
 // plan", fecha de renovación) -- se usa tanto en la carga inicial como desde
