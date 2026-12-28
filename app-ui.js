@@ -75,6 +75,20 @@
     e.viewTransition.finished.finally(function () { delete raiz.dataset.nav; });
   });
 
+  // La ClubCard siempre se encuentra de frente: al cambiar de pantalla, al volver
+  // desde otra página y al salir de la app se endereza, sin que se vea el giro.
+  function cardDeFrente() {
+    document.querySelectorAll(".ccv2__flip.is-back").forEach(function (f) {
+      f.classList.add("sin-giro");
+      f.classList.remove("is-back");
+      void f.offsetWidth; // aplica el cambio antes de devolver la animación
+      f.classList.remove("sin-giro");
+    });
+  }
+  addEventListener("pagehide", cardDeFrente);
+  addEventListener("pageshow", cardDeFrente);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) cardDeFrente(); });
+
   // Entre paneles de la misma página. "cambiar" es quien toca el DOM.
   var actual = null, ultimaPestana = "inicio", enCurso = null;
   function alCambiar(panel) {
@@ -91,7 +105,7 @@
   function transicion(panel, cambiar, op) {
     op = op || {};
     if (actual === panel) { cambiar(); return; }
-    var hacer = function () { cambiar(); alCambiar(panel); };
+    var hacer = function () { cardDeFrente(); cambiar(); alCambiar(panel); };
     if (actual === null || op.sinMover) { hacer(); return; }
     var tipo = sentido(actual, panel, op.volver);
     if (enCurso) enCurso.skipTransition();
