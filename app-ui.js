@@ -33,6 +33,9 @@
       setTimeout(function () {
         el.classList.add("is-fuera"); raiz.classList.remove("con-intro"); raiz.classList.add("intro-lista");
         setTimeout(function () { el.remove(); }, 750);
+        // La entrada de apertura sale una sola vez: si la clase se queda, se repite
+        // en cada regreso a Inicio y se cruza con el deslizamiento de la pantalla.
+        setTimeout(function () { raiz.classList.remove("intro-lista"); brillar(); }, 1300);
       }, Math.max(0, 1500 - (performance.now() - t0)));
     }
     document.addEventListener("DOMContentLoaded", salir);
@@ -89,6 +92,16 @@
   addEventListener("pageshow", cardDeFrente);
   document.addEventListener("visibilitychange", function () { if (document.hidden) cardDeFrente(); });
 
+  // Remate al llegar: la tarjeta visible se asienta y le pasa un brillo.
+  // Empieza cuando la pantalla ya está quieta y desde su tamaño normal.
+  var finBrillo = 0;
+  function brillar() {
+    var c = document.querySelector(".panel-view.is-active .ccv2"); if (!c) return;
+    clearTimeout(finBrillo);
+    c.classList.remove("llego"); void c.offsetWidth; c.classList.add("llego");
+    finBrillo = setTimeout(function () { c.classList.remove("llego"); }, 1300);
+  }
+
   // Entre paneles de la misma página. "cambiar" es quien toca el DOM.
   var actual = null, ultimaPestana = "inicio", enCurso = null;
   function alCambiar(panel) {
@@ -106,19 +119,25 @@
     op = op || {};
     if (actual === panel) { cambiar(); return; }
     var hacer = function () { cardDeFrente(); cambiar(); alCambiar(panel); };
-    if (actual === null || op.sinMover || document.hidden) { hacer(); return; }
+    if (actual === null || op.sinMover || document.hidden) {
+      if (actual === null && !conIntro) setTimeout(brillar, 700);
+      hacer(); return;
+    }
     var tipo = sentido(actual, panel, op.volver);
     if (enCurso) enCurso.skipTransition();
     if (!document.startViewTransition) { // navegadores viejos: entra solo lo nuevo
       hacer();
       var v = document.querySelector(".panel-view.is-active");
-      if (v) { v.dataset.entra = tipo; setTimeout(function () { delete v.dataset.entra; }, 450); }
+      if (v) { v.dataset.entra = tipo; setTimeout(function () { delete v.dataset.entra; brillar(); }, 450); }
       return;
     }
     raiz.dataset.nav = tipo;
+    // Entre Inicio y ClubCard viaja la misma tarjeta, no dos distintas.
+    if ((actual === "inicio" && panel === "clubcard") || (actual === "clubcard" && panel === "inicio")) raiz.dataset.viaja = "1";
+    else delete raiz.dataset.viaja;
     var t = enCurso = document.startViewTransition(hacer);
     t.ready.catch(function () {});
-    t.finished.finally(function () { if (enCurso === t) { enCurso = null; delete raiz.dataset.nav; } });
+    t.finished.finally(function () { if (enCurso === t) { enCurso = null; delete raiz.dataset.nav; delete raiz.dataset.viaja; brillar(); } });
   }
 
   /* ---------- Al salir de la app y volver: siempre en Inicio ----------
@@ -173,6 +192,7 @@
     var fuera = false;
     try { fuera = sessionStorage.getItem("ecdlg_fuera") === "1"; } catch (e) {}
     marcaFuera(false);
+    if (fuera && enPerfil) setTimeout(brillar, 250);
     // En Aliados, o con una ventana abierta, se entra de nuevo a Inicio.
     if (fuera && (enDirectorio || document.body.dataset.scrollY !== undefined)) location.replace("Perfil.html");
   }
