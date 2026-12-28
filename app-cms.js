@@ -239,7 +239,7 @@ function crearModalClubCard() {
         <div class="ccv2" id="cc-modal-ccv2">
           <div class="ccv2__flip" id="cc-modal-flip">
             <div class="ccv2-card ccv2-card--front">
-              <img src="marco-card.png" class="ccv2-frame-img" alt="">
+              <img src="marco-card.svg" class="ccv2-frame-img" alt="">
               <div class="ccv2-front__in">
                 <span class="ccv2-brand">CLUBCARD</span>
                 <div class="ccv2-mid"><img src="logo-club.png" class="ccv2-logo-img" alt=""></div>
@@ -250,7 +250,7 @@ function crearModalClubCard() {
               </div>
             </div>
             <div class="ccv2-card ccv2-card--back">
-              <img src="marco-ornamento.png" class="ccv2-orn-img" alt="">
+              <img src="marco-ornamento.svg" class="ccv2-orn-img" alt="">
               <div class="ccv2-back__in">
                 <div class="ccv2-back__qr">${ic('qr-code')}</div>
                 <p class="ccv2-back__txt">Con este código QR exclusivo puedes acceder a todas las promociones que tenemos para ti y más sorpresas.</p>

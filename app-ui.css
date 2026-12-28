@@ -301,7 +301,13 @@ html.con-intro body { overflow: hidden; }
   .app .dash { display: block; }
   .app .dash-content { padding: 10px 18px 24px; }
   .app .panel-view[data-panel="inicio"] { margin-top: -10px; }
-  .app .ini-cabeza { margin: 0 -18px; padding: 14px 22px 128px; border-radius: 0 0 34px 34px; }
+  /* La franja verde sube por detrás del encabezado, para que la G del fondo no
+     quede cortada. El encabezado es transparente arriba del todo y se vuelve
+     sólido apenas se desplaza el contenido. */
+  .app .ini-cabeza { --alto: calc(var(--seguro-arriba) + 61px); margin: calc(-10px - var(--alto)) -18px 0; padding: calc(var(--alto) + 14px) 22px 128px; border-radius: 0 0 34px 34px; }
+  .app .ini-cabeza::after { top: calc(var(--seguro-arriba) + 14px); transition: opacity .3s; }
+  .app.desplazado .ini-cabeza::after, [data-nav] .app .ini-cabeza::after { opacity: 0; }
+  html:not([data-nav]) .app[data-panel="inicio"]:not(.desplazado) .topbar { background: transparent; }
   .app .cc-float-wrap { max-width: 400px; margin: -104px auto 24px; position: relative; }
   .app .sidebar, .app .dash-backdrop { display: none !important; }
   .app #card-referidos #ref-copiar { width: 100%; }
