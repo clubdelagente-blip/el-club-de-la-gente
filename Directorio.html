@@ -5,26 +5,26 @@
   <script src="https://js.sentry-cdn.com/c008db963bd16390827cbba643292144.min.js" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-K062DHDKP"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-K062DHDKP');</script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>El Club de la Gente — Directorio de aliados</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-club.png?v=2" type="image/png">
   <link rel="apple-touch-icon" href="icon-club.png?v=2">
-  <meta name="theme-color" content="#095544">
+  <meta name="theme-color" content="#0A4F2A">
   <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="El Club">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Rye&family=Permanent+Marker&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=145">
   <link rel="stylesheet" href="directorio.css?v=25">
+  <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app-ui.css?v=1">
+  <script src="app-ui.js?v=1"></script>
 </head>
-<body>
+<body class="app con-barra">
+  <script>ClubUI.intro();</script>
   <div id="fondo-fijo" aria-hidden="true"></div>
-  <div class="page-loader" id="page-loader"><img src="icon-club-isotipo.png" alt=""></div>
-  <script>(function(){var l=document.getElementById('page-loader');function ocultar(){if(!l)return;l.classList.add('is-hidden');setTimeout(function(){l.remove();},400);}window.addEventListener('load',ocultar);setTimeout(ocultar,4000);})();</script>
 
   <div class="grain" aria-hidden="true"></div>
 
@@ -36,7 +36,7 @@
       <button class="dir-burger" id="dir-burger" aria-label="Abrir menú"><i data-lucide="menu"></i></button>
 
       <a class="logo" href="/" aria-label="El Club de la Gente">
-        <img src="logo-club.png" alt="El Club de la Gente" style="height:38px;width:auto;">
+        <img src="logo-club-sm.webp" alt="El Club de la Gente" style="height:38px;width:auto;">
       </a>
 
       <div class="dir-top__right">
@@ -104,13 +104,13 @@
 
   <div class="toast" id="toast"></div>
 
-  <!-- Barra de navegación inferior (solo móvil) -- misma barra de Perfil.html,
-       duplicada acá porque es otra página (no carga dashboard.css). -->
-  <nav class="bottom-tabbar" aria-label="Navegación principal">
-    <a class="sb-link" href="Perfil.html"><i data-lucide="layout-dashboard"></i> Inicio</a>
-    <a class="sb-link" href="Perfil.html?panel=perfil"><i data-lucide="user"></i> Perfil</a>
-    <a class="sb-link" href="Perfil.html?panel=soporte"><i data-lucide="life-buoy"></i> Soporte</a>
-    <a class="sb-link is-active" href="Directorio.html"><i data-lucide="store"></i> Aliados</a>
+  <!-- Barra inferior (solo móvil). Misma en Perfil.html y Directorio.html -->
+  <nav class="barra-app" aria-label="Navegación principal">
+    <a class="barra-app__item" data-pestana="inicio" href="Perfil.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Inicio</span></a>
+    <a class="barra-app__item is-on" data-pestana="aliados" href="Directorio.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-store" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"></path><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"></path><path d="M2 7h20"></path><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"></path></svg><span>Aliados</span></a>
+    <a class="barra-app__item barra-app__card" data-pestana="clubcard" href="Perfil.html?panel=clubcard"><span class="barra-app__sello"></span><span>ClubCard</span></a>
+    <a class="barra-app__item" data-pestana="tienda" href="Perfil.html?panel=tienda"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shopping-bag" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Tienda</span></a>
+    <a class="barra-app__item" data-pestana="perfil" href="Perfil.html?panel=perfil"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg><span>Perfil</span></a>
   </nav>
 
   <!-- ============================================================
