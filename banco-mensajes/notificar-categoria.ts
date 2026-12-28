@@ -1,7 +1,7 @@
 // notificar-categoria — El Club de la Gente
-// Supabase Edge Function · JWT: OFF (la llama Admin.html directo, mismo
-// patrón ya usado ahí para whatsapp-send-3 -- herramienta interna, no
-// expuesta al público)
+// Supabase Edge Function · JWT: OFF (se verifica a mano: exige el token de
+// sesión de una cuenta con rol='admin'. Antes no pedía nada y cualquiera con
+// la URL, visible en Admin.html, podía notificar a todo el Club)
 //
 // Le avisa por notificación push a todos los miembros que marcaron cierta
 // categoría de interés en el Formulario de bienvenida. Lo usa Admin.html
@@ -49,6 +49,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -77,6 +78,22 @@ function emojiCategoria(categoria: string | null | undefined): string {
   return "🏪";
 }
 
+// Solo un admin con sesión real puede mandar avisos -- mismo chequeo que
+// eliminar-miembro.ts. Devuelve la respuesta de error, o null si puede pasar.
+async function rechazarSiNoEsAdmin(req: Request): Promise<Response | null> {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return json({ error: "No autorizado" }, 401);
+
+  const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const { data: userData, error: userErr } = await supabaseAuth.auth.getUser(token);
+  if (userErr || !userData?.user) return json({ error: "No autorizado" }, 401);
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+  const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", userData.user.id).maybeSingle();
+  if (perfil?.rol !== "admin") return json({ error: "No tienes permisos de administrador" }, 403);
+  return null;
+}
+
 Deno.serve(async (req: Request) => {
   // Sin esto, el navegador bloquea la llamada que hace Admin.html ANTES de
   // que llegue a esta función (preflight CORS) -- se veía como "error de
@@ -85,6 +102,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: cors });
 
   try {
+    const rechazo = await rechazarSiNoEsAdmin(req);
+    if (rechazo) return rechazo;
+
     const { categorias, todos, titulo, cuerpo, url, aliado_id } = await req.json();
     if (!todos && (!Array.isArray(categorias) || !categorias.length)) return json({ error: "Falta categorias o todos" }, 400);
     if (!titulo) return json({ error: "Falta titulo" }, 400);
