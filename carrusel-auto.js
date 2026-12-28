@@ -86,7 +86,10 @@
     wrap.addEventListener("mouseleave", () => { if (!arrastrando) pausado = false; });
 
     function paso() {
-      if (!pausado && !arrastrando && track.children.length) {
+      // "sin-movimiento": botón de pausa de la portada o "reducir movimiento"
+      // en el sistema (ver landing.js). Arrastrar a mano sigue funcionando.
+      const quieto = document.documentElement.classList.contains("sin-movimiento");
+      if (!quieto && !pausado && !arrastrando && track.children.length) {
         asegurarMitad();
         if (mitad) moverA(x + 0.6);
       }

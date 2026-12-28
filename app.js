@@ -287,7 +287,9 @@ function desbloquearScroll() {
   document.body.style.right = "";
   document.body.style.width = "";
   delete document.body.dataset.scrollY;
-  window.scrollTo(0, y);
+  // "instant": el html tiene scroll suave y sin esto la página se vería
+  // deslizarse desde arriba cada vez que se cierra un panel.
+  window.scrollTo({ top: y, behavior: "instant" });
 }
 
 function openSheet(html) {
@@ -711,54 +713,20 @@ function toast(msg, check = true) {
 }
 
 /* ---------- INTERSECTION (fadeUp) ---------- */
-// "toggle" en vez de "add + unobserve" a propósito: antes el efecto se
-// veía UNA sola vez por carga de página -- al bajar y volver a subir ya no
-// pasaba nada porque el observer dejaba de vigilar el elemento apenas
-// aparecía la primera vez. Ahora se queda vigilando siempre, así que la
-// animación se repite cada vez que el elemento entra o sale de la pantalla.
-// "#hero" se incluye aquí (sin la clase .fade-up) solo para que dispare el
-// toggle de "is-in" que necesitan sus hijos (el título, etc.) -- el <header>
-// en sí no tiene ningún estilo ligado a .is-in, así que no se mueve ni
-// desaparece él mismo.
-// Se guarda en una variable de módulo (no local a observeFade) y se expone
-// como window.observarEntrada -- así, contenido que se inserta DESPUÉS de
-// DOMContentLoaded (ej. el carrusel de promos, que llega por fetch y
-// estaba display:none cuando este observer se armó la primera vez) se
-// puede registrar también, en vez de quedar con un reveal aparte que no
-// combinaba con el resto (ver app-cms.js).
-//
-// Toggle (no "add + unobserve") -- se repite cada vez que el elemento
-// entra o sale de la pantalla, para que también se vea al subir, no solo
-// la primera vez que se baja.
-//
-// "is-out": .fade-up/.fade-zoom/.img-pop mueven el elemento en el eje
-// VERTICAL (translateY) o cambian su tamaño (scale) para entrar -- eso
-// mismo, al querer ESCONDERSE, cambia la posición/tamaño que el propio
-// IntersectionObserver está midiendo en ese instante (el scroll también
-// es vertical), y podía re-disparar el toggle a medio camino: el
-// parpadeo. .fade-left/.fade-right (que solo mueven en horizontal) nunca
-// tuvieron este problema porque un movimiento horizontal no cambia
-// cuánto del elemento es visible verticalmente. Por eso, desde la
-// primera vez que un elemento se esconde, se le agrega "is-out" y el CSS
-// (ver styles.css) hace que de ahí en adelante entre/salga en horizontal
-// también -- la entrada inicial (la primera vez que se ve) se queda
-// igual de bonita (vertical/zoom), solo los ciclos siguientes cambian.
+// Cada elemento entra UNA vez y se queda quieto: al subir y bajar la página
+// el contenido ya leído no vuelve a esconderse ni a moverse.
+// window.observarEntrada registra contenido que llega después por fetch
+// (promos, planes, programas...), ver app-cms.js.
 let _fadeObs = null;
 function observeFade() {
   _fadeObs = new IntersectionObserver((entries) => {
     entries.forEach(e => {
-      const el = e.target;
-      if (e.isIntersecting) {
-        el.classList.add("is-in");
-      } else {
-        if (el.classList.contains("is-in")) el.classList.add("is-out");
-        el.classList.remove("is-in");
-      }
+      if (!e.isIntersecting) return;
+      e.target.classList.add("is-in");
+      _fadeObs.unobserve(e.target);
     });
-  }, { threshold: 0.12 });
-  const hero = $("#hero");
-  if (hero) _fadeObs.observe(hero);
-  [...$$(".fade-up"), ...$$(".fade-left"), ...$$(".fade-right"), ...$$(".fade-zoom"), ...$$(".img-pop")].forEach(el => _fadeObs.observe(el));
+  }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  $$(".fade-up, .fade-left, .fade-right, .fade-zoom, .img-pop").forEach(el => _fadeObs.observe(el));
 
   // contadores de cifras -- estos sí se quedan en su valor final una vez
   // contados (repetir la cuenta cada vez que se pasa por ahí se ve raro).
@@ -773,13 +741,6 @@ window.observarEntrada = (el) => { if (el && _fadeObs) _fadeObs.observe(el); };
 document.addEventListener("DOMContentLoaded", () => {
   if (window.lucide) lucide.createIcons();
 
-  // El título del hero y el de Aliados Comerciales YA NO se parten en
-  // palabras -- ese efecto (muchos <span> animando a la vez, encima
-  // montado sobre el bloque completo que TAMBIÉN se animaba) era más
-  // pesado que el resto de la página y causaba el parpadeo que no se veía
-  // en las secciones con el reveal simple de bloque. Ahora usan el mismo
-  // mecanismo que ya funciona bien en todas las demás secciones (ver
-  // clases .hero__title.fade-up y #aliados .shead.fade-up en el HTML).
   observeFade();
 
   // Nav scroll state
@@ -793,12 +754,14 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#burger").addEventListener("click", () => {
     const abierto = navMobile?.classList.toggle("is-open");
     nav.classList.toggle("is-open", abierto);
+    $("#burger").setAttribute("aria-expanded", String(!!abierto));
     if (abierto) bloquearScroll(); else desbloquearScroll();
   });
   $$(".nav__mobile a").forEach(a => a.addEventListener("click", () => {
     const estabaAbierto = navMobile?.classList.contains("is-open");
     nav.classList.remove("is-open");
     navMobile?.classList.remove("is-open");
+    $("#burger").setAttribute("aria-expanded", "false");
     if (estabaAbierto) desbloquearScroll();
   }));
 
@@ -822,7 +785,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // descripción y el botón de WhatsApp
     const vermasBtn = e.target.closest("[data-pm-vermas]");
     if (vermasBtn) {
-      const desc = vermasBtn.closest(".pm-info")?.querySelector("[data-pm-desc]");
+      const desc = vermasBtn.closest(".pm-info, .pv")?.querySelector("[data-pm-desc]");
       abrirPmModal(desc?.innerHTML || "");
       return;
     }
