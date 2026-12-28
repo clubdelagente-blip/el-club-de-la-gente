@@ -453,7 +453,7 @@ const FAQ = [
       { q: "¿Cómo uso mis descuentos?", a: "Busca el aliado en el directorio de la plataforma, ve al negocio y muestra tu ClubCard desde el celular. El aliado la valida y te aplica el descuento." },
       { q: "¿Qué aliados hay?", a: "Ya tenemos aliados en bienestar y salud, estética, barbería, odontología, veterinaria, turismo, ropa personalizada, publicidad, comida rápida, fruver, tienda de regalos y heladería, y cada mes se suman más. En el directorio ves el detalle de cada uno y el beneficio que ofrece." },
       { q: "¿Qué es la ClubCard?", a: "Es tu tarjeta digital personalizada de miembro (Premium, Básico o gratis). La llevas en el celular y te identifica ante los aliados." },
-      { q: "¿Qué significa \"descuentos limitados\" en la Básico?", a: "Tienes 2 usos al mes por cada aliado." },
+      { q: "¿Qué significa \"descuentos limitados\" en la Básico?", a: "Tienes 5 descuentos al mes por cada aliado." },
       { q: "¿Los descuentos sirven fuera de Fusagasugá?", a: "Por ahora la red de aliados está en Fusagasugá, y pronto llegaremos a más ciudades. Sin embargo, está la Tienda del Club, que opera desde cualquier parte de Colombia y es de acceso gratuito." },
       { q: "Tengo un negocio, ¿cómo me vuelvo aliado?", a: "Escríbenos por WhatsApp al 304 339 4870. Ser aliado te da visibilidad, clientes nuevos y fieles y presencia en nuestra plataforma y redes, sin costo de vinculación, y te incluye membresía vitalicia." },
     ],
