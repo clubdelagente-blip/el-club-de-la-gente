@@ -30,22 +30,6 @@ function observarTarjetasNuevas(contenedor) {
   contenedor.querySelectorAll('.fade-up, .img-pop').forEach((el) => window.observarEntrada?.(el));
 }
 
-/* Color por categoría -- mismo mapeo que directorio.js, para que el borde
-   de cada tarjeta del carrusel combine con el color de su categoría. */
-const COLORES_CAT = [
-  [/odont/i, "#4FA8E0"], [/veterinar|mascota/i, "#F5B942"], [/turis/i, "#2FA76F"],
-  [/canasta|fruver|mercado|supermercado/i, "#8BC53F"], [/ropa|moda|accesorio/i, "#9B6BD9"],
-  [/helad/i, "#FF7AA8"], [/gastronom|comida|restaurante/i, "#DFA0B4"], [/cafeter/i, "#FF9F45"], [/barber/i, "#1E88A8"],
-  [/bienestar|salud|spa/i, "#FF6B5C"], [/belleza|estetic/i, "#E85D9E"],
-  [/educaci|tutor/i, "#5B6EE1"], [/deporte|gym/i, "#F4511E"], [/tecnolog/i, "#00BCD4"],
-  [/regalo/i, "#EAB749"],
-];
-function colorCategoria(categoria) {
-  const c = categoria || "";
-  for (const [rx, color] of COLORES_CAT) if (rx.test(c)) return color;
-  return "#0E8A3E";
-}
-
 /* Formato de pesos y texto del badge de descuento -- mismo cálculo que
    directorio.js (duplicado a propósito, cada archivo tiene su copia). */
 const nf = new Intl.NumberFormat("es-CO");
@@ -58,11 +42,11 @@ function pctDerivada(p) {
 }
 function badgePromo(p) {
   const pct = pctDerivada(p);
-  if (p.tipo === "porcentaje") return pct != null ? `${pct}%` : "% dcto.";
+  if (p.tipo === "porcentaje") return pct != null ? `${pct}%` : "Descuento";
   if (p.tipo === "2x1") return "2×1";
   if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${fmtCOP(p.ahorro_fijo)}` : "Descuento";
   if (p.tipo === "precio_especial") return p.precio_descuento != null ? fmtCOP(p.precio_descuento) : "Precio especial";
-  if (p.tipo === "regalo") return "🎁";
+  if (p.tipo === "regalo") return "Regalo";
   return "Promo";
 }
 
@@ -81,193 +65,82 @@ function textoDiasAplica(dias) {
   if (contiguo) return `${DIAS_CORTO[ordenados[0]]}-${DIAS_CORTO[ordenados[ordenados.length - 1]]}`;
   return ordenados.map(d => DIAS_CORTO[d]).join("/");
 }
-// Si hay fecha Y días, el sticker queda de 2 líneas ("Solo hasta X" arriba,
-// los días abajo); si solo hay uno de los dos, una sola línea con "Solo"
-// adelante en cualquier caso.
-function vigenciaHtml(p) {
-  const fechaTxt = p.fecha_fin ? (() => {
+// Condiciones cortas de la promo en una sola línea legible:
+// "Solo hasta 19 de nov · Mar/Jue · Desde $30.000".
+function condicionesTexto(p) {
+  const partes = [];
+  if (p.fecha_fin) {
     const f = new Date(p.fecha_fin + "T00:00:00");
-    return `Solo hasta ${f.getDate()} de ${MES_CORTO[f.getMonth()]}`;
-  })() : "";
-  const diasTxt = textoDiasAplica(p.dias_aplica);
-  if (!fechaTxt && !diasTxt) return "";
-  if (fechaTxt && diasTxt) return `<span class="pm-vigencia"><span class="pm-vigencia__l1">${esc(fechaTxt)}</span><span class="pm-vigencia__l2">${esc(diasTxt)}</span></span>`;
-  return `<span class="pm-vigencia">${esc(fechaTxt || `Solo ${diasTxt}`)}</span>`;
+    partes.push(`Solo hasta ${f.getDate()} de ${MES_CORTO[f.getMonth()]}`);
+  }
+  const dias = textoDiasAplica(p.dias_aplica);
+  if (dias) partes.push(partes.length ? dias : `Solo ${dias}`);
+  if (p.monto_minimo) partes.push(`Desde ${fmtCOP(p.monto_minimo)}`);
+  return partes.join(" · ");
 }
-// Mismo sticker que vigenciaHtml, para la condición "compra mínima" que ya
-// existía en el dato (p.monto_minimo) pero nunca se mostraba en ningún lado.
-function minimoHtml(p) {
-  if (!p.monto_minimo) return "";
-  return `<span class="pm-vigencia">Desde ${fmtCOP(p.monto_minimo)}</span>`;
-}
-/* ---------- Tarjeta de promoción (PromoCard v2) ----------
-   Carrusel de hasta 4 fotos/video (quieto hasta el primer click, luego
-   rota cada 3s y deja correr el video completo antes de avanzar),
-   ClubCard de ticket con el % dinámico, y color de fondo por categoría.
-   Compartida entre el carrusel de la portada y la ficha del aliado en el
-   Directorio (duplicada a propósito -- cada archivo tiene su copia). */
 function esMediaVideo(url) {
   return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url || "");
 }
-// Agrupa las fotos/videos en páginas del carrusel: dos fotos seguidas
-// comparten página (una al lado de la otra), para no dejar fondo vacío a
-// los lados de una foto vertical. Un video SIEMPRE va solo en su propia
-// página (nunca se empareja) -- corta cualquier racha de fotos pendiente
-// apenas aparece uno.
-function agruparMediosParaPaginas(urls) {
-  const grupos = [];
-  let fotosPendientes = [];
-  const soltarFotos = () => {
-    while (fotosPendientes.length >= 2) grupos.push(fotosPendientes.splice(0, 2));
-    if (fotosPendientes.length === 1) grupos.push(fotosPendientes.splice(0, 1));
-  };
-  urls.forEach(url => {
-    if (esMediaVideo(url)) { soltarFotos(); grupos.push([url]); }
-    else fotosPendientes.push(url);
-  });
-  soltarFotos();
-  return grupos;
+function mediosPromo(p) {
+  return (Array.isArray(p.fotos_urls) && p.fotos_urls.length ? p.fotos_urls : (p.foto_url ? [p.foto_url] : [])).slice(0, 4);
 }
-function mediaPageHtml(grupo) {
-  if (grupo.length === 2) {
-    return `<div class="pm-page pm-page--media-par">${grupo.map(url => `<div class="pm-page__mitad"><img src="${url}" alt="" loading="lazy"></div>`).join("")}</div>`;
-  }
-  const url = grupo[0];
-  return esMediaVideo(url)
-    ? `<div class="pm-page pm-page--media"><video src="${url}" muted playsinline preload="metadata" loop></video></div>`
-    : `<div class="pm-page pm-page--media"><img src="${url}" alt="" loading="lazy"></div>`;
+// Una promo con fecha de cierre ya pasada no se muestra en la portada.
+function promoVigente(p) {
+  if (!p.fecha_fin) return true;
+  const h = new Date();
+  const hoy = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
+  return p.fecha_fin >= hoy;
 }
-function promoCardHtml(p, al) {
-  const cc = colorCategoria(al?.categoria);
-  const medios = (Array.isArray(p.fotos_urls) && p.fotos_urls.length ? p.fotos_urls : (p.foto_url ? [p.foto_url] : [])).slice(0, 4);
-  const primerMedia = medios[0];
-  const thumbHtml = primerMedia
-    ? (esMediaVideo(primerMedia)
-        ? `<video src="${primerMedia}" muted playsinline preload="metadata"></video>`
-        : `<img src="${primerMedia}" alt="" loading="lazy">`)
-    : `<div class="pm-thumb__ph">${ic("image")}</div>`;
-  // Arranca en el índice 1, no 0 -- la foto en el índice 0 ya se ve como
-  // miniatura en la página de info (arriba); repetirla acá hacía que al
-  // deslizar por primera vez se viera "la misma foto dos veces seguidas".
-  const mediosExtra = medios.slice(1);
-  const gruposExtra = agruparMediosParaPaginas(mediosExtra);
-  const mediaPagesHtml = gruposExtra.map(mediaPageHtml).join("");
-  const totalPaginas = 1 + gruposExtra.length;
-  const dotsHtml = totalPaginas > 1
-    ? `<div class="pm-pager__dots">${Array.from({ length: totalPaginas }).map((_, i) => `<span class="${i === 0 ? "is-on" : ""}"></span>`).join("")}</div>`
-    : "";
-  // Esta tarjeta vive en la portada pública (visitantes sin cuenta) -- es
-  // solo vitrina para mostrar el tipo de promos que hay, NUNCA debe dar
-  // acceso directo a reclamarla (eso es exclusivo de miembros, dentro del
-  // Directorio). Por eso el CTA siempre invita a hacerse miembro, nunca es
-  // un link real de WhatsApp.
-  const ctaHtml = `<a class="pm-wa-lock" href="#membresias">${ic("lock")}Hazte miembro</a>`;
+/* ---------- Tarjeta de promoción de la PORTADA ----------
+   Propia de esta página (el Directorio y Admin siguen con su .pm-card).
+   Vive en una página pública: es solo vitrina, NUNCA da acceso directo a
+   reclamar la promo -- el CTA siempre invita a hacerse miembro.
+   El resto de fotos/videos y la descripción van en un <template>, así no se
+   descargan hasta abrir "Ver más" (ver data-pm-vermas en app.js). */
+function promoCardHtml(p, al, i) {
+  const medios = mediosPromo(p);
+  const portada = medios[0];
+  const fotoHtml = !portada ? ic("image") : esMediaVideo(portada)
+    ? `<video src="${esc(portada)}" muted playsinline preload="metadata"></video>`
+    : `<img src="${esc(portada)}" alt="" loading="lazy">`;
+  const pre = p.tipo === "porcentaje" && p.pct_hasta ? "Hasta " : "";
+  const badge = badgePromo(p);
+  const suf = p.tipo === "porcentaje" && badge.endsWith("%") ? " OFF" : "";
+  const cond = condicionesTexto(p);
+  const galeria = medios.length ? `<div class="pv-galeria">${medios.map(u => esMediaVideo(u)
+    ? `<video src="${esc(u)}" controls muted playsinline preload="metadata"></video>`
+    : `<img src="${esc(u)}" alt="">`).join("")}</div>` : "";
   return `
-  <div class="pm-card" style="--pm-cc:${cc}">
-    <div class="pm-pager" data-pm-carrusel aria-label="Desliza para ver fotos y videos de la promoción">
-      <div class="pm-pager__track">
-        <div class="pm-page pm-page--info">
-          <div class="pm-info">
-            <div class="pm-info__top">
-              <div class="pm-info__aliado">
-                <div class="pm-info__logo">${al?.imagen_url ? `<img src="${al.imagen_url}" alt="">` : ""}</div>
-                <span class="pm-info__nombre">${esc(al?.nombre || "")}</span>
-              </div>
-            </div>
-            <h3 class="pm-titulo">${esc(p.titulo || "Promoción")}</h3>
-            <span class="pm-tipo">${p.tipo === "porcentaje" && p.pct_hasta ? `<span class="pm-tipo__pre">Hasta</span>` : ""}${esc(badgePromo(p))}${p.tipo === "porcentaje" ? `<span class="pm-tipo__dto">OFF</span>` : ""}</span>
-            ${vigenciaHtml(p)}
-            ${minimoHtml(p)}
-            <button type="button" class="pm-vermas" data-pm-vermas>Ver más ${ic("chevron-right")}</button>
-            <button type="button" class="pm-condiciones" data-pm-condiciones>Términos y condiciones</button>
-            ${p.condiciones ? `<p class="pm-condiciones-txt" hidden>${esc(p.condiciones)}</p>` : ""}
-            <div class="pm-desc" data-pm-desc hidden>
-              ${p.descripcion ? `<p class="pm-desc__txt">${descHtml(p.descripcion)}</p>` : ""}
-              ${ctaHtml}
-            </div>
-          </div>
-          <div class="pm-thumb"><div class="pm-thumb__inner">${thumbHtml}</div></div>
-        </div>
-        ${mediaPagesHtml}
-      </div>
-      ${dotsHtml}
-    </div>
-    <div class="pm-club-mark"><img src="icon-club-isotipo.png" alt="El Club de la Gente"></div>
-  </div>`;
+  <article class="pv fade-up" style="--delay:${Math.min(i, 4) * 80}ms">
+    <div class="pv__foto">${fotoHtml}<span class="pv__badge">${pre ? `<small>${pre}</small>` : ""}${esc(badge)}${suf ? `<small>${suf}</small>` : ""}</span></div>
+    <div class="pv__aliado">${al?.imagen_url ? `<img src="${esc(al.imagen_url)}" alt="" loading="lazy">` : ""}<span>${esc(al?.nombre || "")}</span></div>
+    <h3 class="pv__titulo">${esc(p.titulo || "Promoción")}</h3>
+    ${cond ? `<p class="pv__cond">${esc(cond)}</p>` : ""}
+    <button type="button" class="enlace pv__mas" data-pm-vermas aria-label="Ver más de ${esc(p.titulo || "la promoción")}">Ver más ${ic("arrow-right")}</button>
+    <template data-pm-desc>
+      ${galeria}
+      <h3 class="display pv-m__t">${esc(p.titulo || "Promoción")}</h3>
+      <p class="pv-m__al">${esc(al?.nombre || "")}${cond ? ` · ${esc(cond)}` : ""}</p>
+      ${p.descripcion ? `<p>${descHtml(p.descripcion)}</p>` : ""}
+      ${p.condiciones ? `<p class="pv-m__c">${esc(p.condiciones)}</p>` : `<p class="pv-m__c"><a href="Terminos.html" target="_blank" rel="noopener">Términos y condiciones</a></p>`}
+      <a class="btn btn--primario btn--bloque" href="#membresias" data-cerrar-pm>Hazte miembro</a>
+    </template>
+  </article>`;
 }
-// Paginador de la tarjeta entera -- página 1 es la info + foto chica de
-// referencia, y hay una página más por cada foto/video, a pantalla
-// completa. Solo se mueve arrastrando (dedo o mouse), sin autoplay.
-// stopPropagation en cada evento es clave: esta tarjeta vive dentro de
-// otro carrusel (tarjeta a tarjeta, de la portada), y sin esto el
-// arrastre movía a los dos a la vez.
-function initPmCarrusel(root) {
-  const pages = [...root.querySelectorAll(".pm-page")];
-  if (pages.length <= 1) return;
-  const dots = [...root.querySelectorAll(".pm-pager__dots span")];
-  const track = root.querySelector(".pm-pager__track");
-  let idx = 0, arrastrando = false, startX = 0, deltaX = 0;
 
-  function mostrar(i, animar) {
-    idx = Math.max(0, Math.min(pages.length - 1, i));
-    track.style.transition = animar ? "transform .35s cubic-bezier(.65,0,.35,1)" : "none";
-    track.style.transform = `translateX(calc(-${idx * 100}% + ${arrastrando ? deltaX : 0}px))`;
-    dots.forEach((d, di) => d.classList.toggle("is-on", di === idx));
-    pages.forEach((pg, pi) => {
-      const v = pg.querySelector(":scope > video");
-      if (!v) return;
-      if (pi === idx) { v.currentTime = 0; v.play().catch(() => {}); }
-      else v.pause();
-    });
-  }
-  function iniciar(clientX, e) { e.stopPropagation(); arrastrando = true; startX = clientX; deltaX = 0; }
-  function mover(clientX, e) { if (!arrastrando) return; e.stopPropagation(); deltaX = clientX - startX; mostrar(idx, false); }
-  function soltar(e) {
-    if (!arrastrando) return;
-    e?.stopPropagation();
-    const umbral = root.offsetWidth * 0.18;
-    if (deltaX < -umbral && idx < pages.length - 1) idx += 1;
-    else if (deltaX > umbral && idx > 0) idx -= 1;
-    arrastrando = false;
-    deltaX = 0;
-    mostrar(idx, true);
-  }
-  // mousemove/mouseup van en window (el mouse puede salirse de la tarjeta
-  // mientras se arrastra), pero solo mientras dura el arrastre -- antes
-  // quedaban pegados ahí para siempre cada vez que este carrusel se volvía a
-  // armar (cargarCarruselPromos se puede volver a llamar), sumando un
-  // listener más escuchando TODO el mouse de la página en cada ocasión.
-  function moverMouse(e) { mover(e.clientX, e); }
-  function soltarMouse(e) {
-    window.removeEventListener("mousemove", moverMouse);
-    window.removeEventListener("mouseup", soltarMouse);
-    soltar(e);
-  }
-
-  root.addEventListener("touchstart", (e) => iniciar(e.touches[0].clientX, e), { passive: true });
-  root.addEventListener("touchmove", (e) => mover(e.touches[0].clientX, e), { passive: true });
-  root.addEventListener("touchend", (e) => soltar(e), { passive: true });
-  root.addEventListener("mousedown", (e) => {
-    iniciar(e.clientX, e);
-    e.preventDefault();
-    window.addEventListener("mousemove", moverMouse);
-    window.addEventListener("mouseup", soltarMouse);
-  });
-
-  mostrar(0, false);
-}
-// Mide si el título de la promo quedó en 2 líneas (ya insertada en el DOM,
-// con el layout calculado) y le agrega a la tarjeta la clase que achica
-// el título y el % en conjunto -- duplicado a propósito (mismo patrón que
-// directorio.js y Admin.html). OJO: usa offsetHeight, NO scrollHeight --
-// con -webkit-line-clamp, Safari/iOS reporta scrollHeight como si el
-// título no estuviera recortado (más alto de lo que en verdad se ve), así
-// que títulos de 1 sola línea activaban el achique por error.
-function ajustarArmoniaPromoCard(card) {
-  const titulo = card.querySelector(".pm-titulo");
-  if (!titulo) return;
-  const altoLinea = parseFloat(getComputedStyle(titulo).lineHeight) || 21;
-  card.classList.toggle("pm-card--titulo-largo", titulo.offsetHeight > altoLinea * 1.5);
+/* ---------- Cinta de aliados destacados (la estrella en Admin > Aliados) ---------- */
+async function cargarMarcasPub() {
+  const track = document.getElementById('marcas-track-landing');
+  if (!track) return;
+  const { data } = await supabase.from('aliados_publico').select('nombre,imagen_url,categoria,instagram').eq('destacado', true);
+  if (!data?.length) { track.closest('.cinta').style.display = 'none'; return; }
+  const item = (m, copia) => `<a class="marca" href="${esc(m.instagram || 'Directorio.html')}" target="_blank" rel="noopener"${copia ? ' aria-hidden="true" tabindex="-1"' : ''}>
+    <img src="${esc(m.imagen_url || 'icon-club.png')}" alt="" width="56" height="56">
+    <span><b>${esc(m.nombre)}</b>${m.categoria ? `<small>${esc(m.categoria)}</small>` : ''}</span></a>`;
+  // Dos mitades idénticas (carrusel-auto.js hace el bucle a la mitad exacta);
+  // con pocos aliados cada mitad se repite para llenar pantallas anchas.
+  const veces = Math.max(1, Math.ceil(12 / data.length));
+  track.innerHTML = Array.from({ length: veces * 2 }, (_, k) => data.map(m => item(m, k > 0)).join('')).join('');
 }
 
 /* ---------- Aliados ---------- */
@@ -322,6 +195,11 @@ let PLANES_LANDING = {}; // slug -> fila de "planes", para poblar el modal de Cl
 
 let DURACIONES_LANDING = {}; // slug -> [fila de "planes_duraciones", ...], solo informativo para el precio "Desde"
 
+// La portada (body.landing) usa botón propio y beneficios sin emoji inicial
+// (ya llevan un chulo); Invitacion.html conserva su tarjeta de siempre.
+const ES_LANDING = document.body.classList.contains('landing');
+const sinEmojiInicial = (s) => String(s ?? '').replace(/^[\p{Extended_Pictographic}\u221E\u2605\uFE0F\s]+/u, '');
+
 function tarjetaPlanHtml(p, i) {
   const esPremium = p.slug === "premium";
   const esVitalicia = p.slug === "vitalicia";
@@ -330,7 +208,9 @@ function tarjetaPlanHtml(p, i) {
   // Planes.html) -- acá solo se muestra "Desde $X" para que el precio no
   // quede engañoso; elegir cuántos meses se hace ya adentro del checkout.
   const tieneDuraciones = (DURACIONES_LANDING[p.slug] || []).length > 0;
-  const precioMostrado = tieneDuraciones ? `Desde ${esc(p.precio_texto)}` : esc(p.precio_texto);
+  const precioMostrado = tieneDuraciones
+    ? (ES_LANDING ? `<em>Desde</em> ${esc(p.precio_texto)}` : `Desde ${esc(p.precio_texto)}`)
+    : esc(p.precio_texto);
 
   return `
     <article class="plan ${claseSlug} fade-up" data-cc-modal="${p.slug}" style="--delay:${i * 110}ms;cursor:pointer">
@@ -344,9 +224,11 @@ function tarjetaPlanHtml(p, i) {
       <div class="plan__precio">${precioMostrado}<small> ${esc(p.precio_sufijo || "")}</small></div>
       <div class="plan__ciclo">${esc(p.ciclo_texto || "")}</div>
       <ul class="plan__beneficios">
-        ${(p.beneficios || []).map(b => `<li><span class="dot"></span>${esc(b)}</li>`).join("")}
+        ${(p.beneficios || []).map(b => `<li><span class="dot"></span>${esc(ES_LANDING ? sinEmojiInicial(b) : b)}</li>`).join("")}
       </ul>
-      <button type="button" class="plan__cc-toggle">Ver mi ClubCard ${ic('credit-card')}</button>
+      ${ES_LANDING
+        ? `<button type="button" class="btn plan__btn">${esc(p.cta_texto || 'Elegir plan')}</button>`
+        : `<button type="button" class="plan__cc-toggle">Ver mi ClubCard ${ic('credit-card')}</button>`}
     </article>`;
 }
 
@@ -523,17 +405,18 @@ async function cargarProgramasPub() {
 
   const LIMITE = 6;
   const tarjeta = p => `
-    <div class="programa-card fade-up" data-prog-modal="${p.id}" style="cursor:pointer">
-      ${p.imagen_url ? `
-      <div class="programa-card__img-wrap">
-        <img src="${p.imagen_url}" alt="${esc(p.nombre)}" style="width:100%;height:180px;object-fit:cover;display:block">
-        ${p.categoria ? `<span class="programa-card__cat">${esc(p.categoria)}</span>` : ''}
-      </div>` : ''}
-      <div style="padding:20px">
-        <h3 style="font-family:var(--display);font-size:20px;font-weight:600;color:inherit">${esc(p.nombre)}</h3>
+    <article class="ficha ficha--clic fade-up" data-prog-modal="${p.id}">
+      ${p.imagen_url ? `<div class="ficha__foto"><img src="${esc(p.imagen_url)}" alt="" loading="lazy"></div>` : ''}
+      <div class="ficha__cuerpo">
+        ${p.categoria ? `<span class="ficha__meta">${esc(p.categoria)}</span>` : ''}
+        <h3>${esc(p.nombre)}</h3>
+        <button type="button" class="enlace">Conocer el programa ${ic('arrow-right')}</button>
       </div>
-    </div>`;
+    </article>`;
 
+  // Con programas reales, la lista de respaldo pasa a ser una rejilla.
+  grid.className = 'rejilla';
+  grid.closest('.partida')?.classList.remove('partida');
   grid.innerHTML = data.slice(0, LIMITE).map(tarjeta).join('');
   observarTarjetasNuevas(grid);
   if (window.lucide) lucide.createIcons();
@@ -625,12 +508,14 @@ async function cargarProfesionalesPub() {
   if (seccion) seccion.style.display = '';
 
   grid.innerHTML = data.map((p, i) => `
-    <div class="profe-card fade-up" style="--delay:${i * 110}ms">
-      ${p.imagen_url ? `<img class="img-pop" src="${p.imagen_url}" alt="${esc(p.nombre)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;margin-bottom:12px">` : `<span style="width:72px;height:72px;border-radius:50%;background:var(--verde-soft,#e8f5ec);display:flex;align-items:center;justify-content:center;margin-bottom:12px;font-size:24px;font-weight:700;color:var(--verde)">${esc((p.nombre||'P')[0])}</span>`}
-      <div style="font-weight:600;font-size:15px;margin-bottom:4px">${esc(p.nombre)}</div>
-      <div style="font-size:13px;opacity:.6;margin-bottom:8px">${esc(p.area || '')}</div>
-      <p style="font-size:13px;opacity:.6;line-height:1.5">${esc(p.descripcion || '')}</p>
-    </div>`).join('');
+    <article class="ficha fade-up" style="--delay:${Math.min(i, 4) * 80}ms">
+      <div class="ficha__cuerpo">
+        ${p.imagen_url ? `<img class="ficha__avatar" src="${esc(p.imagen_url)}" alt="" loading="lazy">` : `<span class="ficha__avatar">${esc((p.nombre || '?')[0])}</span>`}
+        <h3>${esc(p.nombre)}</h3>
+        <span class="ficha__meta">${esc(p.area || '')}</span>
+        <p>${esc(p.descripcion || '')}</p>
+      </div>
+    </article>`).join('');
 
   observarTarjetasNuevas(grid);
   if (window.lucide) lucide.createIcons();
@@ -642,50 +527,32 @@ function tarjetaEvento(e, confirmados) {
   const facil = e.facilitadores_educacion;
   const cat = e.categorias_educacion?.nombre;
 
-  let badgeCupo = '';
+  let cupo = '';
   if (e.cupo_maximo) {
     const restantes = e.cupo_maximo - confirmados;
-    badgeCupo = restantes > 0
-      ? `<span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fff4e5;color:#b9770e;white-space:nowrap">🔥 Quedan ${restantes} cupos</span>`
-      : `<span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:#fdeaea;color:#c0392b;white-space:nowrap">Cupos agotados</span>`;
+    cupo = restantes > 0 ? `Quedan ${restantes} cupos` : 'Cupos agotados';
   }
 
   return `
-    <div class="programa-card fade-up">
-      <div class="programa-card__img-wrap">
-        <img src="${e.imagen_url || 'icon-club.png'}" alt="${esc(e.titulo)}" style="width:100%;height:160px;object-fit:cover;display:block">
-        ${cat ? `<span class="programa-card__cat">${esc(cat)}</span>` : ''}
+    <article class="ficha fade-up">
+      <div class="ficha__foto"><img src="${esc(e.imagen_url || 'icon-club.png')}" alt="" loading="lazy"></div>
+      <div class="ficha__cuerpo">
+        <span class="ficha__meta">${[fechaFmt, cat].filter(Boolean).map(esc).join(' · ')}</span>
+        <h3>${esc(e.titulo)}</h3>
+        ${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ''}
+        ${facil?.nombre ? `<p class="ficha__quien">${facil.foto_url ? `<img src="${esc(facil.foto_url)}" alt="">` : ''}Dictado por ${esc(facil.nombre)}</p>` : ''}
+        ${cupo ? `<p class="ficha__cupo">${cupo}</p>` : ''}
+        <a href="Registro.html?modo=registro" class="btn btn--primario btn--bloque">Únete gratis para participar</a>
       </div>
-      <div style="padding:20px">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px">
-          <span style="font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;background:var(--verde-soft,#e8f5ee);color:var(--verde,#095544)">${fechaFmt}</span>
-          ${badgeCupo}
-        </div>
-        <h3 style="font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:8px">${esc(e.titulo)}</h3>
-        ${e.descripcion ? `<p style="font-size:13.5px;opacity:.7;line-height:1.6;margin-bottom:14px">${esc(e.descripcion)}</p>` : ''}
-        ${facil?.nombre ? `
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
-          ${facil.foto_url
-            ? `<img src="${facil.foto_url}" alt="${esc(facil.nombre)}" style="width:28px;height:28px;border-radius:50%;object-fit:cover">`
-            : `<span style="width:28px;height:28px;border-radius:50%;background:var(--verde-soft,#e8f5ec);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--verde)">${esc(facil.nombre[0])}</span>`}
-          <span style="font-size:13px;opacity:.6">Dictado por ${esc(facil.nombre)}</span>
-        </div>` : ''}
-        <a href="Registro.html?modo=registro" class="btn btn--primario" style="width:100%;justify-content:center">Únete gratis para participar &rarr;</a>
-      </div>
-    </div>`;
+    </article>`;
 }
 
 function tarjetaHistorialEvento(e) {
   const fechaFmt = new Date(e.fecha + 'T00:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
   return `
     <div class="historial-edu-card">
-      ${e.imagen_url
-        ? `<img src="${e.imagen_url}" alt="${esc(e.titulo)}">`
-        : `<div style="height:120px;background:var(--verde-soft,#e8f5ec);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:var(--verde)">${esc((e.titulo || 'E')[0])}</div>`}
-      <div class="historial-edu-card__body">
-        <div style="font-size:11px;color:rgba(0,0,0,.45);margin-bottom:4px">${fechaFmt}</div>
-        <div style="font-size:13.5px;font-weight:600;line-height:1.3">${esc(e.titulo)}</div>
-      </div>
+      ${e.imagen_url ? `<img src="${esc(e.imagen_url)}" alt="" loading="lazy">` : ''}
+      <div class="historial-edu-card__body"><small>${fechaFmt}</small><b>${esc(e.titulo)}</b></div>
     </div>`;
 }
 
@@ -750,13 +617,15 @@ async function cargarVacantesPub() {
   }
 
   grid.innerHTML = data.map((v, i) => `
-    <div class="profe-card fade-up" style="--delay:${i * 110}ms">
-      ${v.aliados?.imagen_url ? `<img class="img-pop" src="${v.aliados.imagen_url}" alt="${esc(v.aliados.nombre || '')}" style="width:56px;height:56px;border-radius:10px;object-fit:cover;margin-bottom:12px">` : `<span style="width:56px;height:56px;border-radius:10px;background:var(--verde-soft,#e8f5ec);display:flex;align-items:center;justify-content:center;margin-bottom:12px;font-size:20px;font-weight:700;color:var(--verde)">${esc((v.aliados?.nombre || 'V')[0])}</span>`}
-      <div style="font-weight:600;font-size:15px;margin-bottom:4px">${esc(v.titulo)}</div>
-      <div style="font-size:13px;opacity:.6;margin-bottom:8px">${esc(v.aliados?.nombre || '')}</div>
-      ${v.descripcion ? `<p style="font-size:13px;opacity:.6;line-height:1.5;margin-bottom:14px">${esc(v.descripcion)}</p>` : ''}
-      <a class="btn btn--primario" style="width:100%;justify-content:center" href="Registro.html?modo=registro">Regístrate para postularte</a>
-    </div>`).join('');
+    <article class="ficha fade-up" style="--delay:${Math.min(i, 4) * 80}ms">
+      <div class="ficha__cuerpo">
+        ${v.aliados?.imagen_url ? `<img class="ficha__avatar" src="${esc(v.aliados.imagen_url)}" alt="" loading="lazy">` : ''}
+        <h3>${esc(v.titulo)}</h3>
+        <span class="ficha__meta">${esc(v.aliados?.nombre || '')}</span>
+        ${v.descripcion ? `<p>${esc(v.descripcion)}</p>` : ''}
+        <a class="btn btn--primario btn--bloque" href="Registro.html?modo=registro">Regístrate para postularte</a>
+      </div>
+    </article>`).join('');
 
   observarTarjetasNuevas(grid);
   seccion.style.display = '';
@@ -765,7 +634,7 @@ async function cargarVacantesPub() {
 
 /* ---------- Carrusel de promociones destacadas (solo visual) ---------- */
 async function cargarCarruselPromos() {
-  const { data: promos, error } = await supabase
+  const { data, error } = await supabase
     .from('promociones')
     .select('*')
     .eq('en_carrusel', true)
@@ -773,7 +642,8 @@ async function cargarCarruselPromos() {
     .or('foto_url.not.is.null,fotos_urls.not.is.null')
     .order('created_at', { ascending: false });
 
-  if (error || !promos?.length) return;
+  const promos = (data || []).filter(promoVigente);
+  if (error || !promos.length) return;
 
   const aliadoIds = [...new Set(promos.map(p => p.aliado_id))];
   const { data: aliadosData } = await supabase
@@ -786,105 +656,30 @@ async function cargarCarruselPromos() {
   const track = document.getElementById('promo-carrusel-track');
   if (!wrap || !track) return;
 
-  // La lista se duplica SOLO cuando el scroll automático está activo
-  // (escritorio) -- ahí sí hace falta para que el loop se vea infinito sin
-  // corte. En celular esa animación se apaga (ver @media 600px en
-  // styles.css) y el usuario desliza manualmente, así que duplicar ahí
-  // mostraba la primera promo otra vez apenas se llegaba a la última.
-  const esMovil = window.matchMedia("(max-width: 600px)").matches;
-  const items = esMovil ? promos : [...promos, ...promos];
-  track.innerHTML = items.map(p => {
+  track.innerHTML = promos.map((p, i) => {
     const al = aliadosMap.get(p.aliado_id);
-    const esFlyer = (p.foto_url || '').includes('flyer=1');
-    if (esFlyer) {
-      return `
-      <div class="promo-card" style="--pc-cc:${colorCategoria(al?.categoria)}">
-        <img class="promo-card__img" src="${p.foto_url}" alt="${esc(p.descripcion || '')}" style="height:auto;aspect-ratio:4/5;object-fit:cover">
-      </div>`;
+    if ((p.foto_url || '').includes('flyer=1')) {
+      return `<article class="pv pv--flyer fade-up"><img src="${esc(p.foto_url)}" alt="${esc(p.descripcion || p.titulo || '')}" loading="lazy"></article>`;
     }
-    return promoCardHtml(p, al);
+    return promoCardHtml(p, al, i);
   }).join('');
-  track.querySelectorAll('[data-pm-carrusel]').forEach(initPmCarrusel);
-  track.querySelectorAll('.pm-card').forEach(ajustarArmoniaPromoCard);
-  wrap.style.display = 'block';
-  // El elemento estaba display:none al cargar la página, así que el
-  // IntersectionObserver original (armado en app.js al cargar) nunca lo
-  // pudo "ver" a tiempo. Se registra ahora que ya existe/es visible --
-  // entra animado como el resto, y se repite igual al subir/bajar.
-  window.observarEntrada?.(wrap);
+  wrap.style.display = '';
+  observarTarjetasNuevas(track);
+  if (window.lucide) lucide.createIcons();
 
-  // En celular: una tarjeta a todo el ancho que salta sola a la siguiente
-  // cada 2s (el desfile continuo de escritorio no cabe bien en pantallas
-  // chicas). Tocarla la congela para leerla, y se puede arrastrar con el
-  // dedo para moverse manualmente entre promociones.
-  if (window.matchMedia('(max-width: 600px)').matches) {
-    let idx = 0;
-    let intervalId = null;
-    let pausado = false;
-    let arrastrando = false;
-    let startX = 0;
-    let deltaX = 0;
-    let normalizarTimeout = null;
-
-    // "items" trae cada promo duplicada ([...promos, ...promos]) para que al
-    // llegar al final se pueda seguir avanzando hacia una copia idéntica de
-    // la primera -- en vez de saltar de golpe (animado) desde el final hasta
-    // el principio, que se veía como un brinco. Al terminar la transición
-    // hacia esa copia, se reposiciona en silencio (sin transición) al mismo
-    // punto en el original: como es idéntico, no se nota el salto.
-    function irA(i, animar) {
-      idx = Math.max(0, i);
-      track.style.transition = animar ? 'transform .35s ease' : 'none';
-      track.style.transform = `translateX(calc(-${idx * 100}vw + ${deltaX}px))`;
-      clearTimeout(normalizarTimeout);
-      if (animar) {
-        normalizarTimeout = setTimeout(() => {
-          if (idx >= promos.length) {
-            idx -= promos.length;
-            track.style.transition = 'none';
-            // Fuerza al navegador a aplicar "sin transición" antes de mover
-            // la tarjeta -- si no, en Safari/iOS a veces el cambio de
-            // transición y el de posición quedan en el mismo paquete visual
-            // y el salto se ve animado hacia atrás (como si retrocediera).
-            void track.offsetWidth;
-            track.style.transform = `translateX(calc(-${idx * 100}vw))`;
-          }
-        }, 360);
-      }
-    }
-    function detenerAuto() { if (intervalId) clearInterval(intervalId); intervalId = null; }
-    function iniciarAuto() {
-      detenerAuto();
-      intervalId = setInterval(() => { if (!pausado && !arrastrando) irA(idx + 1, true); }, 2000);
-    }
-
-    track.addEventListener('touchstart', (e) => {
-      pausado = true;
-      arrastrando = true;
-      startX = e.touches[0].clientX;
-      deltaX = 0;
-    }, { passive: true });
-    track.addEventListener('touchmove', (e) => {
-      if (!arrastrando) return;
-      deltaX = e.touches[0].clientX - startX;
-      irA(idx, false);
-    }, { passive: true });
-    track.addEventListener('touchend', () => {
-      arrastrando = false;
-      const umbral = window.innerWidth * 0.18;
-      if (deltaX < -umbral) idx += 1;
-      else if (deltaX > umbral) idx -= 1;
-      deltaX = 0;
-      irA(idx, true);
-      setTimeout(() => { pausado = false; }, 2500);
-    }, { passive: true });
-
-    irA(0, false);
-    iniciarAuto();
-  }
+  // Las mismas promos alimentan la escena del hero (landing.js). Se deja
+  // también en window por si este módulo termina antes de que escuche.
+  window.PROMOS_ESCENA = promos
+    .filter(p => pctDerivada(p) != null && mediosPromo(p)[0] && !esMediaVideo(mediosPromo(p)[0]) && !(p.foto_url || '').includes('flyer=1'))
+    .map(p => {
+      const al = aliadosMap.get(p.aliado_id);
+      return { foto: mediosPromo(p)[0], titulo: p.titulo || '', pct: pctDerivada(p), hasta: !!p.pct_hasta, aliado: al?.nombre || '', logo: al?.imagen_url || '' };
+    });
+  window.dispatchEvent(new Event('club:promos'));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  cargarMarcasPub();
   cargarPlanesPub();
   cargarProgramasPub();
   cargarProfesionalesPub();

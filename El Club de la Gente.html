@@ -26,14 +26,14 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-club.png?v=2" type="image/png">
   <link rel="apple-touch-icon" href="icon-club.png?v=2">
-  <meta name="theme-color" content="#095544">
+  <meta name="theme-color" content="#0A4F2A">
   <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="El Club">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Rye&family=Permanent+Marker&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Figtree:wght@400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=145">
   <script type="application/ld+json">
   {
@@ -46,359 +46,262 @@
     "address": { "@type": "PostalAddress", "addressLocality": "Fusagasugá", "addressRegion": "Cundinamarca", "addressCountry": "CO" }
   }
   </script>
-  <style>
-    /* ============================================================
-       IDENTIDAD VISUAL NUEVA — solo esta página (landing pública).
-       Redefine los tokens de styles.css a nivel de :root DENTRO de este
-       <style> propio -- como ninguna otra página carga este bloque, el
-       cambio queda aislado aquí; ClubCard, Directorio, Perfil y Admin
-       siguen con la paleta de siempre.
-       Verde: #0E8A3E · Amarillo: #F5C518 · Grafito: #1E2328 · Durazno: #FCE9DD
-       --verde-claro cambia de rol: antes era el verde vivo de acento, ahora
-       ese lugar lo ocupa el amarillo (el verde de marca ya es vivo de por
-       sí); se nota sobre todo en acentos sobre fondo oscuro (hero, footer).
-       ============================================================ */
-    :root {
-      --negro: #1E2328;
-      --negro-2: #15181C;
-      --crema: #FFF8F2;
-      --crema-2: #F7E2D2;
-      --verde: #0E8A3E;
-      --verde-hover: #0B6E32;
-      --verde-claro: #F5C518;
-      --verde-soft: rgba(14, 138, 62, 0.10);
-      --tinta: #1E2328;
-      --tinta-60: rgba(30, 35, 40, 0.62);
-      --tinta-45: rgba(30, 35, 40, 0.45);
-      --linea: rgba(30, 35, 40, 0.14);
-      --linea-fuerte: rgba(30, 35, 40, 0.85);
-      --crema-en-negro: #FCE9DD;
-      --gris-ticker: #8A8580;
-      --linea-clara: rgba(252, 233, 221, 0.18);
-      --tinta-clara-60: rgba(252, 233, 221, 0.64);
-    }
-    /* Toda la plataforma (esta página) pasa a fondo oscuro con el mismo
-       patrón de figuritas que ya se ve en el hero -- antes solo iba
-       "lavado" y casi no se notaba fuera del hero/footer; ahora se ve
-       igual de marcado en toda la página. El texto por defecto pasa a
-       claro para leerse sobre ese fondo. */
-    /* El fondo ya no vive en el body ni en cada sección -- en celular
-       (sobre todo iOS/Safari) "background-attachment: fixed" se ignora o
-       se ve con tirones. En su lugar hay un panel fijo de verdad detrás de
-       todo (#fondo-fijo, position:fixed) con el mismo patrón; body y las
-       secciones oscuras quedan transparentes para que se vea a través. */
-    body { background: transparent; color: var(--crema-en-negro); }
-    #fondo-fijo {
-      position: fixed; inset: 0; z-index: -1; pointer-events: none;
-      background-image: url("patron-fondo-oscuro.png?v=1");
-      background-repeat: repeat;
-      background-size: 400px auto;
-      background-color: var(--negro);
-    }
-    /* El amarillo pasa a ser el único acento vivo ahora que todo el fondo es
-       oscuro (antes era verde en las zonas claras y amarillo solo en hero). */
-    .italic-verde { color: var(--verde-claro); }
-
-    /* ---- Nav oscuro ---- */
-    .nav { background: rgba(21,24,28,.72); }
-    .nav.is-scrolled { background: rgba(21,24,28,.92); border-bottom-color: var(--linea-clara); }
-    .nav__links a, .nav__links button[data-quienes-btn] { color: var(--crema-en-negro); }
-    .nav__links a.nav__login { border-color: var(--linea-clara); }
-    .nav__links a.nav__login:hover { background: var(--crema-en-negro); color: var(--negro); border-color: var(--crema-en-negro); }
-    .nav__burger span { background: var(--crema-en-negro); }
-    .nav__mobile { background-color: var(--negro); border-bottom-color: var(--linea-clara); }
-    .nav__mobile a, .nav__mobile button[data-quienes-btn] { color: var(--crema-en-negro); border-bottom-color: var(--linea-clara); }
-    .nav__mobile-login { color: var(--verde-claro) !important; }
-
-    /* ---- Botón secundario sobre fondo oscuro (modales, sheets) ---- */
-    .btn--secundario { color: var(--crema-en-negro); border-color: var(--linea-clara); }
-    .btn--secundario:hover { background: var(--crema-en-negro); color: var(--negro); border-color: var(--crema-en-negro); }
-
-    /* ---- Cada sección (.seccion--negro) pinta su propio fondo sólido
-       encima del body, así que tapaba el patrón de figuritas aunque el
-       body ya lo tuviera -- se le pone el mismo patrón a cada sección
-       también, para que se vea parejo en toda la página. ---- */
-    .seccion--negro { background: transparent; }
-
-    /* ---- Párrafo principal de cada sección: fondo amarillo para que
-       resalte el texto sobre el fondo oscuro, como un marcador. ---- */
-    .seccion--negro .seccion__sub {
-      display: inline-block;
-      background: var(--verde-claro);
-      color: var(--negro);
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-weight: 500;
-    }
-
-    /* El degradado y las letras blancas ya vienen del estilo base de
-       .marcas-carrusel en styles.css -- acá solo falta el margen. */
-    #marcas-carrusel-landing { margin-top: 0; }
-    .hero__grid { align-items: start !important; }
-    @media (max-width: 1000px) {
-      .hero__grid { grid-template-areas: "copy" "valores" !important; }
-      .hero__copy { grid-area: copy; }
-      .valores { grid-area: valores; }
-    }
-
-    /* ---- Hero oscuro: mismo criterio que .seccion--negro (que ya existe
-       en styles.css), pero aplicado a mano porque el hero es un <header>
-       aparte -- los acentos pasan a amarillo (--verde-claro) para resaltar
-       sobre el fondo grafito, en vez del verde que ahí se vería apagado. */
-    .hero {
-      padding-top: 0;
-      background: transparent;
-      color: var(--crema-en-negro);
-    }
-    .hero .tag { color: var(--negro); background: var(--verde-claro); }
-    .hero .tag .dot { background: var(--negro); }
-    .hero__title { color: var(--crema-en-negro); }
-    .hero .italic-verde { color: var(--verde-claro); }
-    .hero .valor { border-top-color: var(--linea-clara); }
-    .hero .valor:last-child { border-bottom-color: var(--linea-clara); }
-    .hero .valor::before { background: var(--verde-claro); }
-    .hero .valor__n, .hero .valor__ic { color: var(--verde-claro); }
-    .hero .valor h3 { color: var(--crema-en-negro); }
-
-    /* ---- Textos del hero con fondo durazno, mismo criterio "marcador"
-       que ya usa .seccion__sub. ---- */
-    .hero__desc, .hero .valor p {
-      display: inline-block;
-      background: rgba(252, 233, 221, 0.62);
-      color: var(--negro);
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-weight: 500;
-    }
-    .hero .valor p { padding: 4px 10px; border-radius: 6px; margin-top: 6px; }
-
-    /* ---- Footer: fondo blanco (ver styles.css) -- ya NO lleva la textura
-       oscura que tenía antes, por eso esta regla se vacía: si se vuelve a
-       poner aquí un background-image, gana por orden de cascada sobre el
-       "background: #fff" de styles.css y el footer se ve oscuro otra vez
-       aunque styles.css diga blanco. */
-
-    /* ---- Tarjetas de Programas sociales y Educación: siguen con fondo
-       blanco (.programa-card en styles.css), pero el texto heredaba el
-       color claro de la página oscura y casi no se veía -- se fuerza el
-       mismo grafito oscuro de siempre adentro de la tarjeta. ---- */
-    .programa-card, .historial-edu-card { color: var(--tinta); }
-  </style>
+  <!-- Todo el diseño propio de la portada vive en landing.css (acotado a
+       body.landing) y su movimiento en landing.js: no afecta otras páginas. -->
+  <link rel="stylesheet" href="landing.css?v=1">
+  <script>document.documentElement.classList.add("js");</script>
 </head>
-<body>
-  <div id="fondo-fijo" aria-hidden="true"></div>
-  <div class="page-loader" id="page-loader"><img src="icon-club-isotipo.png" alt=""></div>
-  <script>(function(){var l=document.getElementById('page-loader');function ocultar(){if(!l)return;l.classList.add('is-hidden');setTimeout(function(){l.remove();},400);}window.addEventListener('load',ocultar);setTimeout(ocultar,4000);})();</script>
-
-  <div class="grain" aria-hidden="true"></div>
+<body class="landing">
+  <div class="intro" id="intro" aria-hidden="true"><img src="icon-club-isotipo.png" alt="" width="76" height="76"></div>
+  <script>
+    /* Cortina de entrada: se va apenas cargan las fuentes (máx. 1,1 s), sin
+       esperar fotos ni videos. En la misma sesión ya no se repite. */
+    (function () {
+      var h = document.documentElement, intro = document.getElementById("intro"), hecho = false, vista = false;
+      try { vista = sessionStorage.getItem("ecdlg_intro") === "1"; sessionStorage.setItem("ecdlg_intro", "1"); } catch (e) {}
+      function listo() { if (hecho) return; hecho = true; h.classList.add("listo"); setTimeout(function () { intro.remove(); }, 900); }
+      if (vista || matchMedia("(prefers-reduced-motion: reduce)").matches) { intro.remove(); hecho = true; h.classList.add("listo"); return; }
+      var minimo = new Promise(function (r) { setTimeout(r, 550); });
+      Promise.all([minimo, document.fonts ? document.fonts.ready : null]).then(listo);
+      setTimeout(listo, 1100);
+    })();
+  </script>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
 
   <!-- ============================================================
-       SECCIÓN A — NAVEGACIÓN
+       NAVEGACIÓN
        ============================================================ -->
-  <nav class="nav" id="nav" data-screen-label="Nav">
+  <nav class="nav" id="nav" data-screen-label="Nav" aria-label="Principal">
     <div class="wrap">
-      <a class="logo" href="#top" aria-label="El Club de la Gente">
-        <img src="logo-club.png" alt="El Club de la Gente" class="logo-img--inv" style="height:38px;width:auto;">
+      <a class="logo" href="#top" aria-label="El Club de la Gente, inicio">
+        <img src="logo-club.png" alt="El Club de la Gente" width="79" height="44">
       </a>
-
       <div class="nav__links">
+        <a href="#aliados">Promociones</a>
+        <a href="#programas">Programas sociales</a>
+        <a href="#membresias">Membresías</a>
         <button type="button" data-quienes-btn>Quiénes somos</button>
-        <a href="Login.html" class="nav__login"><i data-lucide="user-round"></i> Iniciar sesión</a>
       </div>
-
-      <button class="nav__burger" id="burger" aria-label="Abrir menú">
-        <span></span><span></span><span></span>
-      </button>
+      <div class="nav__acciones">
+        <a href="Login.html" class="nav__login">Iniciar sesión</a>
+        <a href="Registro.html?modo=registro" data-registro class="btn btn--amarillo btn--chico">Únete gratis</a>
+        <button class="nav__burger" id="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav-mobile">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
     </div>
   </nav>
 
-  <!-- Fuera de <nav>: el backdrop-filter del nav (blur) puede "filtrarse" a
-       hijos de posición fija en Safari/iOS y volverlos translúcidos, así
-       que este panel vive como hermano, no como hijo. -->
+  <!-- Fuera de <nav>: el backdrop-filter del nav puede "filtrarse" a hijos
+       fijos en Safari/iOS, así que este panel vive como hermano. -->
   <div class="nav__mobile" id="nav-mobile">
-    <a href="Login.html" class="nav__mobile-login">Iniciar sesión</a>
+    <a href="#aliados">Promociones</a>
+    <a href="#programas">Programas sociales</a>
+    <a href="#membresias">Membresías</a>
     <button type="button" data-quienes-btn data-cerrar-menu>Quiénes somos</button>
+    <a href="Login.html">Iniciar sesión</a>
   </div>
-
-  <!-- ============================================================
-       CARRUSEL DE MARCAS AMAZON
-       ============================================================ -->
-  <h2 class="display" style="text-align:center;font-size:clamp(34px,5.2vw,56px);line-height:1.05;padding:34px 20px 10px">Nuestros aliados <span class="italic-verde">comerciales</span></h2>
-  <div class="marcas-carrusel" id="marcas-carrusel-landing" aria-label="Aliados destacados">
-    <div class="marcas-carrusel__track" id="marcas-track-landing"></div>
-  </div>
-  <script type="module">
-    import { supabase } from './supabase.js';
-    const track = document.getElementById('marcas-track-landing');
-    const wrap  = document.getElementById('marcas-carrusel-landing');
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    // Antes mostraba "marcas_aliadas" (marcas afiliadas tipo Amazon, cargadas
-    // a mano desde Admin). Ahora muestra los aliados reales marcados como
-    // "destacado" (la estrella en Admin > Aliados) -- coincide con lo que ya
-    // dice el título de esta sección, "Nuestros aliados comerciales".
-    const { data } = await supabase.from('aliados_publico').select('nombre,imagen_url,categoria,instagram').eq('destacado', true);
-    if (!data || !data.length) { wrap.classList.add('marcas-carrusel--vacio'); }
-    else {
-      const items = [...data, ...data];
-      track.innerHTML = items.map(m => `<div class="marcas-carrusel__item">
-        <div class="marcas-carrusel__col">
-          <a href="${m.instagram || 'Directorio.html'}" target="_blank" rel="noopener" title="${esc(m.nombre)}">
-            <img src="${m.imagen_url}" alt="${esc(m.nombre)}">
-          </a>
-          ${m.categoria ? `<span class="marcas-carrusel__cat">${esc(m.categoria)}</span>` : ''}
-        </div>
-        <span class="marcas-carrusel__sep">✷</span>
-      </div>`).join('');
-    }
-  </script>
 
   <span id="top"></span>
+  <main id="contenido">
 
   <!-- ============================================================
-       SECCIÓN B — HERO
+       HERO — a la derecha, la escena animada: la ClubCard se valida y sale
+       el tiquete de una promoción real (los datos los manda app-cms.js).
        ============================================================ -->
   <header class="hero" id="hero" data-screen-label="Hero">
-    <div class="wrap">
-      <div class="hero__grid">
-        <div class="hero__copy">
-          <span class="tag fade-up d2">PRIMERA PLATAFORMA DE BENEFICIOS DE COLOMBIA <span class="tag__flag" aria-label="Colombia">🇨🇴</span></span>
-          <h1 class="display hero__title fade-up d3">El club que te da <span class="italic-verde">más de lo</span> que esperas.</h1>
-          <p class="hero__desc fade-up d4">Somos la primera plataforma de beneficios exclusivos de Colombia donde las personas ahorran más, aprenden cosas nuevas y con su compra apoyan causas sociales.</p>
+    <!-- Las líneas arqueadas del logo, dibujándose de fondo -->
+    <svg class="hero__arcos" viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">
+      <path pathLength="1" d="M-20 330 Q720 90 1460 330"/><path pathLength="1" d="M-20 372 Q720 132 1460 372"/>
+      <path pathLength="1" d="M-20 414 Q720 174 1460 414"/>
+    </svg>
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <h1 class="display hero__title" id="hero-title">El club que te da más de lo que esperas.</h1>
+        <p class="hero__desc">Somos la primera plataforma de beneficios exclusivos de Colombia donde las personas ahorran más, aprenden cosas nuevas y con su compra apoyan causas sociales.</p>
+        <div class="hero__cta">
+          <a href="Registro.html?modo=registro" data-registro class="btn btn--amarillo">Únete gratis</a>
+          <a href="#aliados" class="btn btn--linea">Ver promociones</a>
         </div>
+      </div>
 
-        <ol class="valores fade-up d5">
-          <li class="valor" data-valor="0">
-            <span class="valor__n">01</span>
-            <span class="valor__ic"><i data-lucide="piggy-bank"></i></span>
-            <span>
-              <h3>Ahorra de verdad</h3>
-              <p>Disfruta beneficios y descuentos exclusivos mientras apoyas el comercio local de Fusagasugá, todos los días.</p>
-            </span>
-          </li>
-          <li class="valor" data-valor="1">
-            <span class="valor__n">02</span>
-            <span class="valor__ic"><i data-lucide="graduation-cap"></i></span>
-            <span>
-              <h3>Aprende cosas nuevas</h3>
-              <p>Aprende nuevas habilidades, desarrolla tu potencial y abre nuevas oportunidades para tu futuro.</p>
-            </span>
-          </li>
-          <li class="valor" data-valor="2">
-            <span class="valor__n">03</span>
-            <span class="valor__ic"><i data-lucide="heart-handshake"></i></span>
-            <span>
-              <h3>Apoya lo que importa</h3>
-              <p>Con tu membresía contribuyes a proyectos sociales que generan un impacto real en la vida de muchos seres sintientes. </p>
-            </span>
-          </li>
-        </ol>
+      <div class="escena" id="escena">
+        <div class="escena__foto" id="escena-foto"><img class="escena__marca" src="icon-club-isotipo.png" alt=""></div>
+        <div class="escena__tiquete" id="escena-tiquete" aria-hidden="true">
+          <div class="escena__aliado"><img id="esc-logo" alt=""><span id="esc-aliado"></span></div>
+          <div class="escena__titulo" id="esc-titulo"></div>
+          <div class="escena__pct"><small id="esc-pre"></small><b id="esc-pct"></b><small>de descuento</small></div>
+        </div>
+        <div class="escena__card" id="escena-card">
+          <div class="ccv2 ccv2--premium">
+            <div class="ccv2-card ccv2-card--front ccv2-navidad-listo">
+              <img src="marco-card.png" class="ccv2-frame-img" alt="">
+              <div class="ccv2-front__in">
+                <span class="ccv2-brand">CLUBCARD</span>
+                <div class="ccv2-mid"><img src="logo-club.png" class="ccv2-logo-img" alt=""></div>
+                <div class="ccv2-footer">
+                  <div class="ccv2-name">Tu nombre aquí</div>
+                  <div class="ccv2-codigo"><span class="ccv2-codigo__lbl">Código:</span><span class="ccv2-codigo__val">300 000 0000</span></div>
+                </div>
+              </div>
+              <span class="escena__brillo"></span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="escena__pausa" id="escena-pausa" aria-label="Pausar animaciones" hidden><i data-lucide="pause"></i></button>
       </div>
     </div>
   </header>
 
   <!-- ============================================================
-       SECCIÓN D — ALIADOS COMERCIALES
+       ALIADOS DESTACADOS (cinta de logos, la llena app-cms.js)
        ============================================================ -->
-  <section class="seccion seccion--negro" id="aliados" data-screen-label="Aliados">
+  <section class="cinta" aria-labelledby="cinta-t">
+    <h2 class="cinta__t" id="cinta-t">Nuestros aliados comerciales</h2>
+    <div class="marcas-carrusel" id="marcas-carrusel-landing">
+      <div class="marcas-carrusel__track" id="marcas-track-landing"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       TRES PROPÓSITOS — cada uno abre su ficha (data-valor, ver app.js)
+       ============================================================ -->
+  <section class="seccion" id="valores" data-screen-label="Valores">
     <div class="wrap">
-      <div class="shead fade-up d1">
-        <div class="shead__body">
-          <span class="eyebrow">Promociones exclusivas</span>
-          <h2 class="display seccion__title">Donde tu membresía <span class="italic-verde">tiene valor real.</span></h2>
+      <div class="shead fade-up"><h2 class="display seccion__title">Una membresía. Tres propósitos.</h2></div>
+      <ul class="props">
+        <li class="prop prop--ahorra fade-up d1" data-valor="0">
+          <div class="prop__escena" aria-hidden="true">
+            <div class="rec">
+              <div class="rec__fila"><span>Precio normal</span><b class="rec__antes">$20.000</b></div>
+              <div class="rec__fila rec__fila--club"><span>Con el Club</span><b data-baja="20000" data-a="17000">$17.000</b></div>
+              <div class="rec__barra"><i></i></div>
+              <small>Ejemplo con 15% de descuento</small>
+            </div>
+          </div>
+          <h3>Ahorra de verdad</h3>
+          <p>Disfruta beneficios y descuentos exclusivos mientras apoyas el comercio local de Fusagasugá, todos los días.</p>
+          <button type="button" class="enlace">Cómo funciona el ahorro <i data-lucide="arrow-right"></i></button>
+        </li>
+        <li class="prop prop--aprende fade-up d2" data-valor="1">
+          <div class="prop__escena" aria-hidden="true">
+            <div class="esc"><span>Finanzas</span><span>Oratoria</span><span>Liderazgo</span><span>IA</span></div>
+          </div>
+          <h3>Aprende cosas nuevas</h3>
+          <p>Aprende nuevas habilidades, desarrolla tu potencial y abre nuevas oportunidades para tu futuro.</p>
+          <button type="button" class="enlace">Por qué aprender <i data-lucide="arrow-right"></i></button>
+        </li>
+        <li class="prop prop--apoya fade-up d3" data-valor="2">
+          <div class="prop__escena" aria-hidden="true">
+            <div class="red">
+              <svg viewBox="0 0 300 200"><path pathLength="1" d="M150 100 L52 54"/><path pathLength="1" d="M150 100 L250 62"/><path pathLength="1" d="M150 100 L176 170"/></svg>
+              <span class="red__c"><img src="icon-club-isotipo.png" alt=""></span>
+              <span class="red__n" style="--x:17.3%;--y:27%"><i data-lucide="paw-print"></i></span>
+              <span class="red__n" style="--x:83.3%;--y:31%"><i data-lucide="shopping-basket"></i></span>
+              <span class="red__n" style="--x:58.6%;--y:85%"><i data-lucide="sprout"></i></span>
+            </div>
+          </div>
+          <h3>Apoya lo que importa</h3>
+          <p>Con tu membresía contribuyes a proyectos sociales que generan un impacto real en la vida de muchos seres sintientes.</p>
+          <button type="button" class="enlace">A quién ayudamos <i data-lucide="arrow-right"></i></button>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       PROMOCIONES DE ALIADOS
+       ============================================================ -->
+  <section class="seccion seccion--suave" id="aliados" data-screen-label="Aliados">
+    <div class="wrap">
+      <div class="shead shead--fila fade-up">
+        <div>
+          <h2 class="display seccion__title">Donde tu membresía tiene valor real.</h2>
           <p class="seccion__sub">Descubre las promociones destacadas de nuestros aliados en Fusagasugá.</p>
         </div>
+        <div class="flechas" id="promo-flechas" hidden>
+          <button type="button" data-dir="-1" aria-label="Promociones anteriores"><i data-lucide="arrow-left"></i></button>
+          <button type="button" data-dir="1" aria-label="Promociones siguientes"><i data-lucide="arrow-right"></i></button>
+        </div>
       </div>
     </div>
+    <div id="promo-carrusel-wrap" style="display:none">
+      <div class="promos" id="promo-carrusel-track" tabindex="0" role="region" aria-label="Promociones destacadas"></div>
+    </div>
+  </section>
 
-    <div id="promo-carrusel-wrap" class="fade-zoom d2" style="display:none">
-      <div class="promo-carrusel">
-        <div class="promo-carrusel__track" id="promo-carrusel-track"></div>
+  <!-- ============================================================
+       PROFESIONALES (solo aparece si hay datos)
+       ============================================================ -->
+  <section class="seccion" id="profesionales" data-screen-label="Profesionales" style="display:none">
+    <div class="wrap">
+      <div class="shead fade-up">
+        <h2 class="display seccion__title">Asesoría experta, a tu alcance.</h2>
+        <p class="seccion__sub">Tu membresía también te conecta con profesionales de confianza en Fusagasugá.</p>
+      </div>
+      <div class="rejilla" id="profesionales-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       PROGRAMAS SOCIALES — la lista de abajo es el respaldo: si hay
+       programas cargados en Admin, app-cms.js la reemplaza por tarjetas.
+       ============================================================ -->
+  <section class="seccion" id="programas" data-screen-label="Programas">
+    <div class="wrap partida">
+      <div class="shead fade-up">
+        <h2 class="display seccion__title">Tu membresía también ayuda.</h2>
+        <p class="seccion__sub">Cada peso que ahorras también construye comunidad. Conoce los programas y postúlate como voluntario si es tu deseo.</p>
+      </div>
+      <div id="programas-grid">
+        <ul class="causas">
+          <li class="fade-up d1"><span><i data-lucide="paw-print"></i></span><div><h3>Fundaciones de perritos</h3><p>Apoyo a fundaciones de rescate animal.</p></div></li>
+          <li class="fade-up d2"><span><i data-lucide="shopping-basket"></i></span><div><h3>Mercados solidarios</h3><p>Entrega de mercados a personas en condición de calle.</p></div></li>
+          <li class="fade-up d3"><span><i data-lucide="sprout"></i></span><div><h3>Emprendimientos locales</h3><p>Fortalecimiento de negocios que están empezando en Fusagasugá.</p></div></li>
+        </ul>
       </div>
     </div>
   </section>
 
   <!-- ============================================================
-       SECCIÓN D2 — PROFESIONALES
+       EDUCACIÓN (solo aparece si hay eventos)
        ============================================================ -->
-  <section class="seccion seccion--negro" id="profesionales" data-screen-label="Profesionales" style="display:none">
+  <section class="seccion" id="educacion" data-screen-label="Educación" style="display:none">
     <div class="wrap">
-      <div class="shead fade-left d1">
-        <div class="shead__body">
-          <span class="eyebrow">Profesionales del Club</span>
-          <h2 class="display seccion__title">Asesoría experta, <span class="italic-verde">a tu alcance.</span></h2>
-          <p class="seccion__sub">Tu membresía también te conecta con profesionales de confianza en Fusagasúgá. Toca cada área para conocer al asesor y solicitar tu cita.</p>
-        </div>
+      <div class="shead fade-up">
+        <h2 class="display seccion__title">Aprende algo nuevo con nosotros.</h2>
+        <p class="seccion__sub">Talleres gratuitos de finanzas, ahorro y emprendimiento, abiertos a toda la comunidad.</p>
       </div>
-
-      <div class="profes-grid" id="profesionales-grid"></div>
-    </div>
-  </section>
-
-  <!-- ============================================================
-       SECCIÓN E — PROGRAMAS SOCIALES
-       ============================================================ -->
-  <section class="seccion seccion--negro" id="programas" data-screen-label="Programas">
-    <div class="wrap">
-      <div class="shead fade-right d1">
-        <div class="shead__body">
-          <span class="eyebrow">Programas sociales</span>
-          <h2 class="display seccion__title">Tu membresía <span class="italic-verde">también ayuda.</span></h2>
-          <p class="seccion__sub">Cada peso que ahorras también construye comunidad. Conoce los programas y postúlate como voluntario si es tu deseo.</p>
-        </div>
-      </div>
-      <div class="grid-2" id="programas-grid"></div>
-    </div>
-  </section>
-
-  <!-- ============================================================
-       SECCIÓN E-2 — EDUCACIÓN (último evento educativo)
-       ============================================================ -->
-  <section class="seccion seccion--negro" id="educacion" data-screen-label="Educación" style="display:none">
-    <div class="wrap">
-      <div class="shead fade-zoom d1">
-        <div class="shead__body">
-          <span class="eyebrow">Educación</span>
-          <h2 class="display seccion__title">Aprende algo <span class="italic-verde">nuevo con nosotros.</span></h2>
-          <p class="seccion__sub">Talleres gratuitos de finanzas, ahorro y emprendimiento, abiertos a toda la comunidad.</p>
-        </div>
-      </div>
-      <div class="grid-2" id="eventos-edu-grid"></div>
-      <div id="eventos-edu-historial-wrap" style="display:none;margin-top:36px">
-        <h3 style="font-family:var(--display);font-size:20px;font-weight:600;margin-bottom:14px">Talleres anteriores</h3>
+      <div class="rejilla" id="eventos-edu-grid"></div>
+      <div id="eventos-edu-historial-wrap" class="historial" style="display:none">
+        <h3>Talleres anteriores</h3>
         <div class="historial-edu-track" id="eventos-edu-historial"></div>
       </div>
     </div>
   </section>
 
   <!-- ============================================================
-       SECCIÓN E-3 — BOLSA DE TRABAJO
+       BOLSA DE TRABAJO (solo aparece si hay vacantes)
        ============================================================ -->
-  <section class="seccion seccion--negro" id="bolsa-trabajo" data-screen-label="Bolsa de trabajo" style="display:none">
+  <section class="seccion" id="bolsa-trabajo" data-screen-label="Bolsa de trabajo" style="display:none">
     <div class="wrap">
-      <div class="shead fade-up d1">
-        <div class="shead__body">
-          <span class="eyebrow">Bolsa de trabajo</span>
-          <h2 class="display seccion__title">Oportunidades de <span class="italic-verde">nuestros aliados.</span></h2>
-          <p class="seccion__sub">Vacantes publicadas por negocios aliados del Club. Escríbeles directo por WhatsApp, sin registro.</p>
-        </div>
+      <div class="shead fade-up">
+        <h2 class="display seccion__title">Oportunidades de nuestros aliados.</h2>
+        <p class="seccion__sub">Vacantes publicadas por negocios aliados del Club.</p>
       </div>
-      <div class="profes-grid" id="bolsa-grid"></div>
+      <div class="rejilla" id="bolsa-grid"></div>
     </div>
   </section>
 
   <!-- ============================================================
-       SECCIÓN F — MEMBRESÍAS
+       MEMBRESÍAS (respaldo estático; app-cms.js pone precios de Admin)
        ============================================================ -->
-  <section class="seccion seccion--negro" id="membresias" data-screen-label="Membresías">
+  <section class="seccion seccion--suave" id="membresias" data-screen-label="Membresías">
     <div class="wrap">
-      <div class="shead fade-left d1">
-        <div class="shead__body">
-          <span class="eyebrow">Membresías</span>
-          <h2 class="display seccion__title">Elige cómo quieres <span class="italic-verde">pertenecer.</span></h2>
-          <p class="seccion__sub">Cancela cuando quieras. Sin cláusulas. Sin letra pequeña.</p>
-        </div>
+      <div class="shead fade-up">
+        <h2 class="display seccion__title">Elige cómo quieres pertenecer.</h2>
+        <p class="seccion__sub">Cancela cuando quieras. Sin cláusulas. Sin letra pequeña.</p>
       </div>
-
       <div class="planes">
         <article class="plan plan--gratis fade-up d1">
           <span class="plan__tag">Plan gratis</span>
@@ -410,10 +313,11 @@
             <li><span class="dot"></span>ClubCard digital en tu perfil</li>
             <li><span class="dot"></span>Sube a Básico o Premium cuando quieras</li>
           </ul>
+          <a class="btn plan__btn" data-registro href="Registro.html?modo=registro">Elegir gratis</a>
         </article>
 
         <article class="plan plan--basica fade-up d2">
-          <span class="plan__tag">PLAN BÁSICO</span>
+          <span class="plan__tag">Plan básico</span>
           <div class="plan__precio">Desde $14.900<small> /mes</small></div>
           <div class="plan__ciclo">Sin cláusulas · cancela cuando quieras</div>
           <ul class="plan__beneficios">
@@ -422,10 +326,11 @@
             <li><span class="dot"></span>Calculadora de ahorro y comprobantes</li>
             <li><span class="dot"></span>Resumen mensual de ahorros por WhatsApp</li>
           </ul>
+          <a class="btn plan__btn" data-registro href="Registro.html?plan=basica&amp;comprar=1">Elegir básica</a>
         </article>
 
         <article class="plan plan--premium fade-up d3">
-          <span class="plan__badge-rec" id="badge-rec">Recomendado</span>
+          <span class="plan__badge-rec">Recomendado</span>
           <span class="plan__tag">Plan premium</span>
           <div class="plan__precio">Desde $19.900<small> /mes</small></div>
           <div class="plan__ciclo">Sin cláusulas · cancela cuando quieras</div>
@@ -435,32 +340,53 @@
             <li><span class="dot"></span>Descuentos premium y beneficios ampliados</li>
             <li><span class="dot"></span>Acceso prioritario a eventos del Club</li>
           </ul>
+          <a class="btn plan__btn" data-registro href="Registro.html?plan=premium&amp;comprar=1">Elegir premium</a>
         </article>
       </div>
+      <p class="dudas">¿Tienes dudas? <button type="button" class="enlace" data-faq-btn>Lee las preguntas frecuentes</button></p>
     </div>
   </section>
 
   <!-- ============================================================
-       SECCIÓN G — FOOTER
+       CIERRE — negocios y profesionales
+       ============================================================ -->
+  <section class="cierre" data-screen-label="Cierre">
+    <div class="wrap">
+      <h2 class="display seccion__title fade-up">Haz crecer tu negocio con el Club.</h2>
+      <div class="cierre__lado fade-up d2">
+        <p>Ser aliado te da visibilidad, clientes nuevos y presencia en nuestra plataforma y redes, sin costo de vinculación.</p>
+        <div class="cierre__cta">
+          <a class="btn btn--oscuro" href="Registro.html?rol=aliado">Quiero ser aliado</a>
+          <a class="enlace" href="Registro.html?rol=profesional">Soy profesional <i data-lucide="arrow-right"></i></a>
+        </div>
+      </div>
+    </div>
+  </section>
+  </main>
+
+  <!-- ============================================================
+       FOOTER
        ============================================================ -->
   <footer class="footer" data-screen-label="Footer">
     <div class="wrap">
       <div class="footer__brand">
-        <span class="logo__type" style="color:var(--negro)">
-          <span class="l1">El</span>
-          <span>Club de la</span>
-          <span>Gente</span>
-        </span>
-        <p class="footer__legal">© 2026 El Club de la Gente S.A.S. BIC<br>Fusagasugá, Colombia</p>
+        <img src="logo-club.png" alt="El Club de la Gente" width="150" height="84" loading="lazy">
       </div>
       <div class="footer__links">
-        <a href="https://www.instagram.com/clubdelagente" target="_blank" rel="noopener">Instagram</a>
         <button type="button" data-quienes-btn>Quiénes somos</button>
+        <button type="button" data-faq-btn>Preguntas frecuentes</button>
+        <a href="https://www.instagram.com/clubdelagente" target="_blank" rel="noopener">Instagram</a>
+      </div>
+      <div class="footer__links">
         <a href="Registro.html?rol=aliado">¿Quieres ser aliado?</a>
         <a href="Registro.html?rol=profesional">¿Quieres ser profesional?</a>
-        <button type="button" data-faq-btn>Preguntas frecuentes</button>
         <a href="Login.html">Iniciar sesión</a>
       </div>
+      <div class="footer__links">
+        <a href="Terminos.html">Términos y condiciones</a>
+        <a href="Privacidad.html">Política de privacidad</a>
+      </div>
+      <p class="footer__legal">© 2026 El Club de la Gente S.A.S. BIC. Fusagasugá, Colombia</p>
     </div>
   </footer>
 
@@ -483,9 +409,10 @@
        ============================================================ -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
-  <script src="carrusel-auto.js?v=7"></script>
-  <script src="app.js?v=32"></script>
-  <script type="module" src="app-cms.js?v=84"></script>
+  <script src="carrusel-auto.js?v=8"></script>
+  <script src="app.js?v=33"></script>
+  <script src="landing.js?v=1"></script>
+  <script type="module" src="app-cms.js?v=85"></script>
 
   <!-- ============================================================
        TWEAKS PANEL — solo para edición de diseño, nunca para visitantes.
@@ -503,7 +430,7 @@
     <script type="text/babel" src="tweaks-panel.jsx"></script>
     <script type="text/babel">
       const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
-        "accent": "#095544"
+        "accent": "#0C7A37"
       }/*EDITMODE-END*/;
 
       function ClubTweaks() {
@@ -521,7 +448,7 @@
           <TweaksPanel>
             <TweakSection label="Marca" />
             <TweakColor label="Color de acento" value={t.accent}
-              options={["#095544", "#0E7C4B", "#1C7C8C", "#3B5BDB"]}
+              options={["#0C7A37", "#0E7C4B", "#1C7C8C", "#3B5BDB"]}
               onChange={(v) => setTweak("accent", v)} />
           </TweaksPanel>
         );
