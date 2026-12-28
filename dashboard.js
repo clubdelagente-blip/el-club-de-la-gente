@@ -6507,7 +6507,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelUrl = new URLSearchParams(location.search).get("panel");
   // Al volver desde otra página (Directorio, Planes...) se retoma la sección
   // en la que iba, que quedó guardada en el historial.
-  const panelPrevio = history.state?.panel || panelUrl;
+  // Salvo que se haya salido de la app: ahí siempre se empieza en Inicio (app-ui.js).
+  const panelPrevio = window.ClubUI?.desdeInicio ? "inicio" : history.state?.panel || panelUrl;
   const panelInicial = panelPrevio && TITULOS[panelPrevio] ? panelPrevio : "inicio";
   history.replaceState({ ...history.state, panel: panelInicial }, "", location.href);
   mostrarPanel(panelInicial);

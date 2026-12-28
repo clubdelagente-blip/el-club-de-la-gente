@@ -92,7 +92,7 @@
   // Entre paneles de la misma página. "cambiar" es quien toca el DOM.
   var actual = null, ultimaPestana = "inicio", enCurso = null;
   function alCambiar(panel) {
-    actual = panel;
+    actual = panel; tocados = [];
     try { sessionStorage.setItem("ecdlg_panel_app", panel); } catch (e) {}
     var esPestana = PESTANAS.indexOf(panel) > -1;
     if (esPestana) ultimaPestana = panel;
@@ -106,7 +106,7 @@
     op = op || {};
     if (actual === panel) { cambiar(); return; }
     var hacer = function () { cardDeFrente(); cambiar(); alCambiar(panel); };
-    if (actual === null || op.sinMover) { hacer(); return; }
+    if (actual === null || op.sinMover || document.hidden) { hacer(); return; }
     var tipo = sentido(actual, panel, op.volver);
     if (enCurso) enCurso.skipTransition();
     if (!document.startViewTransition) { // navegadores viejos: entra solo lo nuevo
@@ -120,6 +120,63 @@
     t.ready.catch(function () {});
     t.finished.finally(function () { if (enCurso === t) { enCurso = null; delete raiz.dataset.nav; } });
   }
+
+  /* ---------- Al salir de la app y volver: siempre en Inicio ----------
+     Solo en el celular y con sesión, en Perfil y Directorio. El cambio se hace
+     al salir, para que al volver ya esté Inicio en pantalla.
+     Excepción: si hay algo a medio llenar (un formulario, un pago, una foto que
+     se está eligiendo) se conserva, porque salir a WhatsApp o al banco es parte
+     de ese paso. */
+  var enPerfil = /Perfil/.test(location.pathname), enDirectorio = /Directorio/.test(location.pathname);
+  var tocados = [], navegando = false, eligiendo = false;
+  function hayNavegacion() { navegando = true; }
+  function conSesionMovil() {
+    if (innerWidth > 860 || !(enPerfil || enDirectorio)) return false;
+    try { return Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); }); } catch (e) { return false; }
+  }
+  function aMedias() {
+    if (eligiendo) return true;
+    var m = document.getElementById("modal-tienda");
+    if (m && m.style.display !== "none" && m.querySelector("input:not([type=hidden]), textarea")) return true;
+    return tocados.some(function (c) { return c.isConnected && c.value; });
+  }
+  document.addEventListener("input", function (e) {
+    var c = e.target;
+    if (!c.matches("textarea, input") || /^(search|date|month|checkbox|radio|range)$/.test(c.type)) return;
+    if (/search|buscar/i.test(c.id + " " + c.className) || c.closest(".dir-search, .tienda-search")) return;
+    if (tocados.indexOf(c) < 0) tocados.push(c);
+  }, true);
+  document.addEventListener("click", function (e) { if (e.target.matches("input[type=file]")) eligiendo = true; }, true);
+  document.addEventListener("change", function (e) { if (e.target.type === "file") eligiendo = false; }, true);
+  addEventListener("pagehide", hayNavegacion);
+  addEventListener("pageshow", function () { navegando = false; });
+  function marcaFuera(v) { try { if (v) sessionStorage.setItem("ecdlg_fuera", "1"); else sessionStorage.removeItem("ecdlg_fuera"); } catch (e) {} }
+
+  // Si el celular cerró la página mientras estaba en segundo plano, vuelve a cargar aquí.
+  var desdeInicio = false;
+  try { desdeInicio = sessionStorage.getItem("ecdlg_fuera") === "1"; } catch (e) {}
+  marcaFuera(false);
+  if (conIntro && history.state && history.state.panel) desdeInicio = true; // apertura nueva que el sistema restauró
+  desdeInicio = desdeInicio && conSesionMovil();
+  if (desdeInicio && enDirectorio) location.replace("Perfil.html");
+
+  function alSalir() {
+    if (navegando || !conSesionMovil() || aMedias()) return;
+    marcaFuera(true);
+    if (enPerfil && window.irPanel && actual !== "inicio" && document.body.dataset.scrollY === undefined) {
+      history.replaceState({ panel: "inicio" }, "", "Perfil.html");
+      irPanel("inicio");
+    } else if (enPerfil) window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function alVolver() {
+    eligiendo = false;
+    var fuera = false;
+    try { fuera = sessionStorage.getItem("ecdlg_fuera") === "1"; } catch (e) {}
+    marcaFuera(false);
+    // En Aliados, o con una ventana abierta, se entra de nuevo a Inicio.
+    if (fuera && (enDirectorio || document.body.dataset.scrollY !== undefined)) location.replace("Perfil.html");
+  }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) alSalir(); else alVolver(); });
 
   /* ---------- Barra inferior ---------- */
   function marcarPestana(p) {
@@ -216,5 +273,5 @@
     arrastrable(caja, function () { return caja; }, function () { var c = document.getElementById("modal-tienda-close"); if (c) c.click(); });
   });
 
-  window.ClubUI = { intro: intro, transicion: transicion };
+  window.ClubUI = { intro: intro, transicion: transicion, desdeInicio: desdeInicio };
 })();
