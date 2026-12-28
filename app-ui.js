@@ -195,6 +195,7 @@
   function alDesplazar() {
     var tope = document.body.dataset.panel === "inicio" ? 150 : 6;
     document.body.classList.toggle("con-scroll", scrollY > tope);
+    document.body.classList.toggle("desplazado", scrollY > 2);
   }
 
   /* ---------- Hojas que se cierran arrastrando hacia abajo ---------- */

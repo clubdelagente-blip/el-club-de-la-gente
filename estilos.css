@@ -297,6 +297,8 @@
 
 .ccv2--basica .ccv2-frame-img,
 .ccv2--basica .ccv2-orn-img { filter: invert(1) brightness(11) contrast(9) saturate(0.25); }
+/* Marcos nuevos en vector: ya vienen blancos y con transparencia, sin filtros. */
+.ccv2 .ccv2-frame-img[src$=".svg"], .ccv2 .ccv2-orn-img[src$=".svg"] { filter: none; mix-blend-mode: normal; }
 .ccv2--basica .ccv2-card {
   background: radial-gradient(120% 140% at 50% 0%, #454b4e 0%, #292d2f 60%, #121415 100%);
   box-shadow: 0 32px 64px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(200,206,212,.22), inset 0 0 60px rgba(200,206,212,.05);
