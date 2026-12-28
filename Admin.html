@@ -960,6 +960,12 @@ window.enviarDifusionReal=enviarDifusionReal;
    ya configurado manda el push de verdad a quien tenga la suscripción
    activa, y de paso le queda en la campanita a todo el mundo.
    ============================================================ */
+// difusion-push y notificar-categoria exigen que quien llama sea un admin
+// con sesión real -- sin este token responden 401.
+async function cabecerasAdmin(){
+  const{data}=await supabase.auth.getSession();
+  return{"Content-Type":"application/json",Authorization:"Bearer "+(data?.session?.access_token||"")};
+}
 let _difusionPushAudiencias=[];
 const DESTINOS_PUSH=[
   {id:'',lbl:'Inicio (Perfil)'},
@@ -1046,7 +1052,7 @@ async function enviarDifusionPush(audienciaId){
   if(btn){btn.disabled=true;btn.innerHTML=`${ic('loader')} Enviando…`;if(window.lucide)lucide.createIcons();}
   try{
     const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/difusion-push",{
-      method:"POST",headers:{"Content-Type":"application/json"},
+      method:"POST",headers:await cabecerasAdmin(),
       body:JSON.stringify({miembro_ids:aud.list.map(p=>p.id),titulo,cuerpo,url})
     });
     const j=await r.json().catch(()=>({}));
@@ -1872,7 +1878,7 @@ function bindFormAliado(){
       // interés (eso ya pasa después, con sus promociones puntuales).
       if(!id){
         fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
-          method:"POST",headers:{"Content-Type":"application/json"},
+          method:"POST",headers:await cabecerasAdmin(),
           body:JSON.stringify({todos:true,titulo:`🎉 Nuevo aliado: ${payload.nombre}`,cuerpo:payload.descripcion||'Ya es parte del Club -- entra al Directorio para ver sus beneficios.',url:aliadoGuardado?.id?`/Directorio.html?abrir=${aliadoGuardado.id}`:null,aliado_id:aliadoGuardado?.id||null})
         }).catch(()=>{});
       }
@@ -2602,7 +2608,7 @@ function bindListaPromociones(aliadoId,aliadoNombre){
           const vigencia=describirVigenciaPromo(p);
           const cuerpo=vigencia?`${p.descripcion} (${vigencia})`:p.descripcion;
           const r=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{
-            method:"POST",headers:{"Content-Type":"application/json"},
+            method:"POST",headers:await cabecerasAdmin(),
             body:JSON.stringify({categorias,titulo:`📣 Promo de ${aliadoNombre}`,cuerpo,url:`/Directorio.html?abrir=${aliadoId}&promo=${p.id}`,aliado_id:aliadoId})
           });
           const j=await r.json().catch(()=>({}));
@@ -4370,7 +4376,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     // y gratis -- eso fue lo que le pasó a Paola Benites. Ahora solo toca
     // "activo" del negocio, nunca el plan de la cuenta.
     const togAl=e.target.closest('[data-tog-aliado]');if(togAl){const activo=togAl.dataset.activo==='true';const alId=togAl.dataset.togAliado;await supabase.from('aliados').update({activo:!activo}).eq('id',alId);
-      if(!activo){const al=_aliados.find(x=>x.id===alId);const categoriasAct=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);if(categoriasAct.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({categorias:categoriasAct,titulo:`🎉 ${al.nombre} ya está activo`,cuerpo:al.descripcion||'Entra al Directorio para ver sus beneficios.',url:`/Directorio.html?abrir=${alId}`})}).catch(()=>{});}
+      if(!activo){const al=_aliados.find(x=>x.id===alId);const categoriasAct=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);if(categoriasAct.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{method:"POST",headers:await cabecerasAdmin(),body:JSON.stringify({categorias:categoriasAct,titulo:`🎉 ${al.nombre} ya está activo`,cuerpo:al.descripcion||'Entra al Directorio para ver sus beneficios.',url:`/Directorio.html?abrir=${alId}`})}).catch(()=>{});}
       cargarAliados();return;}
     const rmAl=e.target.closest('[data-rm-aliado]');if(rmAl&&confirm('¿Eliminar este aliado?')){const{error}=await supabase.from('aliados').delete().eq('id',rmAl.dataset.rmAliado);if(error){toast('No se pudo eliminar -- tiene productos, promociones o pedidos asociados');return;}cargarAliados();toast('Aliado eliminado');return;}
     const rmMiembro=e.target.closest('[data-rm-miembro]');

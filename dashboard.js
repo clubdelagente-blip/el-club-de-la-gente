@@ -6466,6 +6466,40 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
 }
 
+// Cierra la sesión SOLO en este dispositivo (scope "local": el miembro sigue
+// dentro en sus otros celulares) y apaga sus avisos push aquí, para que no le
+// lleguen a quien use el celular después. Nada de esto depende de que haya
+// buena señal: cada paso de red tiene tope de tiempo y, si falla, igual se
+// borra lo guardado en el dispositivo.
+async function cerrarSesionEnEsteCelular() {
+  const conTope = (promesa, ms) => Promise.race([
+    Promise.resolve(promesa).catch(() => null),
+    new Promise((r) => setTimeout(r, ms)),
+  ]);
+  // Al anular la suscripción, el servidor de push responde 404/410 al
+  // siguiente envío y enviar-push.ts borra sola la fila de este celular.
+  await conTope((async () => {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    await sub?.unsubscribe();
+  })(), 3000);
+  await conTope(supabase.auth.signOut({ scope: "local" }), 4000);
+  // signOut no borra la sesión guardada si la red falló: se borra a mano, en
+  // localStorage y en la cookie de respaldo (ver supabase.js).
+  try {
+    Object.keys(localStorage)
+      .filter((k) => /^sb-.*-auth-token/.test(k) || ["ecdlg_perfil", "ecdlg_miembro", "ecdlg_plan", "ecdlg_rol"].includes(k))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch (_) {}
+  try {
+    document.cookie.split("; ").map((c) => c.split("=")[0])
+      .filter((n) => /^sb-.*-auth-token/.test(n))
+      .forEach((n) => { document.cookie = `${n}=; max-age=0; path=/`; });
+  } catch (_) {}
+  try { sessionStorage.removeItem("ecdlg_panel_app"); sessionStorage.removeItem("ecdlg_fuera"); } catch (_) {}
+  actualizarBadgeApp(0);
+}
+
 // Deja la tarjeta de Configuración → Notificaciones en el estado correcto
 // según lo que ya sepa el navegador -- se llama una sola vez al cargar.
 async function inicializarPushUI() {
@@ -7016,7 +7050,15 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Cerrar sesión → inicio
-  $("#sb-logout")?.addEventListener("click", () => { location.href = "El Club de la Gente.html"; });
+  let cerrandoSesion = false;
+  $("#sb-logout")?.addEventListener("click", async () => {
+    if (cerrandoSesion) return;
+    cerrandoSesion = true;
+    toast("Cerrando sesión…");
+    await cerrarSesionEnEsteCelular();
+    // replace: que "atrás" no devuelva al perfil que se acaba de cerrar.
+    location.replace("/");
+  });
 
   // ---- Segmentación ----
   // (el disparo real vive arriba, dentro del callback de getSession, para
