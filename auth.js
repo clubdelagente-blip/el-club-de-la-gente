@@ -2,6 +2,7 @@
    EL CLUB DE LA GENTE — Módulo 2 · Autenticación con Supabase
    ============================================================ */
 import { supabase } from './supabase.js';
+import { nombresMiembros } from './nombres.js';
 import { comprimirImagen } from './imagen.js';
 
 const $ = (s, c = document) => c.querySelector(s);
@@ -845,10 +846,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         // una llave foránea inválida.
         let refPor = localStorage.getItem("ecdlg_ref") || null;
         if (refPor) {
-          // "perfiles_publico" (solo id/nombre), no "perfiles" -- este chequeo
+          // nombresMiembros (solo id/nombre), no "perfiles" -- este chequeo
           // lee la fila de OTRA persona (el referidor), no la propia, así que
           // depende de poder leer esa fila sin estar autenticado como ella.
-          const { data: refExiste } = await supabase.from("perfiles_publico").select("id").eq("id", refPor).maybeSingle();
+          const [refExiste] = await nombresMiembros([refPor]);
           if (!refExiste) {
             refPor = null;
             localStorage.removeItem("ecdlg_ref");

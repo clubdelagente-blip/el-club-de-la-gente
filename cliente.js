@@ -21,6 +21,16 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 const $ = (s) => document.querySelector(s);
 const aliadoId = new URLSearchParams(location.search).get('aliado');
 
+// Los datos de los clientes solo se tocan por funciones de la base.
+// La tabla directa queda de respaldo hasta correr banco-mensajes/proteger-datos.sql.
+async function registrarCliente(whatsapp, nombre) {
+  const { error } = await supabase.rpc("registrar_cliente_carta", { p_negocio_id: aliadoId, p_whatsapp: whatsapp, p_nombre: nombre });
+  if (error?.code !== "PGRST202") return { error };
+  return supabase.from("negocio_carta_clientes").upsert(
+    { negocio_id: aliadoId, whatsapp, nombre }, { onConflict: "negocio_id,whatsapp" }
+  );
+}
+
 async function cargarNegocio() {
   if (!aliadoId) { mostrarErrorCarga(); return; }
   const { data } = await supabase.from('aliados_publico').select('nombre, imagen_url').eq('id', aliadoId).maybeSingle();
@@ -49,10 +59,7 @@ $('#cl-form')?.addEventListener('submit', async (e) => {
   const btn = $('#cl-btn');
   btn.disabled = true;
   btn.textContent = 'Guardando…';
-  const { error } = await supabase.from('negocio_carta_clientes').upsert(
-    { negocio_id: aliadoId, whatsapp: wa, nombre },
-    { onConflict: 'negocio_id,whatsapp' }
-  );
+  const { error } = await registrarCliente(wa, nombre);
   btn.disabled = false;
   btn.textContent = 'Registrarme';
   if (error) {

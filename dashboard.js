@@ -8,6 +8,7 @@ import { comprimirImagen } from './imagen.js';
 // iOS (localStorage todavía vacío, solo la cookie tenía la sesión) este
 // cliente nunca encontraba nada por más que se reintentara.
 import { supabase } from './supabase.js';
+import { nombresMiembros } from './nombres.js';
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
 // Llave pública VAPID de notificaciones push -- no es secreta, viaja al
 // navegador a propósito (la privada vive solo en los Secrets de Supabase,
@@ -5260,7 +5261,7 @@ function estrellasHtml(valor, size) {
 async function adjuntarAutoresResenas(resenas) {
   const ids = [...new Set(resenas.map(r => r.miembro_id).filter(Boolean))];
   if (!ids.length) return resenas;
-  const { data: autores } = await supabase.from("perfiles_publico").select("id, nombre").in("id", ids);
+  const autores = await nombresMiembros(ids);
   const mapa = new Map((autores || []).map(p => [p.id, p]));
   resenas.forEach(r => { r.perfiles = mapa.get(r.miembro_id) || null; });
   return resenas;
