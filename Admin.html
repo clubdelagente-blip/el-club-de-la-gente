@@ -1905,7 +1905,7 @@ async function cargarPromosInModal(aliadoId){
   const{data}=await supabase.from('promociones').select('*').eq('aliado_id',aliadoId).order('created_at',{ascending:false});
   _promos=data||[];
   const list=$("#fa-promos-list");if(!list)return;
-  const TIPO_LBL={porcentaje:'% desc.','2x1':'2×1',monto_fijo:'Monto fijo',precio_especial:'Precio especial',regalo:'Regalo',personalizado:'Personalizado'};
+  const TIPO_LBL={porcentaje:'% desc.','2x1':'2×1',monto_fijo:'Monto fijo',precio_especial:'Precio especial',regalo:'Gratis',personalizado:'Personalizado'};
   list.innerHTML=_promos.length?_promos.map(p=>{
     const ahorro=p.ahorro_fijo?`$${p.ahorro_fijo.toLocaleString('es-CO')} ahorro`:'Ahorro variable';
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid rgba(26,26,24,.1);border-radius:8px;margin-bottom:6px">
@@ -1949,6 +1949,7 @@ function bindFormPromocionInline(aliadoId,editId){
   setTimeout(()=>{
     const CALC_KEYS=['porcentaje','monto','precio','regalo','variable'];
     const showCalc=(tipo)=>{
+      ajustarEtiquetasPromo(tipo);
       CALC_KEYS.forEach(k=>{const el=$(`#pr-calc-${k}`);if(el)el.style.display='none';});
       if(tipo==='porcentaje')$("#pr-calc-porcentaje").style.display='block';
       else if(tipo==='monto_fijo')$("#pr-calc-monto").style.display='block';
@@ -1971,8 +1972,9 @@ function bindFormPromocionInline(aliadoId,editId){
     $("#pr-cancel")?.addEventListener('click',()=>{const w=$("#fa-promo-form-wrap");if(w){w.style.display='none';w.innerHTML='';}});
     const btn=$("#pr-save");
     btn?.addEventListener('click',async()=>{
-      const tipo=$("#pr-tipo")?.value;const descripcion=$("#pr-desc")?.value.trim();const titulo=$("#pr-tit")?.value.trim()||null;
+      const tipo=$("#pr-tipo")?.value;const titulo=$("#pr-tit")?.value.trim()||null;const descripcion=$("#pr-desc")?.value.trim()||(tipo==='regalo'&&titulo?`Gratis: ${titulo}`:'');
       if(!tipo){toast('Selecciona el tipo de promoción');return;}
+      if(tipo==='regalo'&&!titulo){toast('Escribe qué va gratis');$("#pr-tit")?.focus();return;}
       if(!descripcion){toast('La descripción es obligatoria');return;}
       btn.disabled=true;btn.innerHTML=`${ic("loader")} Guardando…`;if(window.lucide)lucide.createIcons();
       let precio_normal=null,precio_descuento=null,ahorro_fijo=null,descuento_pct=null;
@@ -2558,7 +2560,7 @@ async function cargarYMostrarPromociones(aliadoId,aliadoNombre){
   bindListaPromociones(aliadoId,aliadoNombre);
 }
 function htmlListaPromociones(promos,aliadoId,aliadoNombre){
-  const TIPO_LBL={porcentaje:'Porcentaje','2x1':'2×1',monto_fijo:'Monto fijo',precio_especial:'Precio especial',regalo:'Regalo',personalizado:'Personalizado'};
+  const TIPO_LBL={porcentaje:'Porcentaje','2x1':'2×1',monto_fijo:'Monto fijo',precio_especial:'Precio especial',regalo:'Gratis',personalizado:'Personalizado'};
   const lista=promos.length?promos.map(p=>{
     const ahorro=p.ahorro_fijo?`$${p.ahorro_fijo.toLocaleString('es-CO')} de ahorro`:'Ahorro variable';
     return `<div style="display:flex;gap:12px;padding:14px;background:rgba(26,26,24,.04);border:1px solid rgba(26,26,24,.1);border-radius:10px;margin-bottom:8px">
@@ -2672,7 +2674,7 @@ function pmBadgePreview(tipo){
   if(tipo==='2x1')return'2×1';
   if(tipo==='monto_fijo'){const m=parseInt($("#pr-ahorro-fijo")?.value)||0;return m?('-$'+m.toLocaleString('es-CO')):'Descuento';}
   if(tipo==='precio_especial'){const d=parseInt($("#pr-precio-d")?.value)||0;return d?('$'+d.toLocaleString('es-CO')):'Precio especial';}
-  if(tipo==='regalo')return'🎁';
+  if(tipo==='regalo')return'Gratis';
   return'Promo';
 }
 const PM_MES_CORTO=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -2902,6 +2904,24 @@ function bindFotosPromoInput(){
     renderFotosPromoPreview();
   });
 }
+// En una promo "Gratis" el título ES lo que va gratis (la tarjeta muestra
+// "Corte de cejas" y debajo "Gratis"), así que el formulario lo pregunta así.
+function etiquetaTituloPromo(tipo){
+  return tipo==='regalo'
+    ?'¿Qué va gratis? *'
+    :'Título <span style="font-weight:400;color:rgba(26,26,24,.4)">(se ve en la tarjeta de la promo, ej: "Ramos")</span>';
+}
+function etiquetaDescPromo(tipo){
+  return tipo==='regalo'
+    ?'Descripción <span style="font-weight:400;color:rgba(26,26,24,.4)">(opcional -- ej: "Gratis con cualquier corte de cabello")</span>'
+    :'Descripción *';
+}
+function ajustarEtiquetasPromo(tipo){
+  const t=$("#pr-tit-lbl"),d=$("#pr-desc-lbl"),i=$("#pr-tit");
+  if(t)t.innerHTML=etiquetaTituloPromo(tipo);
+  if(d)d.innerHTML=etiquetaDescPromo(tipo);
+  if(i)i.placeholder=tipo==='regalo'?'Ej: Corte de cejas':'Ej: Ramos';
+}
 function htmlFormPromocion(p={},aliadoId){
   const DIAS=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
   const DIAS_LBL=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
@@ -2924,11 +2944,11 @@ function htmlFormPromocion(p={},aliadoId){
       <option value="monto_fijo"${p.tipo==='monto_fijo'?' selected':''}>Monto fijo ($)</option>
       <option value="precio_especial"${p.tipo==='precio_especial'?' selected':''}>Precio especial</option>
       <option value="2x1"${p.tipo==='2x1'?' selected':''}>2×1</option>
-      <option value="regalo"${p.tipo==='regalo'?' selected':''}>Regalo / Cortesía</option>
+      <option value="regalo"${p.tipo==='regalo'?' selected':''}>Gratis (producto o servicio)</option>
       <option value="personalizado"${p.tipo==='personalizado'?' selected':''}>Personalizado</option>
     </select></div>
-  <div class="ad-field"><label>Título <span style="font-weight:400;color:rgba(26,26,24,.4)">(se ve en la tarjeta de la promo, ej: "Ramos")</span></label><input id="pr-tit" type="text" value="${(p.titulo||'').replace(/"/g,'&quot;')}" placeholder="Ej: Ramos" maxlength="40"></div>
-  <div class="ad-field"><label>Descripción *</label><textarea id="pr-desc" rows="2" placeholder="Ej: 20% de descuento en corte de cabello">${p.descripcion||''}</textarea></div>
+  <div class="ad-field"><label id="pr-tit-lbl">${etiquetaTituloPromo(p.tipo)}</label><input id="pr-tit" type="text" value="${(p.titulo||'').replace(/"/g,'&quot;')}" placeholder="${p.tipo==='regalo'?'Ej: Corte de cejas':'Ej: Ramos'}" maxlength="40"></div>
+  <div class="ad-field"><label id="pr-desc-lbl">${etiquetaDescPromo(p.tipo)}</label><textarea id="pr-desc" rows="2" placeholder="Ej: 20% de descuento en corte de cabello">${p.descripcion||''}</textarea></div>
   <div class="ad-field"><label>Condiciones de la promoción <span style="font-weight:400;color:rgba(26,26,24,.4)">(opcional -- se ve como link al final de la tarjeta; sin esto, el link lleva a los Términos y condiciones generales)</span></label><textarea id="pr-condiciones" rows="2" placeholder="Ej: No acumulable con otras promociones. Aplica solo para consumo en el local.">${p.condiciones||''}</textarea></div>
   <div class="ad-field"><label>Aplica a</label>
     <select id="pr-aplica" style="${fldStyle}">
@@ -2961,7 +2981,7 @@ function htmlFormPromocion(p={},aliadoId){
     <div id="pr-ahorro-prev" style="font-size:13px;color:#095544;font-weight:600;margin:-4px 0 8px;min-height:18px"></div>
   </div>
   <div id="pr-calc-regalo" style="display:${p.tipo==='regalo'?'block':'none'}">
-    <div class="ad-field"><label>Valor del regalo ($) <span style="font-weight:400;color:rgba(26,26,24,.4)">(opcional)</span></label><input id="pr-regalo-val" type="number" min="0" value="${p.tipo==='regalo'?p.ahorro_fijo||'':''}" placeholder="Ej: 10000"></div>
+    <div class="ad-field"><label>¿Cuánto vale normalmente? ($) <span style="font-weight:400;color:rgba(26,26,24,.4)">(opcional -- es lo que se suma al ahorro del miembro)</span></label><input id="pr-regalo-val" type="number" min="0" value="${p.tipo==='regalo'?p.ahorro_fijo||'':''}" placeholder="Ej: 10000"></div>
   </div>
   <div id="pr-calc-variable" style="display:${['2x1','personalizado'].includes(p.tipo)?'block':'none'}">
     <p style="font-size:12px;color:rgba(26,26,24,.5);padding:10px 14px;background:#f5f4f0;border-radius:8px;margin-bottom:4px">El ahorro se registra al momento del uso del descuento.</p>
@@ -3013,6 +3033,7 @@ function bindFormPromocion(aliadoId,aliadoNombre,editId){
   setTimeout(()=>{
     const CALC_KEYS=['porcentaje','monto','precio','regalo','variable'];
     const showCalc=(tipo)=>{
+      ajustarEtiquetasPromo(tipo);
       CALC_KEYS.forEach(k=>{const el=$(`#pr-calc-${k}`);if(el)el.style.display='none';});
       if(tipo==='porcentaje')$("#pr-calc-porcentaje").style.display='block';
       else if(tipo==='monto_fijo')$("#pr-calc-monto").style.display='block';
@@ -3040,9 +3061,10 @@ function bindFormPromocion(aliadoId,aliadoNombre,editId){
     const btn=$("#pr-save");
     btn?.addEventListener('click',async()=>{
       const tipo=$("#pr-tipo")?.value;
-      const descripcion=$("#pr-desc")?.value.trim();
       const titulo=$("#pr-tit")?.value.trim()||null;
+      const descripcion=$("#pr-desc")?.value.trim()||(tipo==='regalo'&&titulo?`Gratis: ${titulo}`:'');
       if(!tipo){toast('Selecciona el tipo de promoción');return;}
+      if(tipo==='regalo'&&!titulo){toast('Escribe qué va gratis');$("#pr-tit")?.focus();return;}
       if(!descripcion){toast('La descripción es obligatoria');return;}
       btn.disabled=true;btn.innerHTML=`${ic("loader")} Guardando…`;if(window.lucide)lucide.createIcons();
       let precio_normal=null,precio_descuento=null,ahorro_fijo=null,descuento_pct=null;

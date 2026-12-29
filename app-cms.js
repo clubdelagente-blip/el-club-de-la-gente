@@ -46,7 +46,7 @@ function badgePromo(p) {
   if (p.tipo === "2x1") return "2×1";
   if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${fmtCOP(p.ahorro_fijo)}` : "Descuento";
   if (p.tipo === "precio_especial") return p.precio_descuento != null ? fmtCOP(p.precio_descuento) : "Precio especial";
-  if (p.tipo === "regalo") return "Regalo";
+  if (p.tipo === "regalo") return "Gratis";
   return "Promo";
 }
 
