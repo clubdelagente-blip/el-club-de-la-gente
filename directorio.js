@@ -3,6 +3,7 @@
    Directorio real (Supabase) · buscador · filtros por plan · calculadora
    ============================================================ */
 import { supabase } from './supabase.js';
+import { nombresMiembros } from './nombres.js';
 import { tarjetaPromo, estadoPromo, promoVencida, tituloPromo, pctHtml, precioHtml, estadoHtml, mediosPromo, esVideo, pctDerivada, badgePromo } from './promo-tarjeta.js?v=1';
 
 /* ---------- HELPERS ---------- */
@@ -369,7 +370,7 @@ async function openSheet(aliadoId) {
   const resenas = resenasRaw || [];
   const idsAutoresResena = [...new Set(resenas.map(r => r.miembro_id).filter(Boolean))];
   if (idsAutoresResena.length) {
-    const { data: autores } = await supabase.from("perfiles_publico").select("id, nombre").in("id", idsAutoresResena);
+    const autores = await nombresMiembros(idsAutoresResena);
     const mapaAutores = new Map((autores || []).map(p => [p.id, p]));
     resenas.forEach(r => { r.perfiles = mapaAutores.get(r.miembro_id) || null; });
   }

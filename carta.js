@@ -230,6 +230,22 @@ function agruparPorCategoria(items, ordenConfig) {
   return entradas;
 }
 
+// Los datos de los clientes solo se tocan por estas dos funciones de la base.
+// La tabla directa queda de respaldo hasta correr banco-mensajes/proteger-datos.sql.
+async function registrarCliente(whatsapp, nombre) {
+  const { error } = await supabase.rpc("registrar_cliente_carta", { p_negocio_id: aliadoId, p_whatsapp: whatsapp, p_nombre: nombre });
+  if (error?.code !== "PGRST202") return { error };
+  return supabase.from("negocio_carta_clientes").upsert(
+    { negocio_id: aliadoId, whatsapp, nombre }, { onConflict: "negocio_id,whatsapp" }
+  );
+}
+async function buscarCliente(whatsapp) {
+  const { data, error } = await supabase.rpc("nombre_cliente_carta", { p_negocio_id: aliadoId, p_whatsapp: whatsapp });
+  if (error?.code !== "PGRST202") return data || null;
+  const { data: fila } = await supabase.from("negocio_carta_clientes").select("nombre").eq("negocio_id", aliadoId).eq("whatsapp", whatsapp).maybeSingle();
+  return fila?.nombre || null;
+}
+
 async function iniciar() {
   const nombreEl = $("#carta-nombre");
   const logoEl = $("#carta-logo");
@@ -818,9 +834,7 @@ async function iniciar() {
       if (!nombre) { alert("Escribe tu nombre"); return; }
       if (!wa) { alert("Escribe tu WhatsApp"); return; }
       btn.disabled = true; btn.textContent = "Entrando…";
-      await supabase.from("negocio_carta_clientes").upsert(
-        { negocio_id: aliadoId, whatsapp: wa, nombre }, { onConflict: "negocio_id,whatsapp" }
-      );
+      await registrarCliente(wa, nombre);
       btn.disabled = false; btn.textContent = "Entrar";
       cerrarConIdentidad(nombre, wa);
     });
@@ -838,17 +852,15 @@ async function iniciar() {
         const nombre = $("#carta-bienvenida-nombre-fallback")?.value.trim();
         if (!nombre) { alert("Escribe tu nombre"); return; }
         btn.disabled = true; btn.textContent = "Entrando…";
-        await supabase.from("negocio_carta_clientes").upsert(
-          { negocio_id: aliadoId, whatsapp: wa, nombre }, { onConflict: "negocio_id,whatsapp" }
-        );
+        await registrarCliente(wa, nombre);
         btn.disabled = false; btn.textContent = "Entrar";
         cerrarConIdentidad(nombre, wa);
         return;
       }
       btn.disabled = true; btn.textContent = "Buscando…";
-      const { data } = await supabase.from("negocio_carta_clientes").select("nombre").eq("negocio_id", aliadoId).eq("whatsapp", wa).maybeSingle();
+      const nombreGuardado = await buscarCliente(wa);
       btn.disabled = false; btn.textContent = "Entrar";
-      if (data?.nombre) { cerrarConIdentidad(data.nombre, wa); return; }
+      if (nombreGuardado) { cerrarConIdentidad(nombreGuardado, wa); return; }
       const avisoEl = $("#carta-bienvenida-no-encontrado"); if (avisoEl) avisoEl.hidden = false;
       if (campoNombreEl) campoNombreEl.hidden = false;
     });

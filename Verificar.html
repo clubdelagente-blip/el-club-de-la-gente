@@ -860,6 +860,23 @@
       return promo || null;
     }
 
+    // WhatsApp y cumpleaños solo los entrega la base con el código correcto.
+    // Se guardan en esta página porque el código vence a los 5 minutos y el
+    // negocio puede aplicar varios descuentos seguidos.
+    let datosVerificados = null;
+    async function comprobarCodigo(codigo) {
+      const res = await conTimeout(
+        supabaseClient.rpc("verificar_codigo_miembro", { p_miembro_id: id, p_codigo: codigo }), 10000
+      );
+      if (res.data === "ok") {
+        const { data } = await conTimeout(
+          supabaseClient.rpc("perfil_verificado", { p_miembro_id: id, p_codigo: codigo }), 10000
+        );
+        if (data?.length) datosVerificados = { whatsapp: data[0].whatsapp, fecha_nacimiento: data[0].fecha_nacimiento };
+      }
+      return res;
+    }
+
     async function cargarYRenderizar() {
       try {
         const [{ data, error }, aliadoInfo, { data: planPremium }, { data: duracionesPremium }] = await conTimeout(Promise.all([
@@ -874,6 +891,8 @@
           renderNo("Miembro no encontrado. Verifica que el QR sea válido.");
           return;
         }
+
+        if (datosVerificados) Object.assign(data, datosVerificados);
 
         if (data.plan === "sin_plan") {
           renderNo("La membresía de este miembro venció.");
@@ -939,9 +958,7 @@
       const btn = document.getElementById("btn-verificar-codigo");
       if (btn) { btn.disabled = true; btn.textContent = "Verificando…"; }
       try {
-        const { data, error } = await conTimeout(
-          supabaseClient.rpc("verificar_codigo_miembro", { p_miembro_id: id, p_codigo: codigo }), 10000
-        );
+        const { data, error } = await comprobarCodigo(codigo);
         if (error) {
           renderCodigoGate("No se pudo verificar por un problema de conexión. Intenta de nuevo.");
           return;
@@ -967,9 +984,7 @@
     // coincide, cae al mismo gate de siempre, sin romper nada.
     async function intentarCodigoDeLink(codigo) {
       try {
-        const { data } = await conTimeout(
-          supabaseClient.rpc("verificar_codigo_miembro", { p_miembro_id: id, p_codigo: codigo }), 10000
-        );
+        const { data } = await comprobarCodigo(codigo);
         if (data === "ok") { cargarYRenderizar(); return; }
       } catch (_) {}
       renderCodigoGate();
