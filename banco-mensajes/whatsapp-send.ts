@@ -59,6 +59,10 @@ const TEXTOS_FIJOS: { patron: RegExp; armar: (m: RegExpMatchArray) => string }[]
     patron: /^¡Hola, \*([^\n]*?)\*! 👀 Tu comprobante de pago de la membresía \*([^\n]*?)\* quedó en revisión manual/u,
     armar: (m) => `¡Hola, *${limpio(m[1], "Miembro")}*! 👀 Tu comprobante de pago de la membresía *${limpio(m[2], "del Club")}* quedó en revisión manual de nuestro equipo.\n\nTe avisaremos por aquí apenas quede verificado. Mientras tanto, ya puedes entrar a tu cuenta aquí: https://elclubdelagente.com/Registro.html?modo=login\n\n_El Club de la Gente_`,
   },
+  { // auth.js (se registró pagando primero)
+    patron: /^¡Hola, \*([^\n]*?)\*! 💙🌿\n\n¡Ya eres parte de \*El Club de la Gente\*! 🎉🤝\n\nRecibimos tu comprobante de pago de la membresía \*([^\n]*?)\*\./u,
+    armar: (m) => `¡Hola, *${limpio(m[1], "Miembro")}*! 💙🌿\n\n¡Ya eres parte de *El Club de la Gente*! 🎉🤝\n\nRecibimos tu comprobante de pago de la membresía *${limpio(m[2], "del Club")}*. Nos alegra muchísimo darte la bienvenida a esta comunidad donde juntos *ahorramos, aprendemos y ayudamos*. 🧡\n\n¡Prepárate para disfrutar de tus beneficios y ser parte de algo que va más allá de una membresía!\n\nEntra a tu cuenta cuando quieras aquí: https://elclubdelagente.com/Registro.html?modo=login\n\n*¡Qué alegría tenerte aquí!* 💙\n\n_El Club de la Gente_`,
+  },
   { // verificar-foto-perfil
     patron: /^Hola ([^\n]*?), quitamos tu foto de perfil del Club/u,
     armar: (m) => `Hola ${limpio(m[1], "")}, quitamos tu foto de perfil del Club porque no cumplía con las normas de la comunidad. Puedes subir una nueva cuando quieras desde tu perfil en la app.\n\nEl Club de la Gente`,
@@ -68,6 +72,18 @@ const TEXTOS_FIJOS: { patron: RegExp; armar: (m: RegExpMatchArray) => string }[]
     armar: (m) => `🎁 ¡Hola ${limpio(m[1], "Miembro")}! El Club de la Gente te regaló la membresía *Vitalicia* — descuentos ilimitados para siempre en todos los aliados, sin ningún costo. Ya está activa en tu cuenta.\n\nEl Club de la Gente`,
   },
 ];
+
+// Avisos que manda el sistema solo: cada uno sale una vez al día por persona,
+// aunque alguien ponga a correr de nuevo la función que los envía.
+const UNA_VEZ_AL_DIA = new Set([
+  "HXff073eb3a93c3735d92b8a7dea3be4fa", // cumpleaños (Premium)
+  "HX3f6892fbda13a2f0c9725bc696c60c26", // cumpleaños (los demás)
+  "HXfe3ec7941a7cbeeb7d023e9fd4c28158", // fecha especial
+  "HX023ee3ad2125404f0501fc552e50fe58", // renovación, 3 días antes
+  "HXad47d75a9fa4487e305e554f29f8724d", // renovación, 1 día antes
+  "HX371335f8855ff3dce0890e8e3237f2de", // membresía vencida
+  "HX13636f2eda495f25ab49aa1807d7d8a3", // vitalicia por referidos
+]);
 
 // Quita de una variable los enlaces que no son del Club. WhatsApp convierte en
 // enlace también "sitio.com" sin https, por eso se revisan las dos formas.
@@ -165,6 +181,16 @@ Deno.serve(async (req) => {
       return responder({ error: "Demasiados mensajes a este número, intenta más tarde" }, 429);
     }
 
+    // ---------- Avisos de una vez al día ----------
+    let clave = "";
+    if (!esAdmin && contentSid && UNA_VEZ_AL_DIA.has(contentSid)) {
+      const diaColombia = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      clave = `${contentSid}:${numero}:${diaColombia}`;
+      const { error: repetido } = await supabase.from("avisos_enviados").insert({ clave });
+      if (repetido?.code === "23505") return responder({ error: "Este aviso ya se envió hoy" }, 409);
+      if (repetido) { console.error("No se pudo anotar el aviso:", repetido); clave = ""; }
+    }
+
     // ---------- Envío ----------
     const campos: Record<string, string> = { From: FROM, To: "whatsapp:+57" + numero };
     if (contentSid) {
@@ -186,6 +212,7 @@ Deno.serve(async (req) => {
     const json = await r.json();
     if (!r.ok) {
       console.error("Twilio rechazó el envío:", JSON.stringify(json));
+      if (clave) await supabase.from("avisos_enviados").delete().eq("clave", clave);
       return responder({ error: json.message }, 400);
     }
 

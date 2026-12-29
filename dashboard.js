@@ -1250,7 +1250,7 @@ async function abrirAhorroMensual() {
     <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:${logrado ? "rgba(234,183,73,.18)" : "#fff"};border:1px solid ${logrado ? "#EAB749" : "#f0e4c8"}">
       <span style="font-size:22px;flex:none">${m.emoji}</span>
       <div style="flex:1;min-width:0">
-        <div style="font-weight:700;font-size:13.5px;color:#2b1d02">${m.titulo}</div>
+        <div style="font-weight:700;font-size:13.5px;color:#2b1d02">${esc(m.titulo)}</div>
         <div style="font-size:11.5px;color:#8a7140">${m.desc}</div>
       </div>
       <span style="font-size:11px;font-weight:700;flex:none;padding:4px 10px;border-radius:100px;background:${logrado ? "#EAB749" : "#f0e4c8"};color:${logrado ? "#fff" : "#8a7140"}">${logrado ? "✓ Logrado" : fmtCOP(m.monto)}</span>
@@ -1661,7 +1661,7 @@ async function cargarMisProductos(aliadoId) {
     const est = ESTADO_PRODUCTO_ALIADO[p.estado] || ESTADO_PRODUCTO_ALIADO.pendiente;
     return `
     <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #ebebeb">
-      ${p.imagen_url ? `<img src="${p.imagen_url}" alt="${esc(p.nombre)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:44px;height:44px;border-radius:8px;background:#f0faf4;flex-shrink:0"></div>`}
+      ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:44px;height:44px;border-radius:8px;background:#f0faf4;flex-shrink:0"></div>`}
       <div style="flex:1;min-width:0">
         <div style="font-weight:600;font-size:14px">${esc(p.nombre)}</div>
         <div style="font-size:12px;color:#777">${esc(p.categorias_productos?.nombre) || "Sin categoría"}${p.fecha_fin ? " · promo hasta " + new Date(p.fecha_fin + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "short" }) : ""}</div>
@@ -1702,16 +1702,16 @@ async function abrirFormProducto(p = {}) {
     const { data } = await supabase.from("categorias_productos").select("*").order("nombre");
     _tiendaCategorias = data || [];
   }
-  const catOpts = _tiendaCategorias.map(c => `<option value="${c.id}" ${p.categoria_id === c.id ? "selected" : ""}>${c.nombre}</option>`).join("");
+  const catOpts = _tiendaCategorias.map(c => `<option value="${c.id}" ${p.categoria_id === c.id ? "selected" : ""}>${esc(c.nombre)}</option>`).join("");
   abrirModalTienda(p.id ? "Editar producto" : "Agregar producto", `
     <div class="cfg-campo"><label class="cfg-label">Nombre del producto *</label><input class="cfg-input" id="pa-nombre" type="text" value="${(p.nombre || "").replace(/"/g, "&quot;")}" placeholder="Ej: Torta de tres leches"></div>
-    <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="pa-desc" rows="2">${p.descripcion || ""}</textarea></div>
+    <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="pa-desc" rows="2">${esc(p.descripcion || "")}</textarea></div>
     <div class="cfg-campo"><label class="cfg-label">Categoría</label><select class="cfg-input" id="pa-cat"><option value="">Sin categoría</option>${catOpts}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="cfg-campo"><label class="cfg-label">Precio normal (COP)</label><input class="cfg-input" id="pa-precio" type="text" inputmode="numeric" value="${p.precio_normal ? Number(p.precio_normal).toLocaleString("es-CO") : ""}" placeholder="Ej: 50.000"></div>
       <div class="cfg-campo"><label class="cfg-label">Precio con descuento (COP)</label><input class="cfg-input" id="pa-descuento" type="text" inputmode="numeric" value="${p.precio_descuento ? Number(p.precio_descuento).toLocaleString("es-CO") : ""}" placeholder="Ej: 40.000"></div>
     </div>
-    <div class="cfg-campo"><label class="cfg-label">WhatsApp para atender pedidos</label><input class="cfg-input" id="pa-wa" type="tel" value="${p.whatsapp || ""}" placeholder="300 000 0000"></div>
+    <div class="cfg-campo"><label class="cfg-label">WhatsApp para atender pedidos</label><input class="cfg-input" id="pa-wa" type="tel" value="${esc(p.whatsapp || "")}" placeholder="300 000 0000"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="cfg-campo"><label class="cfg-label">Promoción válida hasta (opcional)</label><input class="cfg-input" id="pa-fecha" type="date" value="${p.fecha_fin || ""}"></div>
       <div class="cfg-campo"><label class="cfg-label">Stock <span style="font-weight:400;opacity:.6">(vacío = sin límite)</span></label><input class="cfg-input" id="pa-stock" type="number" min="0" value="${p.stock ?? ""}" placeholder="Ej: 10"></div>
@@ -1992,7 +1992,7 @@ const TIPOS_NEGOCIO_CARTA = {
 // color sugerido (tanto el de acento como el del aviso), para que la carta
 // no arranque genérica.
 function abrirSelectorTipoNegocio() {
-  const opciones = Object.entries(TIPOS_NEGOCIO_CARTA).map(([key, t]) => `<option value="${key}">${t.nombre}</option>`).join("");
+  const opciones = Object.entries(TIPOS_NEGOCIO_CARTA).map(([key, t]) => `<option value="${key}">${esc(t.nombre)}</option>`).join("");
   abrirModalTienda("¿Qué tipo de negocio tienes?", `
     <p style="font-size:13px;color:var(--tinta-60);line-height:1.5;margin-bottom:14px">Con esto dejamos tu carta lista de una vez: un color sugerido y categorías típicas para tus productos. Lo puedes cambiar después cuando quieras.</p>
     <div class="cfg-campo"><label class="cfg-label">Tipo de negocio</label>
@@ -3133,7 +3133,7 @@ function abrirFormGastoNegocio(g = {}) {
         ${metodosPago.map(m => `<option value="${m}" ${g.metodo_pago === m ? "selected" : ""}>${m}</option>`).join("")}
       </select>
     </div>
-    <div class="cfg-campo"><label class="cfg-label">Nota (opcional)</label><textarea class="cfg-input" id="cg-nota" rows="2">${g.nota || ""}</textarea></div>
+    <div class="cfg-campo"><label class="cfg-label">Nota (opcional)</label><textarea class="cfg-input" id="cg-nota" rows="2">${esc(g.nota || "")}</textarea></div>
     <div class="cfg-campo"><label class="cfg-label">Factura (foto o PDF, opcional)</label>
       ${g.factura_url ? `<div style="margin-bottom:8px"><a href="${esc(g.factura_url)}" target="_blank" style="font-size:12px">Ver factura actual ↗</a></div>` : ""}
       <input type="file" id="cg-factura" accept="image/*,.pdf">
@@ -3627,7 +3627,7 @@ function abrirFormIngresoNegocio(i = {}) {
       <div class="cfg-campo"><label class="cfg-label">Monto (COP)</label><input class="cfg-input" id="ci-monto" type="text" inputmode="numeric" value="${i.monto ? Number(i.monto).toLocaleString("es-CO") : ""}" placeholder="Ej: 62.000"></div>
       <div class="cfg-campo"><label class="cfg-label">Fecha</label><input class="cfg-input" id="ci-fecha" type="date" value="${i.fecha || new Date().toISOString().slice(0, 10)}"></div>
     </div>
-    <div class="cfg-campo"><label class="cfg-label">Nota (opcional)</label><textarea class="cfg-input" id="ci-nota" rows="2">${i.nota || ""}</textarea></div>
+    <div class="cfg-campo"><label class="cfg-label">Nota (opcional)</label><textarea class="cfg-input" id="ci-nota" rows="2">${esc(i.nota || "")}</textarea></div>
     <button class="btn btn--primario" id="ci-save" data-id="${i.id || ""}" style="margin-top:8px">${i.id ? "Guardar cambios" : "Agregar ingreso"}</button>
   `);
   formatearInputMoneda($("#ci-monto"));
@@ -3754,7 +3754,7 @@ function abrirFormModGrupo(g = {}) {
       </label>
       <input class="cfg-input mod-opcion-nombre" type="text" value="${esc(o.nombre || "")}" placeholder="Ej: Chocolate" style="flex:1;min-width:110px">
       <input class="cfg-input mod-opcion-precio" type="text" inputmode="numeric" value="${o.precio_adicional ? Number(o.precio_adicional).toLocaleString("es-CO") : ""}" placeholder="$0 si va incluido" style="width:120px">
-      <input type="hidden" class="mod-opcion-foto-url" value="${o.imagen_url || ""}">
+      <input type="hidden" class="mod-opcion-foto-url" value="${esc(o.imagen_url || "")}">
       <button type="button" class="mod-opcion-quitar" style="border:none;background:none;cursor:pointer;color:#c0392b;font-size:16px">✕</button>
     </div>`;
   abrirModalTienda(g.id ? "Editar grupo" : "Nuevo grupo de toppings", `
@@ -4480,7 +4480,7 @@ async function cargarCartaProductos() {
 function abrirFormProductoCarta(p = {}) {
   abrirModalTienda(p.id ? "Editar producto" : "Agregar producto", `
     <div class="cfg-campo"><label class="cfg-label">Nombre *</label><input class="cfg-input" id="ccp-nombre" type="text" value="${esc(p.nombre || "")}" placeholder="Ej: Hamburguesa clásica"></div>
-    <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="ccp-desc" rows="2">${p.descripcion || ""}</textarea></div>
+    <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="ccp-desc" rows="2">${esc(p.descripcion || "")}</textarea></div>
     <div class="cfg-campo"><label class="cfg-label">Precio (COP) *</label><input class="cfg-input" id="ccp-precio" type="text" inputmode="numeric" value="${p.precio ? Number(p.precio).toLocaleString("es-CO") : ""}" placeholder="Ej: 18.000"></div>
     <div class="cfg-campo"><label class="cfg-label">Categoría <span style="font-weight:400;color:var(--tinta-45)">(para agrupar en la carta, ej. "Entradas", "Platos fuertes")</span></label>
       <input class="cfg-input" id="ccp-categoria" type="text" list="ccp-categorias-list" value="${esc(p.categoria || "")}" placeholder="Ej: Platos fuertes">
@@ -4493,7 +4493,7 @@ function abrirFormProductoCarta(p = {}) {
         </div>
         <div style="flex:1;min-width:160px">
           <input type="file" id="ccp-foto" accept="image/*">
-          <input type="hidden" id="ccp-foto-url" value="${p.imagen_url || ""}">
+          <input type="hidden" id="ccp-foto-url" value="${esc(p.imagen_url || "")}">
           <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Así se ve en la carta (a pantalla completa) -- puedes mover y hacer zoom para encuadrarla antes de subirla.</span>
         </div>
       </div>
@@ -6299,7 +6299,7 @@ async function cargarProfesionalesClub(plan) {
 
   gridEl.innerHTML = profs.map(p => `
     <div class="card" style="text-align:center">
-      ${p.imagen_url ? `<img src="${p.imagen_url}" alt="${esc(p.nombre)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;margin:0 auto 12px">` : `<div style="width:72px;height:72px;border-radius:50%;background:var(--verde-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:24px;font-weight:700;color:var(--verde)">${esc((p.nombre || "P")[0])}</div>`}
+      ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;margin:0 auto 12px">` : `<div style="width:72px;height:72px;border-radius:50%;background:var(--verde-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:24px;font-weight:700;color:var(--verde)">${esc((p.nombre || "P")[0])}</div>`}
       <div style="font-weight:600;font-size:15px;margin-bottom:4px">${esc(p.nombre)}</div>
       <div style="font-size:13px;color:var(--tinta-60);margin-bottom:8px">${esc(p.area || "")}</div>
       <p style="font-size:13px;color:var(--tinta-60);line-height:1.5;margin-bottom:14px">${esc(p.descripcion || "")}</p>
@@ -7257,7 +7257,7 @@ async function cargarPanelProfesional() {
   const fotoEl = $("#prof-preview-foto");
   if (fotoEl) {
     fotoEl.innerHTML = prof.imagen_url
-      ? `<img src="${prof.imagen_url}" alt="${esc(prof.nombre || '')}" style="width:100%;height:100%;object-fit:cover">`
+      ? `<img src="${esc(prof.imagen_url)}" alt="${esc(prof.nombre || '')}" style="width:100%;height:100%;object-fit:cover">`
       : (prof.nombre || 'P')[0];
   }
   const el = (id, val) => { const e = $("#" + id); if (e) e.textContent = val || '—'; };

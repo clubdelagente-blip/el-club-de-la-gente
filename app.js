@@ -310,26 +310,28 @@ function closeSheet() {
 /* Sheet de aliado (Sección D / 5.3) */
 function sheetAliado(i) {
   const a = ALIADOS[i];
+  // Los datos vienen de cada negocio: se filtran antes de pintarlos.
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   return `
-    <div class="sheet__cat">${a.categoria}</div>
-    <h2 class="sheet__nombre">${a.nombre}</h2>
+    <div class="sheet__cat">${esc(a.categoria)}</div>
+    <h2 class="sheet__nombre">${esc(a.nombre)}</h2>
     <div class="foto-ph">
       <span class="foto-ph__ic">${ic(a.icon)}</span>
-      <span class="foto-ph__txt">FOTO · ${a.foto}</span>
+      <span class="foto-ph__txt">FOTO · ${esc(a.foto)}</span>
     </div>
-    <p class="sheet__desc">${a.desc}</p>
+    <p class="sheet__desc">${esc(a.desc)}</p>
     ${(a.direccion || a.maps_url) ? `
     <div style="display:flex;align-items:center;gap:10px;margin:12px 0 4px;flex-wrap:wrap;">
-      ${a.direccion ? `<span style="font-size:13px;color:#666;display:flex;align-items:center;gap:5px;">${ic("map-pin")}${a.direccion}</span>` : ''}
-      ${a.maps_url ? `<a href="${a.maps_url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;background:var(--verde-soft,#e8f5ee);color:var(--verde,#0E8A3E);border-radius:99px;font-size:12px;font-weight:600;text-decoration:none;">${ic("navigation")}Ver en mapa</a>` : ''}
+      ${a.direccion ? `<span style="font-size:13px;color:#666;display:flex;align-items:center;gap:5px;">${ic("map-pin")}${esc(a.direccion)}</span>` : ''}
+      ${/^https?:\/\//i.test(a.maps_url || "") ? `<a href="${esc(a.maps_url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;background:var(--verde-soft,#e8f5ee);color:var(--verde,#0E8A3E);border-radius:99px;font-size:12px;font-weight:600;text-decoration:none;">${ic("navigation")}Ver en mapa</a>` : ''}
     </div>` : ''}
     <div class="sheet__sub">Descuentos disponibles</div>
     ${a.descuentos.map((d, di) => `
       <div class="descuento">
-        <div class="descuento__pct">${d.pct}</div>
+        <div class="descuento__pct">${esc(d.pct)}</div>
         <div class="descuento__body">
-          <h4>${d.nombre}</h4>
-          <p>${d.desc}</p>
+          <h4>${esc(d.nombre)}</h4>
+          <p>${esc(d.desc)}</p>
         </div>
         <button class="btn btn--ghost-verde" data-aplicar="${di}">Aplicar</button>
       </div>

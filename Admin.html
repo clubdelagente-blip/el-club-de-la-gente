@@ -424,11 +424,19 @@ async function cargarVentasReal(){
   const hoy=new Date();
   const enMes=(iso,ref)=>{const d=new Date(iso);return d.getFullYear()===ref.getFullYear()&&d.getMonth()===ref.getMonth();};
   const mesAnt=new Date(hoy.getFullYear(),hoy.getMonth()-1,1);
-  const[{data:pagos},{data:solicitudes},{data:cfgLlave}]=await Promise.all([
+  const[{data:pagos},{data:solicitudes},{data:cfgLlave},{data:porBanco}]=await Promise.all([
     supabase.from('pagos').select('id,monto,plan,referencia,created_at,perfiles(nombre)').order('created_at',{ascending:false}),
     supabase.from('solicitudes_membresia').select('id,miembro_id,plan,monto,meses,comprobante_url,estado,created_at,verificacion_ia,perfiles(nombre,whatsapp)').eq('estado','pendiente').order('created_at',{ascending:true}),
     supabase.from('configuracion').select('valor').eq('clave','club_llave_pago').maybeSingle(),
+    // Pagos que aprobó la IA: alguien los compara con el banco y los marca.
+    supabase.from('aprobaciones_ia').select('id,tabla,miembro_id,monto,created_at').eq('revisado',false).in('tabla',['solicitudes_membresia','pedidos_club']).order('created_at',{ascending:true}),
   ]);
+  const PB=porBanco||[];
+  const nombresPB={};
+  if(PB.length){
+    const{data:quienes}=await supabase.from('perfiles').select('id,nombre').in('id',[...new Set(PB.map(x=>x.miembro_id).filter(Boolean))]);
+    (quienes||[]).forEach(q=>{nombresPB[q.id]=q.nombre;});
+  }
   const PG=pagos||[];
   _ventasSolicitudes=solicitudes||[];
   const ingresosMes=PG.filter(p=>enMes(p.created_at,hoy)).reduce((s,p)=>s+(p.monto||0),0);
@@ -459,6 +467,16 @@ async function cargarVentasReal(){
           <button class="ad-btn" data-vt-rechazar="${s.id}">${ic('x')} Rechazar</button>
           <button class="ad-btn ad-btn--verde" data-vt-aprobar="${s.id}">${ic('check')} Aprobar</button>
         </div>
+      </li>`).join('')}
+    </ul></div>`:''}
+    ${PB.length?`
+    <h2 class="ini-tit">Aprobados por la IA: revisa que llegaron al banco</h2>
+    <div class="ad-table-wrap" style="margin-bottom:28px"><ul class="filas">
+      ${PB.map(x=>`<li class="fila">
+        <span class="ad-av fila__img">${esc(window.ini(nombresPB[x.miembro_id]||'?'))}</span>
+        <div class="fila__txt"><b>${esc(nombresPB[x.miembro_id])||'Sin nombre'}</b><span>${x.tabla==='pedidos_club'?'Compra en la tienda':'Membresía'} · ${fechaC(x.created_at)}</span></div>
+        <span class="ad-num-strong">${COP(x.monto)}</span>
+        <div class="fila__acc"><button class="ad-btn ad-btn--verde" data-vt-banco="${x.id}">${ic('check')} Sí llegó</button></div>
       </li>`).join('')}
     </ul></div>`:''}
     <div class="ad-metrics">
@@ -1425,7 +1443,7 @@ async function cargarPostulaciones(){
     ${post.map(p=>{
       const wa=(p.whatsapp||'').replace(/\D/g,'');
       return `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:16px;background:#fff;border:1.5px solid var(--amarillo);border-radius:16px;margin-bottom:10px">
-        ${p.logo_url?`<img src="${p.logo_url}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;flex-shrink:0">`:''}
+        ${p.logo_url?`<img src="${esc(p.logo_url)}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;flex-shrink:0">`:''}
         <div style="flex:1 1 200px;min-width:0">
           <div style="font-weight:600;margin-bottom:2px">${esc(p.nombre_negocio)||'(sin nombre)'}</div>
           <div style="font-size:14px;color:var(--txt-40)">${esc(p.categoria)}${p.subcategorias?.length?` (${esc(p.subcategorias.join(', '))})`:''} · ${esc(p.nombre_responsable)}${p.fecha_nacimiento?` (${esc(p.fecha_nacimiento)})`:''} · ${esc(p.whatsapp)}</div>
@@ -1476,7 +1494,7 @@ function renderFotosCarruselAliado(){
   const esVideoCarrusel=u=>/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u||'');
   cont.innerHTML=urls.map((url,i)=>`
     <div style="position:relative;width:64px;height:64px">
-      ${esVideoCarrusel(url)?`<video src="${url}" muted style="width:100%;height:100%;object-fit:cover;border-radius:8px;background:#111"></video>`:`<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`}
+      ${esVideoCarrusel(url)?`<video src="${esc(url)}" muted style="width:100%;height:100%;object-fit:cover;border-radius:8px;background:#111"></video>`:`<img src="${esc(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`}
       <button type="button" class="fa-carrusel-rm" data-idx="${i}" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#c0392b;color:#fff;border:none;font-size:14px;line-height:1;cursor:pointer">×</button>
     </div>`).join('')+(urls.length<6?`
     <button type="button" id="fa-carrusel-add" style="width:64px;height:64px;border:2px dashed #ccc;border-radius:8px;background:none;cursor:pointer;font-size:24px;color:var(--txt-40);line-height:1">+</button>`:'');
@@ -1520,7 +1538,7 @@ function abrirRecorteFotoCarrusel(file){
       <div style="font-weight:700;font-size:15px;margin-bottom:4px">Ajustar foto</div>
       <p style="font-size:14px;color:var(--txt-40);margin-bottom:14px">Mueve y haz zoom para encuadrar -- se recorta en proporción 16:9, igual que se ve en el carrusel.</p>
       <div style="max-height:52vh;overflow:hidden;background:#000;border-radius:8px">
-        <img id="fa-crop-img" src="${url}" style="max-width:100%;display:block">
+        <img id="fa-crop-img" src="${esc(url)}" style="max-width:100%;display:block">
       </div>
       <div class="ad-toolbar" style="margin-top:16px"><div class="ad-spacer"></div>
         <button class="ad-btn" id="fa-crop-cancel">Cancelar</button>
@@ -1585,7 +1603,7 @@ function htmlFormAliado(a={}){
     </div>
     <span style="font-size:13px;color:var(--txt-40);display:block;margin-top:6px">El aliado escribe este código para confirmar cada redención de descuento. No se muestra en ningún lado público — solo dáselo directamente al negocio.</span>
   </div>
-  <div class="ad-field"><label>Descripción</label><textarea id="fa-desc" rows="3" placeholder="Describe el negocio y sus beneficios">${a.descripcion||''}</textarea></div>
+  <div class="ad-field"><label>Descripción</label><textarea id="fa-desc" rows="3" placeholder="Describe el negocio y sus beneficios">${esc(a.descripcion||'')}</textarea></div>
   <div class="ad-field-2">
     <div class="ad-field"><label>Número personal del aliado <span style="font-weight:400;color:var(--txt-40)">— privado, para iniciar sesión y que el Club lo contacte</span></label><input id="fa-wa" type="tel" value="${(a.whatsapp||'').replace(/"/g,'&quot;')}" placeholder="300 000 0000"></div>
     <div class="ad-field"><label>Dirección</label><input id="fa-dir" type="text" value="${(a.direccion||'').replace(/"/g,'&quot;')}" placeholder="Calle, barrio"></div>
@@ -1603,8 +1621,8 @@ function htmlFormAliado(a={}){
     <span style="font-size:13px;color:var(--txt-40);display:block;margin-top:6px">Marca las que apliquen -- pueden ser las dos, una, o ninguna. Necesita WhatsApp cargado arriba.</span>
   </div>
   <div class="ad-field"><label>Foto de portada <span style="font-weight:400;color:var(--txt-40)">(logo, se ve en la tarjeta y como avatar)</span></label>
-    ${a.imagen_url?`<img src="${a.imagen_url}" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}
-    <input id="fa-img" type="file" accept="image/*"><input type="hidden" id="fa-img-url" value="${a.imagen_url||''}"></div>
+    ${a.imagen_url?`<img src="${esc(a.imagen_url)}" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}
+    <input id="fa-img" type="file" accept="image/*"><input type="hidden" id="fa-img-url" value="${esc(a.imagen_url||'')}"></div>
   <div class="ad-field"><label>Carrusel de fotos y videos <span style="font-weight:400;color:var(--txt-40)">(hasta 6, se muestran deslizables dentro de la ficha)</span></label>
     <div id="fa-carrusel-preview" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px"></div>
     <input type="file" id="fa-carrusel-input" accept="image/*,video/*" style="display:none">
@@ -1909,9 +1927,9 @@ async function cargarPromosInModal(aliadoId){
   list.innerHTML=_promos.length?_promos.map(p=>{
     const ahorro=p.ahorro_fijo?`$${p.ahorro_fijo.toLocaleString('es-CO')} ahorro`:'Ahorro variable';
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:6px">
-      ${p.foto_url?`<img src="${p.foto_url}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;flex-shrink:0">`:''}
+      ${p.foto_url?`<img src="${esc(p.foto_url)}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;flex-shrink:0">`:''}
       <div style="flex:1;min-width:0">
-        <div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.descripcion}</div>
+        <div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.descripcion)}</div>
         <div style="font-size:13px;color:var(--txt-40)">${TIPO_LBL[p.tipo]||p.tipo} · ${ahorro} · <span style="color:${p.activa?'#0C7A37':'#888'}">${p.activa?'Activa':'Inactiva'}</span></div>
       </div>
       <button class="ad-btn ${p.en_carrusel?'ad-btn--verde':''}" data-carr-promo-in="${p.id}" data-carr="${p.en_carrusel}" style="font-size:13px;padding:4px 8px;flex-shrink:0" title="${p.en_carrusel?'Quitar del carrusel del landing':'Mostrar en el carrusel del landing (necesita foto)'}">${ic("image")}</button>
@@ -2094,8 +2112,8 @@ async function cargarAnuncios(){
   _anuncios=data||[];
   const panel=$("#p-contenido");if(!panel)return;
   const lista=_anuncios.length?_anuncios.map(a=>`<div style="display:flex;flex-wrap:wrap;gap:14px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
-    ${a.imagen_url?`<img src="${a.imagen_url}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0">`:''}
-    <div style="flex:1 1 200px;min-width:0"><div style="font-weight:600;margin-bottom:4px">${a.titulo}</div><div style="font-size:15px;color:var(--txt-40)">${a.contenido||''}</div><div style="font-size:13px;color:var(--txt-40);margin-top:6px">${new Date(a.created_at).toLocaleDateString('es-CO')}</div></div>
+    ${a.imagen_url?`<img src="${esc(a.imagen_url)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0">`:''}
+    <div style="flex:1 1 200px;min-width:0"><div style="font-weight:600;margin-bottom:4px">${esc(a.titulo)}</div><div style="font-size:15px;color:var(--txt-40)">${esc(a.contenido||'')}</div><div style="font-size:13px;color:var(--txt-40);margin-top:6px">${new Date(a.created_at).toLocaleDateString('es-CO')}</div></div>
     <div style="display:flex;gap:6px;flex-shrink:0"><button class="ad-btn" data-ed-an="${a.id}">${ic("pencil")}</button><button class="ad-btn" data-rm-an="${a.id}">${ic("trash-2")}</button></div>
   </div>`).join(''):`<p style="text-align:center;padding:40px;color:var(--txt-40)">No hay anuncios aún.</p>`;
   panel.innerHTML=`<div class="ad-toolbar"><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="btn-an-add">${ic("plus")} Nuevo anuncio</button></div>${lista}`;
@@ -2103,8 +2121,8 @@ async function cargarAnuncios(){
 }
 function htmlFormAnuncio(a={}){return `
   <div class="ad-field"><label>Título *</label><input id="an-tit" type="text" value="${(a.titulo||'').replace(/"/g,'&quot;')}" placeholder="Ej: Nuevo aliado esta semana"></div>
-  <div class="ad-field"><label>Contenido</label><textarea id="an-cont" rows="4" placeholder="Describe la novedad">${a.contenido||''}</textarea></div>
-  <div class="ad-field"><label>Imagen (opcional)</label>${a.imagen_url?`<img src="${a.imagen_url}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}<input id="an-img" type="file" accept="image/*"><input type="hidden" id="an-img-url" value="${a.imagen_url||''}"></div>
+  <div class="ad-field"><label>Contenido</label><textarea id="an-cont" rows="4" placeholder="Describe la novedad">${esc(a.contenido||'')}</textarea></div>
+  <div class="ad-field"><label>Imagen (opcional)</label>${a.imagen_url?`<img src="${esc(a.imagen_url)}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}<input id="an-img" type="file" accept="image/*"><input type="hidden" id="an-img-url" value="${esc(a.imagen_url||'')}"></div>
   <div class="ad-toolbar" style="margin:6px 0 0"><div class="ad-spacer"></div><button class="ad-btn" id="an-cancel">Cancelar</button><button class="ad-btn ad-btn--verde" id="an-save" data-id="${a.id||''}">${ic("check")} ${a.id?'Guardar cambios':'Publicar'}</button></div>`;}
 function bindFormAnuncio(){setTimeout(()=>{
   $("#an-cancel")?.addEventListener('click',()=>window.cerrarModal?.());
@@ -2124,8 +2142,8 @@ async function cargarProgramas(){
   const{data}=await supabase.from('programas').select('*').order('created_at',{ascending:false});
   _programas=data||[];const panel=$("#p-programas");if(!panel)return;
   const lista=_programas.length?_programas.map(p=>`<div style="display:flex;flex-wrap:wrap;gap:14px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
-    ${p.imagen_url?`<img src="${p.imagen_url}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<span class="ad-av">${(p.nombre||'P')[0]}</span>`}
-    <div style="flex:1 1 200px;min-width:0"><div style="font-weight:600;margin-bottom:4px">${p.nombre}</div><div style="font-size:15px;color:var(--txt-40)">${p.descripcion||''}</div></div>
+    ${p.imagen_url?`<img src="${esc(p.imagen_url)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<span class="ad-av">${(p.nombre||'P')[0]}</span>`}
+    <div style="flex:1 1 200px;min-width:0"><div style="font-weight:600;margin-bottom:4px">${esc(p.nombre)}</div><div style="font-size:15px;color:var(--txt-40)">${esc(p.descripcion||'')}</div></div>
     <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
       <span class="ad-pill ${p.activo?'activo':'inactivo'}" data-tog-prog="${p.id}" data-activo="${p.activo}" style="cursor:pointer"><span class="d"></span>${p.activo?'Activo':'Inactivo'}</span>
       <button class="ad-btn" data-ed-prog="${p.id}">${ic("pencil")}</button><button class="ad-btn" data-rm-prog="${p.id}">${ic("trash-2")}</button>
@@ -2136,8 +2154,8 @@ async function cargarProgramas(){
 function htmlFormProg(p={}){return `
   <div class="ad-field"><label>Nombre del programa *</label><input id="pg-nom" type="text" value="${(p.nombre||'').replace(/"/g,'&quot;')}" placeholder="Ej: Rescate Animal Fusagasugá"></div>
   <div class="ad-field"><label>Categoría <span style="font-weight:400;color:var(--txt-40)">(se ve como etiqueta sobre la foto)</span></label><input id="pg-cat" type="text" value="${(p.categoria||'').replace(/"/g,'&quot;')}" placeholder="Ej: Bienestar animal, Alimentación"></div>
-  <div class="ad-field"><label>Descripción</label><textarea id="pg-desc" rows="4" placeholder="Describe el programa social">${p.descripcion||''}</textarea></div>
-  <div class="ad-field"><label>Imagen (opcional)</label>${p.imagen_url?`<img src="${p.imagen_url}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}<input id="pg-img" type="file" accept="image/*"><input type="hidden" id="pg-img-url" value="${p.imagen_url||''}"></div>
+  <div class="ad-field"><label>Descripción</label><textarea id="pg-desc" rows="4" placeholder="Describe el programa social">${esc(p.descripcion||'')}</textarea></div>
+  <div class="ad-field"><label>Imagen (opcional)</label>${p.imagen_url?`<img src="${esc(p.imagen_url)}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}<input id="pg-img" type="file" accept="image/*"><input type="hidden" id="pg-img-url" value="${esc(p.imagen_url||'')}"></div>
   <div class="ad-toolbar" style="margin:6px 0 0"><div class="ad-spacer"></div><button class="ad-btn" id="pg-cancel">Cancelar</button><button class="ad-btn ad-btn--verde" id="pg-save" data-id="${p.id||''}">${ic("check")} ${p.id?'Guardar cambios':'Crear programa'}</button></div>`;}
 function bindFormProg(){setTimeout(()=>{
   $("#pg-cancel")?.addEventListener('click',()=>window.cerrarModal?.());
@@ -2165,7 +2183,7 @@ async function cargarEventosEducacionAdmin(){
   const cont=$("#edutab-eventos");if(!cont)return;
   const countConf=id=>(confirmaciones||[]).filter(c=>c.evento_id===id).length;
   const lista=_eventosEdu.length?_eventosEdu.map(e=>`<div style="display:flex;flex-wrap:wrap;gap:14px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
-    ${e.imagen_url?`<img src="${e.imagen_url}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<span class="ad-av">${esc((e.titulo||'E')[0])}</span>`}
+    ${e.imagen_url?`<img src="${esc(e.imagen_url)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<span class="ad-av">${esc((e.titulo||'E')[0])}</span>`}
     <div style="flex:1 1 200px;min-width:0">
       <div style="font-weight:600;margin-bottom:4px">${esc(e.titulo)}${e.categorias_educacion?.nombre?` <span style="font-size:13px;font-weight:600;padding:2px 8px;border-radius:20px;background:#3F4FB822;color:#3F4FB8;border:1px solid #3F4FB855;vertical-align:middle">${esc(e.categorias_educacion.nombre)}</span>`:''}</div>
       <div style="font-size:15px;color:var(--txt-40)">${new Date(e.fecha+'T00:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric'})}${e.facilitadores_educacion?.nombre?' · '+esc(e.facilitadores_educacion.nombre):''}</div>
@@ -2185,7 +2203,7 @@ async function cargarFacilitadoresAdmin(){
   _facilitadoresEdu=data||[];
   const cont=$("#edutab-facilitadores");if(!cont)return;
   const lista=_facilitadoresEdu.length?_facilitadoresEdu.map(f=>`<div style="display:flex;flex-wrap:wrap;gap:14px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
-    ${f.foto_url?`<img src="${f.foto_url}" style="width:56px;height:56px;object-fit:cover;border-radius:50%;flex-shrink:0">`:`<span class="ad-av">${esc((f.nombre||'F')[0])}</span>`}
+    ${f.foto_url?`<img src="${esc(f.foto_url)}" style="width:56px;height:56px;object-fit:cover;border-radius:50%;flex-shrink:0">`:`<span class="ad-av">${esc((f.nombre||'F')[0])}</span>`}
     <div style="flex:1 1 200px;min-width:0"><div style="font-weight:600;margin-bottom:4px">${esc(f.nombre)}</div><div style="font-size:15px;color:var(--txt-40)">${esc(f.descripcion)||''}</div></div>
     <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
       <button class="ad-btn" data-ed-facil="${f.id}">${ic("pencil")}</button><button class="ad-btn" data-rm-facil="${f.id}">${ic("trash-2")}</button>
@@ -2226,8 +2244,8 @@ function bindFormCateg(){setTimeout(()=>{
 
 function htmlFormFacil(f={}){return `
   <div class="ad-field"><label>Nombre *</label><input id="fac-nom" type="text" value="${(f.nombre||'').replace(/"/g,'&quot;')}" placeholder="Ej: Andrea Gómez"></div>
-  <div class="ad-field"><label>Descripción</label><textarea id="fac-desc" rows="3" placeholder="Breve bio del facilitador">${f.descripcion||''}</textarea></div>
-  <div class="ad-field"><label>Foto (opcional)</label>${f.foto_url?`<img src="${f.foto_url}" style="width:100px;height:100px;object-fit:cover;border-radius:50%;margin-bottom:10px">`:''}<input id="fac-img" type="file" accept="image/*"><input type="hidden" id="fac-img-url" value="${f.foto_url||''}"></div>
+  <div class="ad-field"><label>Descripción</label><textarea id="fac-desc" rows="3" placeholder="Breve bio del facilitador">${esc(f.descripcion||'')}</textarea></div>
+  <div class="ad-field"><label>Foto (opcional)</label>${f.foto_url?`<img src="${esc(f.foto_url)}" style="width:100px;height:100px;object-fit:cover;border-radius:50%;margin-bottom:10px">`:''}<input id="fac-img" type="file" accept="image/*"><input type="hidden" id="fac-img-url" value="${esc(f.foto_url||'')}"></div>
   <div class="ad-toolbar" style="margin:6px 0 0"><div class="ad-spacer"></div><button class="ad-btn" id="fac-cancel">Cancelar</button><button class="ad-btn ad-btn--verde" id="fac-save" data-id="${f.id||''}">${ic("check")} ${f.id?'Guardar cambios':'Crear facilitador'}</button></div>`;}
 function bindFormFacil(){setTimeout(()=>{
   $("#fac-cancel")?.addEventListener('click',()=>window.cerrarModal?.());
@@ -2247,7 +2265,7 @@ function htmlFormEvento(e={}){
   const optsCateg=_categoriasEdu.map(c=>`<option value="${c.id}" ${e.categoria_id===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('');
   return `
   <div class="ad-field"><label>Título *</label><input id="ev-titulo" type="text" value="${(e.titulo||'').replace(/"/g,'&quot;')}" placeholder="Ej: Taller de liderazgo"></div>
-  <div class="ad-field"><label>Descripción</label><textarea id="ev-desc" rows="3" placeholder="De qué trata el taller">${e.descripcion||''}</textarea></div>
+  <div class="ad-field"><label>Descripción</label><textarea id="ev-desc" rows="3" placeholder="De qué trata el taller">${esc(e.descripcion||'')}</textarea></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
     <div class="ad-field"><label>Fecha *</label><input id="ev-fecha" type="date" value="${e.fecha||''}"></div>
     <div class="ad-field"><label>Lugar</label><input id="ev-lugar" type="text" value="${(e.lugar||'').replace(/"/g,'&quot;')}" placeholder="Sede del Club"></div>
@@ -2257,7 +2275,7 @@ function htmlFormEvento(e={}){
     <div class="ad-field"><label>Facilitador</label><select id="ev-facil"><option value="">Sin asignar</option>${opts}</select></div>
     <div class="ad-field"><label>Categoría</label><select id="ev-categ"><option value="">Sin categoría</option>${optsCateg}</select></div>
   </div>
-  <div class="ad-field"><label>Pieza publicitaria (opcional)</label>${e.imagen_url?`<img src="${e.imagen_url}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}<input id="ev-img" type="file" accept="image/*"><input type="hidden" id="ev-img-url" value="${e.imagen_url||''}"></div>
+  <div class="ad-field"><label>Pieza publicitaria (opcional)</label>${e.imagen_url?`<img src="${esc(e.imagen_url)}" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:10px">`:''}<input id="ev-img" type="file" accept="image/*"><input type="hidden" id="ev-img-url" value="${esc(e.imagen_url||'')}"></div>
   <div class="ad-field"><label>PDF del material <span style="font-weight:400;color:var(--txt-40)">— se puede agregar después del taller</span></label><input id="ev-pdf" type="file" accept="application/pdf"><input type="hidden" id="ev-pdf-url" value="${e.pdf_url||''}">${e.pdf_url?`<a href="${e.pdf_url}" target="_blank" style="font-size:14px;color:var(--verde);display:block;margin-top:4px">Ver PDF actual</a>`:''}</div>
   <div class="ad-field"><label>Link de la clase grabada (Meet/Zoom) <span style="font-weight:400;color:var(--txt-40)">— se agrega después</span></label><input id="ev-grabacion" type="url" value="${e.link_grabacion||''}" placeholder="https://..."></div>
   <div class="ad-toolbar" style="margin:6px 0 0"><div class="ad-spacer"></div><button class="ad-btn" id="ev-cancel">Cancelar</button><button class="ad-btn ad-btn--verde" id="ev-save" data-id="${e.id||''}">${ic("check")} ${e.id?'Guardar cambios':'Crear evento'}</button></div>`;
@@ -2316,7 +2334,7 @@ async function cargarProfesionales(){
     const col=EC[est]||EC.pendiente;const lbl=EL[est]||'Pendiente';
     const wa=(p.whatsapp||'').replace(/\D/g,'');
     return `<div style="display:flex;flex-wrap:wrap;gap:14px;padding:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
-    ${p.imagen_url?`<img src="${p.imagen_url}" style="width:52px;height:52px;object-fit:cover;border-radius:50%;flex-shrink:0">`:`<span class="ad-av">${esc((p.nombre||'P')[0])}</span>`}
+    ${p.imagen_url?`<img src="${esc(p.imagen_url)}" style="width:52px;height:52px;object-fit:cover;border-radius:50%;flex-shrink:0">`:`<span class="ad-av">${esc((p.nombre||'P')[0])}</span>`}
     <div style="flex:1 1 200px;min-width:0"><div style="font-weight:600;margin-bottom:2px">${esc(p.nombre)}${p.es_conductor?` <span style="font-size:13px;font-weight:700;padding:2px 8px;border-radius:20px;background:#0C7A3722;color:var(--verde);border:1px solid #0C7A3755;vertical-align:middle">🚗 Conductor</span>`:''}</div><div style="font-size:14px;color:var(--txt-40);margin-bottom:4px">${esc(p.area)} ${p.whatsapp?`· ${esc(p.whatsapp)}`:''}${diasRestantesHtml(p.fecha_fin)}</div><div style="font-size:15px;color:var(--txt-40)">${esc(p.descripcion)}</div>${(p.documentos||[]).length?`<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${p.documentos.map((d,i)=>`<a href="${d}" target="_blank" rel="noopener" style="font-size:13px;color:var(--verde);text-decoration:underline">${ic('file-text')} Documento ${i+1}</a>`).join('')}</div>`:''}${p.contrato_url?`<a href="${p.contrato_url}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:13px;color:var(--verde);text-decoration:underline">${ic('file-text')} Contrato firmado</a>`:''}</div>
     <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0">
       <span style="font-size:13px;font-weight:600;padding:3px 10px;border-radius:20px;background:${col}22;color:${col};border:1px solid ${col}55">${lbl}</span>
@@ -2415,8 +2433,8 @@ function htmlFormProf(p={}){return `
     <label style="display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:8px"><input type="checkbox" id="pf-mostrar-landing" style="width:auto" ${p.mostrar_landing?'checked':''}> Página principal (sección "Profesionales")</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:15px"><input type="checkbox" id="pf-mostrar-premium" style="width:auto" ${p.mostrar_premium?'checked':''}> Panel Premium/Vitalicia del miembro logueado</label>
   </div>
-  <div class="ad-field"><label>Descripción / Servicios</label><textarea id="pf-desc" rows="3" placeholder="Describe los servicios y beneficios">${p.descripcion||''}</textarea></div>
-  <div class="ad-field"><label>Foto de perfil (opcional)</label>${p.imagen_url?`<img src="${p.imagen_url}" style="width:72px;height:72px;object-fit:cover;border-radius:50%;margin-bottom:10px">`:''}<input id="pf-img" type="file" accept="image/*"><input type="hidden" id="pf-img-url" value="${p.imagen_url||''}"></div>
+  <div class="ad-field"><label>Descripción / Servicios</label><textarea id="pf-desc" rows="3" placeholder="Describe los servicios y beneficios">${esc(p.descripcion||'')}</textarea></div>
+  <div class="ad-field"><label>Foto de perfil (opcional)</label>${p.imagen_url?`<img src="${esc(p.imagen_url)}" style="width:72px;height:72px;object-fit:cover;border-radius:50%;margin-bottom:10px">`:''}<input id="pf-img" type="file" accept="image/*"><input type="hidden" id="pf-img-url" value="${esc(p.imagen_url||'')}"></div>
   <hr style="border:none;border-top:1px solid var(--line);margin:20px 0 14px">
   <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Vigencia y contrato — privado, solo Admin</div>
   <div class="ad-field-2">
@@ -2565,7 +2583,7 @@ function htmlListaPromociones(promos,aliadoId,aliadoNombre){
   const lista=promos.length?promos.map(p=>{
     const ahorro=p.ahorro_fijo?`$${p.ahorro_fijo.toLocaleString('es-CO')} de ahorro`:'Ahorro variable';
     return `<div class="pr-fila">
-      ${p.foto_url?`<img src="${p.foto_url}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;flex-shrink:0">`:''}
+      ${p.foto_url?`<img src="${esc(p.foto_url)}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;flex-shrink:0">`:''}
       <div style="flex:1 1 200px;min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px">
           <span class="pr-fila__tit">${esc(p.titulo||p.descripcion||'Promoción')}</span>
@@ -2674,7 +2692,7 @@ function renderFotosPromoPreview(){
   const esVideoPromo=u=>/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u||'');
   cont.innerHTML=urls.map((url,i)=>`
     <div style="position:relative;width:64px;height:64px">
-      ${esVideoPromo(url)?`<video src="${url}" muted style="width:100%;height:100%;object-fit:cover;border-radius:8px;background:#111"></video>`:`<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`}
+      ${esVideoPromo(url)?`<video src="${esc(url)}" muted style="width:100%;height:100%;object-fit:cover;border-radius:8px;background:#111"></video>`:`<img src="${esc(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">`}
       <button type="button" class="pr-foto-rm" data-idx="${i}" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#c0392b;color:#fff;border:none;font-size:14px;line-height:1;cursor:pointer">×</button>
     </div>`).join('')+(urls.length<4?`
     <button type="button" id="pr-foto-add" style="width:64px;height:64px;border:2px dashed #ccc;border-radius:8px;background:none;cursor:pointer;font-size:24px;color:var(--txt-40);line-height:1">+</button>`:'');
@@ -2757,7 +2775,7 @@ function htmlFormPromocion(p={},aliadoId){
       <option value="personalizado"${p.tipo==='personalizado'?' selected':''}>Personalizado</option>
     </select></div>
   <div class="ad-field"><label id="pr-tit-lbl">${etiquetaTituloPromo(p.tipo)}</label><input id="pr-tit" type="text" value="${(p.titulo||'').replace(/"/g,'&quot;')}" placeholder="${p.tipo==='regalo'?'Ej: Corte de cejas':'Ej: Ramos'}" maxlength="40"></div>
-  <div class="ad-field"><label id="pr-desc-lbl">${etiquetaDescPromo(p.tipo)}</label><textarea id="pr-desc" rows="2" placeholder="Ej: 20% de descuento en corte de cabello">${p.descripcion||''}</textarea></div>
+  <div class="ad-field"><label id="pr-desc-lbl">${etiquetaDescPromo(p.tipo)}</label><textarea id="pr-desc" rows="2" placeholder="Ej: 20% de descuento en corte de cabello">${esc(p.descripcion||'')}</textarea></div>
   <div class="ad-field"><label>Condiciones de la promoción <span style="font-weight:400;color:var(--txt-40)">(opcional -- se ve como link al final de la tarjeta; sin esto, el link lleva a los Términos y condiciones generales)</span></label><textarea id="pr-condiciones" rows="2" placeholder="Ej: No acumulable con otras promociones. Aplica solo para consumo en el local.">${p.condiciones||''}</textarea></div>
   <div class="ad-field"><label>Aplica a</label>
     <select id="pr-aplica" style="${fldStyle}">
@@ -3083,8 +3101,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
           <thead><tr><th>Proveedor / Descripción</th><th>Categoría</th><th>Fecha</th><th style="text-align:right">Monto</th><th></th></tr></thead>
           <tbody>${_contGastosMes.length?_contGastosMes.map(g=>`
             <tr>
-              <td>${g.proveedor||'—'}${g.factura_url?` <a href="${g.factura_url}" target="_blank" title="Ver factura" style="margin-left:4px;vertical-align:middle">${ic('paperclip')}</a>`:''}</td>
-              <td><span class="ad-table__num">${g.categorias_gasto?.nombre||'Sin categoría'}</span></td>
+              <td>${esc(g.proveedor||'—')}${g.factura_url?` <a href="${esc(g.factura_url)}" target="_blank" title="Ver factura" style="margin-left:4px;vertical-align:middle">${ic('paperclip')}</a>`:''}</td>
+              <td><span class="ad-table__num">${esc(g.categorias_gasto?.nombre||'Sin categoría')}</span></td>
               <td><span class="ad-table__num">${new Date(g.fecha+'T00:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})}</span></td>
               <td style="text-align:right"><span class="ad-num-strong">${COPc(g.monto)}</span></td>
               <td style="text-align:right"><div style="display:flex;gap:6px;justify-content:flex-end"><button class="ad-btn" data-ed-gasto="${g.id}">${ic('pencil')}</button><button class="ad-btn" data-rm-gasto="${g.id}">${ic('trash-2')}</button></div></td>
@@ -3103,8 +3121,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
           <thead><tr><th>Concepto</th><th>Detalle</th><th>Fecha</th><th style="text-align:right">Monto</th><th></th></tr></thead>
           <tbody>${filasIngresoVista.length?filasIngresoVista.map(f=>`
             <tr>
-              <td><span class="ad-table__num">${f.concepto}</span></td>
-              <td>${f.detalle}</td>
+              <td><span class="ad-table__num">${esc(f.concepto)}</span></td>
+              <td>${esc(f.detalle)}</td>
               <td><span class="ad-table__num">${new Date(f.fecha).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})}</span></td>
               <td style="text-align:right"><span class="ad-num-strong">${COPc(f.monto)}</span></td>
               <td style="text-align:right">${f.editable?`<div style="display:flex;gap:6px;justify-content:flex-end"><button class="ad-btn" data-ed-ingreso="${f.id}">${ic('pencil')}</button><button class="ad-btn" data-rm-ingreso="${f.id}">${ic('trash-2')}</button></div>`:''}</td>
@@ -3167,7 +3185,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     });
   }
   function htmlFormGasto(g={}){
-    const catOptions=_categoriasGasto.map(c=>`<option value="${c.id}" ${g.categoria_id===c.id?'selected':''}>${c.nombre}</option>`).join('');
+    const catOptions=_categoriasGasto.map(c=>`<option value="${c.id}" ${g.categoria_id===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('');
     return `
     <div class="ad-field"><label>Categoría</label>
       <select id="gf-categoria">
@@ -3182,9 +3200,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
       <div class="ad-field"><label>Monto (COP)</label><input id="gf-monto" type="text" inputmode="numeric" value="${g.monto?Number(g.monto).toLocaleString('es-CO'):''}" placeholder="Ej: 62.000"></div>
       <div class="ad-field"><label>Fecha</label><input id="gf-fecha" type="date" value="${g.fecha||new Date().toISOString().slice(0,10)}"></div>
     </div>
-    <div class="ad-field"><label>Nota (opcional)</label><textarea id="gf-nota" rows="2">${g.nota||''}</textarea></div>
+    <div class="ad-field"><label>Nota (opcional)</label><textarea id="gf-nota" rows="2">${esc(g.nota||'')}</textarea></div>
     <div class="ad-field"><label>Factura (foto o PDF)</label>
-      ${g.factura_url?`<div style="margin-bottom:8px"><a href="${g.factura_url}" target="_blank" style="font-size:14px">${ic('paperclip')} Ver factura actual ↗</a></div>`:''}
+      ${g.factura_url?`<div style="margin-bottom:8px"><a href="${esc(g.factura_url)}" target="_blank" style="font-size:14px">${ic('paperclip')} Ver factura actual ↗</a></div>`:''}
       <input id="gf-factura" type="file" accept="image/*,.pdf">
       <input type="hidden" id="gf-factura-url" value="${g.factura_url||''}">
     </div>
@@ -3233,7 +3251,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   }
 
   function htmlFormIngreso(i={}){
-    const catOptions=_categoriasIngreso.map(c=>`<option value="${c.id}" ${i.categoria_id===c.id?'selected':''}>${c.nombre}</option>`).join('');
+    const catOptions=_categoriasIngreso.map(c=>`<option value="${c.id}" ${i.categoria_id===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('');
     return `
     <div class="ad-field"><label>Categoría</label>
       <select id="if-categoria">
@@ -3248,7 +3266,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       <div class="ad-field"><label>Monto (COP)</label><input id="if-monto" type="text" inputmode="numeric" value="${i.monto?Number(i.monto).toLocaleString('es-CO'):''}" placeholder="Ej: 62.000"></div>
       <div class="ad-field"><label>Fecha</label><input id="if-fecha" type="date" value="${i.fecha||new Date().toISOString().slice(0,10)}"></div>
     </div>
-    <div class="ad-field"><label>Nota (opcional)</label><textarea id="if-nota" rows="2">${i.nota||''}</textarea></div>
+    <div class="ad-field"><label>Nota (opcional)</label><textarea id="if-nota" rows="2">${esc(i.nota||'')}</textarea></div>
     <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;color:var(--txt-60);margin:4px 0 6px;cursor:pointer">
       <input type="checkbox" id="if-patrimonio" ${i.tipo==='patrimonio'?'checked':''} style="margin-top:2px">
       <span>Es aporte de patrimonio (capital de los fundadores, no una venta) — no cuenta en el desglose de IVA/ICA ni en la utilidad neta.</span>
@@ -3331,7 +3349,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         ? `<tr><td colspan="5" style="text-align:center;padding:30px;color:var(--txt-40)">Sin productos aún</td></tr>`
         : _prods.map(p => `<tr>
             <td><div class="ad-cell-user">
-              ${p.imagen_url ? `<img src="${p.imagen_url}" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<span class="ad-av">${esc((p.nombre||'?')[0])}</span>`}
+              ${p.imagen_url ? `<img src="${esc(p.imagen_url)}" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<span class="ad-av">${esc((p.nombre||'?')[0])}</span>`}
               <div>
                 <div class="ad-cell-user__name">${esc(p.nombre)}</div>
                 <div style="font-size:13px;color:var(--txt-40);margin-top:2px">${esc((p.descripcion||'').substring(0,50))}${(p.descripcion||'').length>50?'…':''}</div>
@@ -3366,7 +3384,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         ?`<tr><td colspan="4" style="text-align:center;padding:30px;color:var(--txt-40)">No hay productos pendientes de aprobación</td></tr>`
         :_prodalPendientes.map(p=>`<tr>
             <td><div class="ad-cell-user">
-              ${p.imagen_url?`<img src="${p.imagen_url}" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex-shrink:0">`:`<span class="ad-av">${esc((p.nombre||'?')[0])}</span>`}
+              ${p.imagen_url?`<img src="${esc(p.imagen_url)}" style="width:40px;height:40px;object-fit:cover;border-radius:8px;flex-shrink:0">`:`<span class="ad-av">${esc((p.nombre||'?')[0])}</span>`}
               <div><div class="ad-cell-user__name">${esc(p.nombre)}</div>${razonNoAutoAprobadoProd(p.verificacion_ia)}</div>
             </div></td>
             <td style="font-size:14px">${esc(p.aliados?.tienda_nombre||p.aliados?.nombre)||'—'}</td>
@@ -3533,10 +3551,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
 
   let _fpPasteHandler = null;
   function htmlFormProd(p = {}) {
-    const catOpts = _cats.map(c => `<option value="${c.id}" ${p.categoria_id===c.id?'selected':''}>${c.nombre}</option>`).join('');
+    const catOpts = _cats.map(c => `<option value="${c.id}" ${p.categoria_id===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('');
     return `
       <div class="ad-field"><label>Nombre del producto *</label><input id="fp-nombre" type="text" value="${(p.nombre||'').replace(/"/g,'&quot;')}" placeholder="Ej: Zapatillas Nike Air Max"></div>
-      <div class="ad-field"><label>Descripción</label><textarea id="fp-desc" rows="2" placeholder="Breve descripción del producto">${p.descripcion||''}</textarea></div>
+      <div class="ad-field"><label>Descripción</label><textarea id="fp-desc" rows="2" placeholder="Breve descripción del producto">${esc(p.descripcion||'')}</textarea></div>
       <div class="ad-field"><label>Categoría</label><select id="fp-cat"><option value="">Sin categoría</option>${catOpts}</select></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="ad-field"><label>Precio normal (COP)</label><input id="fp-precio" type="text" inputmode="numeric" value="${p.precio_normal?Number(p.precio_normal).toLocaleString('es-CO'):''}" placeholder="Ej: 150.000"></div>
@@ -3570,7 +3588,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         if (!cont) return;
         cont.innerHTML = imagenes.map((url, i) => `
           <div style="position:relative;width:64px;height:64px">
-            <img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">
+            <img src="${esc(url)}" style="width:100%;height:100%;object-fit:cover;border-radius:8px">
             <button type="button" data-rm-img="${i}" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#c0392b;color:#fff;border:none;font-size:14px;line-height:1;cursor:pointer">×</button>
           </div>`).join('') + (imagenes.length < 5 ? `
           <button type="button" id="fp-img-add" style="width:64px;height:64px;border:2px dashed var(--line-2);border-radius:8px;background:none;cursor:pointer;font-size:24px;color:var(--txt-40);line-height:1">+</button>
@@ -3980,6 +3998,15 @@ document.addEventListener('DOMContentLoaded',async()=>{
         cargarVentasReal();
         if($('#p-bandeja')?.classList.contains('is-active'))cargarBandejaReal();
       }catch(err){toast('Error de red: '+err.message);btn.disabled=false;btn.textContent='Aprobar';}
+      return;
+    }
+    if(e.target.closest('[data-vt-banco]')){
+      const btn=e.target.closest('[data-vt-banco]');
+      btn.disabled=true;
+      const{error}=await supabase.from('aprobaciones_ia').update({revisado:true}).eq('id',btn.dataset.vtBanco);
+      if(error){toast('Error: '+error.message);btn.disabled=false;return;}
+      toast('Pago confirmado ✓');
+      cargarVentasReal();
       return;
     }
     if(e.target.closest('[data-vt-rechazar]')){

@@ -194,14 +194,15 @@
         <p class="sub" style="margin-top:10px">Toca cada aliado para reclamar tu cortesía por WhatsApp.</p>
       `;
 
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       lista.innerHTML = cortesias.map(c => {
         const waDigits = (c.whatsapp || "").replace(/\D/g, "");
         const texto = encodeURIComponent(`Hola, ¿Cómo estás? Soy miembro de El Club de la Gente y hoy es mi cumpleaños -- quisiera saber cómo puedo reclamar la cortesía, muchas gracias por tu servicio.`);
         const waUrl = waDigits ? `https://wa.me/57${waDigits}?text=${texto}` : null;
         return `
           <div class="cortesia-card">
-            <div class="cortesia-card__nombre">${c.aliado}</div>
-            <div class="cortesia-card__desc">🎁 ${c.descripcion}</div>
+            <div class="cortesia-card__nombre">${esc(c.aliado)}</div>
+            <div class="cortesia-card__desc">🎁 ${esc(c.descripcion)}</div>
             ${waUrl ? `<a class="cortesia-card__btn" href="${waUrl}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ""}
           </div>`;
       }).join("");

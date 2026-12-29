@@ -157,13 +157,13 @@ async function cargarAliadosPub() {
     <article class="aliado fade-up" data-aliado="${i}" style="--delay:${i * 110}ms">
       <div class="aliado__img">
         ${a.imagen_url
-          ? `<img src="${a.imagen_url}" alt="${a.nombre}" style="width:100%;height:100%;object-fit:cover">`
+          ? `<img src="${esc(a.imagen_url)}" alt="${esc(a.nombre)}" style="width:100%;height:100%;object-fit:cover">`
           : `<span class="aliado__img-placeholder">${ic('store')}</span>`}
-        <span class="aliado__pct">${a.descuento || ''}</span>
+        <span class="aliado__pct">${esc(a.descuento || '')}</span>
       </div>
       <div class="aliado__body">
-        <div class="aliado__cat">${a.categoria || ''}</div>
-        <div class="aliado__nombre">${a.nombre}</div>
+        <div class="aliado__cat">${esc(a.categoria || '')}</div>
+        <div class="aliado__nombre">${esc(a.nombre)}</div>
         <p class="aliado__desc">${a.descripcion ? descHtml(a.descripcion) : ''}</p>
         <button class="aliado__cta" data-aliado-btn="${i}">Ver beneficio ${ic('arrow-right')}</button>
       </div>
