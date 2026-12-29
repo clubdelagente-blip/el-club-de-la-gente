@@ -3,6 +3,7 @@
    Directorio real (Supabase) · buscador · filtros por plan · calculadora
    ============================================================ */
 import { supabase } from './supabase.js';
+import { tarjetaPromo, estadoPromo, promoVencida, tituloPromo, pctHtml, precioHtml, estadoHtml, mediosPromo, esVideo, pctDerivada, badgePromo } from './promo-tarjeta.js?v=1';
 
 /* ---------- HELPERS ---------- */
 const $ = (s, c = document) => c.querySelector(s);
@@ -15,31 +16,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<"
 // convierte **texto** en <strong> y respeta los saltos de línea, para que
 // se lea como texto formateado en vez de mostrar los asteriscos tal cual.
 const descHtml = (s) => esc(s ?? "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
-
-/* Modal flotante "Ver más" de la tarjeta de promoción -- duplicado a
-   propósito en app.js/Admin.html (cada archivo tiene su copia). */
-function crearPmModal() {
-  if (document.getElementById("pm-modal-ov")) return;
-  document.body.insertAdjacentHTML("beforeend", `
-    <div class="pm-modal-ov" id="pm-modal-ov">
-      <div class="pm-modal">
-        <button type="button" class="pm-modal__close" id="pm-modal-close">${ic("x")}</button>
-        <div class="pm-modal__body" id="pm-modal-body"></div>
-      </div>
-    </div>`);
-  if (window.lucide) lucide.createIcons();
-  const ov = document.getElementById("pm-modal-ov");
-  const cerrar = () => ov.classList.remove("is-open");
-  document.getElementById("pm-modal-close")?.addEventListener("click", cerrar);
-  ov.addEventListener("click", (e) => { if (e.target === ov) cerrar(); });
-}
-function abrirPmModal(html) {
-  crearPmModal();
-  const body = document.getElementById("pm-modal-body");
-  if (body) body.innerHTML = html || "<p>Esta promoción no tiene descripción adicional.</p>";
-  document.getElementById("pm-modal-ov")?.classList.add("is-open");
-  if (window.lucide) lucide.createIcons();
-}
 
 // Plantilla "descuento_confirmado_beneficio", ya aprobada por Meta -- {{1}}=nombre
 // del aliado, {{2}}=descripción del beneficio.
@@ -331,9 +307,16 @@ function wireResenas(a) {
     const extra = $("[data-domicilio-extra]");
     if (extra) extra.style.display = extra.style.display === "none" ? "flex" : "none";
   });
-  $$("[data-promo-bloqueada]").forEach(el => el.addEventListener("click", () => abrirModalMejorarPlan(a)));
-  $$("[data-pm-carrusel]").forEach(initPmCarrusel);
-  $$(".pm-card").forEach(ajustarArmoniaPromoCard);
+  $$("[data-ver-promo]", sheetInner).forEach(el => el.addEventListener("click", () => {
+    const p = a.promociones.find(x => String(x.id) === el.dataset.verPromo);
+    if (p) abrirPromo(p, a);
+  }));
+  // La descripción se recorta a 4 líneas; el botón solo sale si de verdad sobra texto.
+  const desc = $("#aliado-desc"), leer = $("#aliado-leer");
+  if (desc && leer) {
+    leer.hidden = desc.scrollHeight <= desc.clientHeight + 4;
+    leer.addEventListener("click", () => { desc.classList.remove("desc-corta"); leer.remove(); });
+  }
   if (!VIEWER_USER_ID) return;
   let seleccion = a._miResena?.estrellas || 0;
   const botones = $$("#resena-stars [data-estrella]");
@@ -376,7 +359,8 @@ async function openSheet(aliadoId) {
   if (window.lucide) lucide.createIcons();
 
   const { data } = await supabase.from("promociones").select("*").eq("aliado_id", a.id).eq("activa", true).order("created_at", { ascending: false });
-  a.promociones = data || [];
+  // Las vencidas no se muestran; las que se pueden usar ahora van primero.
+  a.promociones = (data || []).filter(p => !promoVencida(p)).sort((x, y) => estadoPromo(y).hoy - estadoPromo(x).hoy);
 
   // El nombre de quien escribió la reseña se trae aparte (ese embed resolvía
   // contra "perfiles", protegida por RLS, y quien ve la reseña casi nunca es
@@ -463,24 +447,6 @@ async function abrirModalMejorarPlan(aliado) {
   if (window.lucide) lucide.createIcons();
 }
 
-/* ---------- Lectura de promociones (tipos heterogéneos) ---------- */
-const DIAS_TXT = { lunes: "lun", martes: "mar", miercoles: "mié", jueves: "jue", viernes: "vie", sabado: "sáb", domingo: "dom" };
-
-function pctDerivada(p) {
-  if (p.tipo !== "porcentaje") return null;
-  if (p.descuento_pct) return p.descuento_pct;
-  if (p.precio_normal && p.ahorro_fijo) return Math.round((p.ahorro_fijo / p.precio_normal) * 100);
-  return null;
-}
-function badgePromo(p) {
-  const pct = pctDerivada(p);
-  if (p.tipo === "porcentaje") return pct != null ? `${pct}%` : "% dcto.";
-  if (p.tipo === "2x1") return "2×1";
-  if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${fmtCOP(p.ahorro_fijo)}` : "Descuento";
-  if (p.tipo === "precio_especial") return p.precio_descuento != null ? fmtCOP(p.precio_descuento) : "Precio especial";
-  if (p.tipo === "regalo") return "Gratis";
-  return "Promo";
-}
 function beneficioTexto(p) {
   if (p.tipo === "porcentaje") {
     const pct = pctDerivada(p);
@@ -493,226 +459,54 @@ function beneficioTexto(p) {
   if (p.tipo === "regalo") return p.titulo ? `Gratis para miembros: ${p.titulo}.` : "Gratis para miembros del Club.";
   return "Beneficio especial para miembros del Club.";
 }
-function detallePromo(p) {
-  const partes = [];
-  if (p.dias_aplica && p.dias_aplica.length && p.dias_aplica.length < 7) partes.push(p.dias_aplica.map(d => DIAS_TXT[d] || d).join("/"));
-  if (p.hora_inicio && p.hora_fin) partes.push(`${p.hora_inicio.slice(0, 5)}–${p.hora_fin.slice(0, 5)}`);
-  if (p.monto_minimo) partes.push(`Compra mínima ${fmtCOP(p.monto_minimo)}`);
-  if (p.aplica_a === "producto_especifico" && p.producto_especifico) partes.push(`Solo en ${p.producto_especifico}`);
-  return partes.join(" · ");
-}
+/* ---------- Detalle de una promoción ---------- */
+function abrirPromo(p, al) {
+  document.querySelector(".pd")?.remove();
+  const medios = mediosPromo(p), est = estadoPromo(p);
+  const bloqueado = al._bloqueado || SIN_ACCESO_ALIADOS;
+  const faltaPremium = !bloqueado && p.solo_premium && !["premium", "vitalicia"].includes(PLAN_ACTUAL);
+  // Un aliado viendo la ficha de un miembro escaneado no necesita estos botones.
+  const esNegocio = MIEMBRO_ID && VIEWER_USER_ID !== MIEMBRO_ID;
+  // whatsapp_atencion = número público; si no lo configuró, el de siempre.
+  const wa = String(al.whatsapp_atencion || al.whatsapp || "").replace(/\D/g, "");
+  const waLink = !bloqueado && wa
+    ? `https://wa.me/57${wa}?text=${encodeURIComponent(`Hola, quiero aprovechar la promoción "${tituloPromo(p)}" de ${al.nombre || ""} que vi en El Club de la Gente`)}` : "";
+  const usar = esNegocio ? ""
+    : bloqueado ? `<button type="button" class="pd__btn" data-pd-mejorar>${ic("lock")}Mejorar mi plan para usarla</button>`
+    : faltaPremium ? `<a class="pd__btn" href="Planes.html?renovar=premium">Pasar a Premium para usarla</a>`
+    : est.hoy || est.cumple ? `${est.cumple ? "<p>Es para miembros Premium y Vitalicia, el día de su cumpleaños.</p>" : ""}<a class="pd__btn" href="Perfil.html?panel=clubcard">Usar mi descuento</a>`
+    : `<p>Ahora no se puede usar. ${esc(est.txt)}.</p>`;
+  const pie = usar + (waLink && !esNegocio ? `<a class="pd__btn pd__btn--claro" href="${esc(waLink)}" target="_blank" rel="noopener">${ICON_WA}${usar.includes("pd__btn") ? "WhatsApp" : "Preguntar por WhatsApp"}</a>` : "");
 
-/* Sticker amarillo de vigencia de la tarjeta nueva (PromoCard v2) -- combina
-   la fecha de cierre ("Solo hasta X") con los días en que aplica la promo
-   ("Lun-Vie" si son consecutivos, o "Lun/Mié/Vie" si no), duplicado a
-   propósito (mismo patrón que app-cms.js y Admin.html). */
-const MES_CORTO = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const DIAS_ORDEN = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
-const DIAS_CORTO = { lunes: "Lun", martes: "Mar", miercoles: "Mié", jueves: "Jue", viernes: "Vie", sabado: "Sáb", domingo: "Dom" };
-function textoDiasAplica(dias) {
-  if (!Array.isArray(dias) || !dias.length || dias.length >= 7) return "";
-  const ordenados = DIAS_ORDEN.filter(d => dias.includes(d));
-  const idxs = ordenados.map(d => DIAS_ORDEN.indexOf(d));
-  const contiguo = idxs.length > 1 && idxs.every((v, i) => i === 0 || v === idxs[i - 1] + 1);
-  if (contiguo) return `${DIAS_CORTO[ordenados[0]]}-${DIAS_CORTO[ordenados[ordenados.length - 1]]}`;
-  return ordenados.map(d => DIAS_CORTO[d]).join("/");
-}
-// Si hay fecha Y días, el sticker queda de 2 líneas ("Solo hasta X" arriba,
-// los días abajo); si solo hay uno de los dos, una sola línea con "Solo"
-// adelante en cualquier caso.
-function vigenciaHtml(p) {
-  const fechaTxt = p.fecha_fin ? (() => {
-    const f = new Date(p.fecha_fin + "T00:00:00");
-    return `Solo hasta ${f.getDate()} de ${MES_CORTO[f.getMonth()]}`;
-  })() : "";
-  const diasTxt = textoDiasAplica(p.dias_aplica);
-  if (!fechaTxt && !diasTxt) return "";
-  if (fechaTxt && diasTxt) return `<span class="pm-vigencia"><span class="pm-vigencia__l1">${esc(fechaTxt)}</span><span class="pm-vigencia__l2">${esc(diasTxt)}</span></span>`;
-  return `<span class="pm-vigencia">${esc(fechaTxt || `Solo ${diasTxt}`)}</span>`;
-}
-// Mismo sticker que vigenciaHtml, para la condición "compra mínima" que ya
-// existía en el dato (p.monto_minimo) pero nunca se mostraba en ningún lado.
-function minimoHtml(p) {
-  if (!p.monto_minimo) return "";
-  return `<span class="pm-vigencia">Desde ${fmtCOP(p.monto_minimo)}</span>`;
-}
-/* ---------- Tarjeta de promoción (PromoCard v2) ----------
-   Carrusel de hasta 4 fotos/video (quieto hasta el primer click, luego
-   rota cada 3s y deja correr el video completo antes de avanzar),
-   ClubCard de ticket con el % dinámico, y color de fondo por categoría.
-   Compartida con el carrusel de la portada (duplicada a propósito --
-   cada archivo tiene su copia). */
-function esMediaVideo(url) {
-  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url || "");
-}
-// Agrupa las fotos/videos en páginas del carrusel: dos fotos seguidas
-// comparten página (una al lado de la otra), para no dejar fondo vacío a
-// los lados de una foto vertical. Un video SIEMPRE va solo en su propia
-// página (nunca se empareja) -- corta cualquier racha de fotos pendiente
-// apenas aparece uno.
-function agruparMediosParaPaginas(urls) {
-  const grupos = [];
-  let fotosPendientes = [];
-  const soltarFotos = () => {
-    while (fotosPendientes.length >= 2) grupos.push(fotosPendientes.splice(0, 2));
-    if (fotosPendientes.length === 1) grupos.push(fotosPendientes.splice(0, 1));
-  };
-  urls.forEach(url => {
-    if (esMediaVideo(url)) { soltarFotos(); grupos.push([url]); }
-    else fotosPendientes.push(url);
-  });
-  soltarFotos();
-  return grupos;
-}
-function mediaPageHtml(grupo) {
-  if (grupo.length === 2) {
-    return `<div class="pm-page pm-page--media-par">${grupo.map(url => `<div class="pm-page__mitad"><img src="${url}" alt="" loading="lazy"></div>`).join("")}</div>`;
-  }
-  const url = grupo[0];
-  return esMediaVideo(url)
-    ? `<div class="pm-page pm-page--media"><video src="${url}" muted playsinline preload="metadata" loop></video></div>`
-    : `<div class="pm-page pm-page--media"><img src="${url}" alt="" loading="lazy"></div>`;
-}
-function promoCardHtml(p, al) {
-  const cc = colorCategoria(al?.categoria);
-  const medios = (Array.isArray(p.fotos_urls) && p.fotos_urls.length ? p.fotos_urls : (p.foto_url ? [p.foto_url] : [])).slice(0, 4);
-  const primerMedia = medios[0];
-  const thumbHtml = primerMedia
-    ? (esMediaVideo(primerMedia)
-        ? `<video src="${primerMedia}" muted playsinline preload="metadata"></video>`
-        : `<img src="${primerMedia}" alt="" loading="lazy">`)
-    : `<div class="pm-thumb__ph">${ic("image")}</div>`;
-  // Arranca en el índice 1, no 0 -- la foto en el índice 0 ya se ve como
-  // miniatura en la página de info (arriba); repetirla acá hacía que al
-  // deslizar por primera vez se viera "la misma foto dos veces seguidas".
-  const mediosExtra = medios.slice(1);
-  const gruposExtra = agruparMediosParaPaginas(mediosExtra);
-  const mediaPagesHtml = gruposExtra.map(mediaPageHtml).join("");
-  const totalPaginas = 1 + gruposExtra.length;
-  const dotsHtml = totalPaginas > 1
-    ? `<div class="pm-pager__dots">${Array.from({ length: totalPaginas }).map((_, i) => `<span class="${i === 0 ? "is-on" : ""}"></span>`).join("")}</div>`
-    : "";
-  // whatsapp_atencion = número de atención al cliente (público); si el
-  // aliado no lo configuró, se cae al número personal como siempre.
-  const waAtencion = al?.whatsapp_atencion || al?.whatsapp;
-  const waLink = (!al?._bloqueado && waAtencion)
-    ? `https://wa.me/57${String(waAtencion).replace(/\D/g, "")}?text=${encodeURIComponent(`Hola, quiero aprovechar la promoción "${p.titulo || p.descripcion || badgePromo(p)}" de ${al?.nombre || ""} que vi en El Club de la Gente`)}`
-    : null;
-  const ctaHtml = waLink
-    ? `<a class="pm-wa" href="${waLink}" target="_blank" rel="noopener">${ICON_WA}WhatsApp</a>`
-    : al?._bloqueado
-      ? `<button type="button" class="pm-wa-lock" data-promo-bloqueada>${ic("lock")}Mejora tu plan</button>`
-      : "";
-  return `
-  <div class="pm-card" id="promo-${p.id}" style="--pm-cc:${cc}">
-    <div class="pm-pager" data-pm-carrusel aria-label="Desliza para ver fotos y videos de la promoción">
-      <div class="pm-pager__track">
-        <div class="pm-page pm-page--info">
-          <div class="pm-info">
-            <div class="pm-info__top">
-              <div class="pm-info__aliado">
-                <div class="pm-info__logo">${al?.imagen_url ? `<img src="${al.imagen_url}" alt="">` : ""}</div>
-                <span class="pm-info__nombre">${esc(al?.nombre || "")}</span>
-              </div>
-            </div>
-            <h3 class="pm-titulo">${esc(p.titulo || "Promoción")}</h3>
-            <span class="pm-tipo"${p.tipo === "regalo" ? ' style="font-size:40px"' : ""}>${p.tipo === "porcentaje" && p.pct_hasta ? `<span class="pm-tipo__pre">Hasta</span>` : ""}${esc(badgePromo(p))}${p.tipo === "porcentaje" ? `<span class="pm-tipo__dto">OFF</span>` : ""}</span>
-            ${vigenciaHtml(p)}
-            ${minimoHtml(p)}
-            <button type="button" class="pm-vermas" data-pm-vermas>Ver más ${ic("chevron-right")}</button>
-            <button type="button" class="pm-condiciones" data-pm-condiciones>Términos y condiciones</button>
-            ${p.condiciones ? `<p class="pm-condiciones-txt" hidden>${esc(p.condiciones)}</p>` : ""}
-            <div class="pm-desc" data-pm-desc hidden>
-              ${p.descripcion ? `<p class="pm-desc__txt">${descHtml(p.descripcion)}</p>` : ""}
-              ${ctaHtml}
-            </div>
-          </div>
-          <div class="pm-thumb"><div class="pm-thumb__inner">${thumbHtml}</div></div>
-        </div>
-        ${mediaPagesHtml}
+  const dlg = document.createElement("dialog");
+  dlg.className = `pd${medios.length ? "" : " sin-foto"}`;
+  dlg.setAttribute("aria-label", tituloPromo(p));
+  dlg.innerHTML = `
+    <button type="button" class="pd__x" aria-label="Cerrar">${ic("x")}</button>
+    <div class="pd__scroll">
+      ${medios.length ? `<div class="pd__fotos">${medios.map(u => esVideo(u)
+        ? `<video src="${esc(u)}#t=0.1" controls muted playsinline preload="metadata"></video>`
+        : `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
+      ${medios.length > 1 ? `<span class="pd__cuantas">Desliza para ver las ${medios.length} fotos</span>` : ""}
+      <div class="pd__cuerpo">
+        ${pctHtml(p)}
+        <h2>${esc(tituloPromo(p))}</h2>
+        ${precioHtml(p)}
+        <div class="pr-estados">${estadoHtml(p)}</div>
+        ${p.descripcion && p.descripcion !== p.titulo ? `<p>${descHtml(p.descripcion)}</p>` : ""}
+        ${p.condiciones ? `<h3>Condiciones</h3><p>${descHtml(p.condiciones)}</p>` : ""}
+        <p><a href="Terminos.html" target="_blank" rel="noopener">Términos y condiciones del Club</a></p>
       </div>
-      ${dotsHtml}
     </div>
-    <div class="pm-club-mark"><img src="icon-club-isotipo.png" alt="El Club de la Gente"></div>
-  </div>`;
-}
-// Paginador de la tarjeta entera -- página 1 es la info + foto chica de
-// referencia, y hay una página más por cada foto/video, a pantalla
-// completa. Solo se mueve arrastrando (dedo o mouse), sin autoplay.
-// stopPropagation evita que el gesto también mueva un carrusel ancestro
-// (no debería haber uno en la ficha del aliado, pero se deja igual que en
-// app-cms.js por consistencia).
-function initPmCarrusel(root) {
-  const pages = [...root.querySelectorAll(".pm-page")];
-  if (pages.length <= 1) return;
-  const dots = [...root.querySelectorAll(".pm-pager__dots span")];
-  const track = root.querySelector(".pm-pager__track");
-  let idx = 0, arrastrando = false, startX = 0, deltaX = 0;
-
-  function mostrar(i, animar) {
-    idx = Math.max(0, Math.min(pages.length - 1, i));
-    track.style.transition = animar ? "transform .35s cubic-bezier(.65,0,.35,1)" : "none";
-    track.style.transform = `translateX(calc(-${idx * 100}% + ${arrastrando ? deltaX : 0}px))`;
-    dots.forEach((d, di) => d.classList.toggle("is-on", di === idx));
-    pages.forEach((pg, pi) => {
-      const v = pg.querySelector(":scope > video");
-      if (!v) return;
-      if (pi === idx) { v.currentTime = 0; v.play().catch(() => {}); }
-      else v.pause();
-    });
-  }
-  function iniciar(clientX, e) { e.stopPropagation(); arrastrando = true; startX = clientX; deltaX = 0; }
-  function mover(clientX, e) { if (!arrastrando) return; e.stopPropagation(); deltaX = clientX - startX; mostrar(idx, false); }
-  function soltar(e) {
-    if (!arrastrando) return;
-    e?.stopPropagation();
-    const umbral = root.offsetWidth * 0.18;
-    if (deltaX < -umbral && idx < pages.length - 1) idx += 1;
-    else if (deltaX > umbral && idx > 0) idx -= 1;
-    arrastrando = false;
-    deltaX = 0;
-    mostrar(idx, true);
-  }
-  // mousemove/mouseup van en window (el mouse puede salirse de la tarjeta
-  // mientras se arrastra), pero solo mientras dura el arrastre -- antes
-  // quedaban pegados ahí para siempre en cada apertura de esta ficha, porque
-  // openSheet() vuelve a llamar a initPmCarrusel() en cada recarga (ej. al
-  // guardar una reseña) sin que el carrusel viejo se desuscribiera nunca.
-  // Con cada ficha abierta se sumaba un listener más escuchando TODO el
-  // mouse de la página, y uno de esos viejos (apuntando a una tarjeta ya
-  // desmontada) podía disparar en el momento menos pensado y dejar algún
-  // "track" a medio arrastrar.
-  function moverMouse(e) { mover(e.clientX, e); }
-  function soltarMouse(e) {
-    window.removeEventListener("mousemove", moverMouse);
-    window.removeEventListener("mouseup", soltarMouse);
-    soltar(e);
-  }
-
-  root.addEventListener("touchstart", (e) => iniciar(e.touches[0].clientX, e), { passive: true });
-  root.addEventListener("touchmove", (e) => mover(e.touches[0].clientX, e), { passive: true });
-  root.addEventListener("touchend", (e) => soltar(e), { passive: true });
-  root.addEventListener("mousedown", (e) => {
-    iniciar(e.clientX, e);
-    e.preventDefault();
-    window.addEventListener("mousemove", moverMouse);
-    window.addEventListener("mouseup", soltarMouse);
+    ${pie ? `<div class="pd__pie">${pie}</div>` : ""}`;
+  document.body.appendChild(dlg);
+  if (window.lucide) lucide.createIcons();
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", (e) => {
+    if (e.target === dlg || e.target.closest(".pd__x")) dlg.close();
+    if (e.target.closest("[data-pd-mejorar]")) { dlg.close(); abrirModalMejorarPlan(al); }
   });
-
-  mostrar(0, false);
-}
-// Mide si el título de la promo quedó en 2 líneas (ya insertada en el DOM,
-// con el layout calculado) y le agrega a la tarjeta la clase que achica
-// el título y el % en conjunto -- duplicado a propósito (mismo patrón que
-// app-cms.js y Admin.html). OJO: usa offsetHeight, NO scrollHeight --
-// con -webkit-line-clamp, Safari/iOS reporta scrollHeight como si el
-// título no estuviera recortado (más alto de lo que en verdad se ve), así
-// que títulos de 1 sola línea activaban el achique por error.
-function ajustarArmoniaPromoCard(card) {
-  const titulo = card.querySelector(".pm-titulo");
-  if (!titulo) return;
-  const altoLinea = parseFloat(getComputedStyle(titulo).lineHeight) || 21;
-  card.classList.toggle("pm-card--titulo-largo", titulo.offsetHeight > altoLinea * 1.5);
+  dlg.showModal();
 }
 
 function estrellasIconos(valor, size) {
@@ -729,7 +523,6 @@ function starsHtml(avg, size) {
 function sheetAliado(a) {
   const promos = a.promociones || [];
   const cc = colorCategoria(a.categoria);
-  const promoTop = promos[0];
   const resenas = a._resenas || [];
   const avgResena = resenas.length ? (resenas.reduce((s, r) => s + r.estrellas, 0) / resenas.length) : null;
   const seleccionResena = a._miResena?.estrellas || 0;
@@ -769,13 +562,11 @@ function sheetAliado(a) {
           <div class="sheet__cat" style="color:${cc}">${a.categoria || "Aliado del Club"}</div>
           <h2 class="sheet__nombre" style="margin-top:2px">${a.nombre}</h2>
         </div>
-        <div style="flex:none;display:flex;flex-direction:column;gap:8px;align-items:center;align-self:flex-start;margin-top:60px">
-          ${a.instagram ? `<a href="${a.instagram}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:${cc};color:#fff"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>` : ''}
-          ${(waAtencion && a.ofrece_domicilio) ? `<button type="button" data-revelar-domicilio aria-label="Pedir a domicilio" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:${cc};color:#fff;border:none;cursor:pointer;padding:0">${ICON_WA}</button>` : ''}
-        </div>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;margin-top:10px">
-        ${resenas.length ? `<span>${starsHtml(avgResena, 15)}</span><span style="font-size:12.5px;color:var(--tinta-60);font-weight:600">${avgResena.toFixed(1)} · ${resenas.length} reseña${resenas.length === 1 ? '' : 's'}</span>` : `<span style="font-size:12px;color:var(--tinta-45)">Aún sin reseñas</span>`}
+      <div class="ali-pie">
+        <span class="ali-pie__cal">${resenas.length ? `${starsHtml(avgResena, 15)} ${avgResena.toFixed(1)} · ${resenas.length} reseña${resenas.length === 1 ? '' : 's'}` : "Aún sin reseñas"}</span>
+        ${a.instagram ? `<a class="ali-red" href="${esc(a.instagram)}" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>` : ''}
+        ${(waAtencion && a.ofrece_domicilio) ? `<button type="button" class="ali-red" data-revelar-domicilio aria-label="Pedir a domicilio">${ICON_WA}</button>` : ''}
       </div>
       ${(waAtencion && (a.ofrece_domicilio || a.ofrece_agenda)) ? `
       <div style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
@@ -785,11 +576,12 @@ function sheetAliado(a) {
           <a class="btn btn--primario btn--bloque" target="_blank" href="https://wa.me/57${String(waAtencion).replace(/\D/g, '')}?text=${encodeURIComponent('Hola, soy miembro de El Club de la Gente y quiero hacer un pedido en ' + (a.nombre || ''))}">${ICON_WA}Escribir</a>
         </div>` : ''}
       </div>` : ''}
-      ${promoTop ? `
-      <button type="button" data-ir-promos style="margin-top:14px;display:inline-flex;align-items:center;gap:7px;background:${cc};color:#fff;font-weight:800;font-size:15px;padding:9px 18px;border-radius:100px;box-shadow:0 10px 22px -10px var(--cc-glow);border:none;cursor:pointer;font-family:inherit">
-        <i data-lucide="flame" style="width:17px;height:17px;flex:none"></i><span>${esc(badgePromo(promoTop))} · ¡activo ahora!</span>
-      </button>` : ''}
     </div>
+    <div class="sheet__sub" id="promos-disponibles">Promociones</div>
+    ${promos.length
+      ? `<div class="pr-lista">${promos.map(p => tarjetaPromo(p, cc)).join("")}</div>`
+      : `<p class="sheet__desc">Este aliado no tiene promociones por ahora. Pregunta directamente en el negocio.</p>`}
+
     ${(() => {
       // Sin fotos reales del aliado, antes se mostraba su logo (el mismo
       // círculo chico de arriba) como si fuera una foto grande -- quedaba
@@ -799,13 +591,14 @@ function sheetAliado(a) {
       if (!fotos.length) return '';
       return `
         <div class="aliado-carrusel-wrap">
-          <div class="aliado-carrusel">${fotos.map(url => esMediaVideo(url) ? `<video src="${url}" muted autoplay loop playsinline></video>` : `<img src="${url}" alt="${a.nombre}">`).join("")}</div>
+          <div class="aliado-carrusel">${fotos.map(url => esVideo(url) ? `<video src="${url}" muted autoplay loop playsinline></video>` : `<img src="${url}" alt="${a.nombre}">`).join("")}</div>
           ${fotos.length > 1 ? `<div class="aliado-carrusel-dots">${fotos.map((_, i) => `<span class="aliado-carrusel-dot${i === 0 ? " is-on" : ""}" data-dot="${i}" style="--cc:${cc}"></span>`).join("")}</div>` : ""}
         </div>`;
     })()}
 
     <div class="sheet__sub">Sobre este aliado</div>
-    <p class="sheet__desc">${a.descripcion ? descHtml(a.descripcion) : "Aliado de El Club de la Gente."}</p>
+    <p class="sheet__desc desc-corta" id="aliado-desc">${a.descripcion ? descHtml(a.descripcion) : "Aliado de El Club de la Gente."}</p>
+    <button type="button" class="leer-mas" id="aliado-leer">Leer más</button>
 
     ${(a.direccion || a.maps_url) ? `
     <div class="sheet__sub">Cómo llegar</div>
@@ -813,30 +606,6 @@ function sheetAliado(a) {
       ${a.direccion ? `<span style="font-size:13.5px;color:var(--tinta);display:flex;align-items:center;gap:7px;font-weight:600">${ic("map-pin")}${a.direccion}</span>` : '<span></span>'}
       ${a.maps_url ? `<a href="${a.maps_url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:8px 14px;background:${cc};color:#fff;border-radius:99px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap">${ic("navigation")}Ver en mapa</a>` : ''}
     </div>` : ''}
-
-    <div class="sheet__sub" id="promos-disponibles">Promociones disponibles</div>
-    <div id="promos-disponibles-grid" style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center">
-    ${promos.length ? promos.map((p) => {
-      const fotos = (Array.isArray(p.fotos_urls) && p.fotos_urls.length) ? p.fotos_urls : (p.foto_url ? [p.foto_url] : []);
-      const esFlyer = fotos.length === 1 && fotos[0].includes('flyer=1');
-      if (esFlyer) {
-        const waPromo = (!a._bloqueado && waAtencion) ? `https://wa.me/57${String(waAtencion).replace(/\D/g, '')}?text=${encodeURIComponent(`Hola, quiero aprovechar la promoción "${p.descripcion || badgePromo(p)}" de ${a.nombre} que vi en El Club de la Gente`)}` : null;
-        const tag = waPromo ? 'a' : 'div';
-        const attrsClick = waPromo
-          ? ` href="${waPromo}" target="_blank" style="display:block;text-decoration:none;color:inherit;cursor:pointer"`
-          : a._bloqueado ? ` data-promo-bloqueada style="display:block;cursor:pointer"` : '';
-        const avisoWa = waPromo
-          ? `<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:${cc};margin-top:10px">${ICON_WA}Toca para aprovecharla por WhatsApp</span>`
-          : a._bloqueado ? `<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#b45309;margin-top:10px">${ic('lock')}Mejora tu plan para aprovecharla</span>` : '';
-        return `
-        <${tag} class="promo-card"${attrsClick}>
-          <img src="${fotos[0]}" style="width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:10px">
-          ${avisoWa}
-        </${tag}>`;
-      }
-      return promoCardHtml(p, a);
-    }).join("") : `<p style="font-size:13px;color:#888;padding:8px 0">Este aliado todavía no tiene promociones cargadas. Consulta directamente en el establecimiento.</p>`}
-    </div>
 
     <div class="sheet__sub" style="margin-top:34px">Reseñas${resenas.length ? ` · ${avgResena.toFixed(1)} (${resenas.length})` : ''}</div>
     <div style="margin-bottom:10px">${listaResenas}</div>
@@ -859,7 +628,7 @@ function sheetAliado(a) {
         <div class="calc__field">
           <label>Promoción a aplicar</label>
           <select id="calc-desc">
-            ${promos.map((p, pi) => `<option value="${pi}">${badgePromo(p)} · ${p.descripcion}</option>`).join("")}
+            ${promos.map((p, pi) => `<option value="${pi}">${badgePromo(p)} · ${esc(tituloPromo(p))}</option>`).join("")}
           </select>
         </div>
       </div>
@@ -1210,25 +979,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("click", (e) => {
     const card = e.target.closest("[data-aliado-btn], [data-aliado]");
     if (card) { openSheet(card.dataset.aliadoBtn ?? card.dataset.aliado); return; }
-    if (e.target.closest("[data-ir-promos]")) { $("#promos-disponibles")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    const condBtn = e.target.closest("[data-pm-condiciones]");
-    if (condBtn) {
-      const txt = condBtn.closest(".pm-info")?.querySelector(".pm-condiciones-txt");
-      if (txt) txt.hidden = !txt.hidden;
-      else window.open("Terminos.html", "_blank");
-      return;
-    }
-    const vermasBtn = e.target.closest("[data-pm-vermas]");
-    if (vermasBtn) {
-      const desc = vermasBtn.closest(".pm-info")?.querySelector("[data-pm-desc]");
-      abrirPmModal(desc?.innerHTML || "");
-      return;
-    }
     if (e.target.closest("#sheet-close") || e.target === overlay) closeSheet();
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeSheet();
+    if (e.key === "Escape" && !document.querySelector(".pd[open]")) closeSheet();
     if (e.key === "Enter") {
       const card = e.target.closest(".dir-card[data-aliado]");
       if (card) openSheet(card.dataset.aliado);
