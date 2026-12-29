@@ -45,8 +45,8 @@ window.bloquearScroll = bloquearScroll; window.desbloquearScroll = desbloquearSc
 const PANELES = {
   bandeja:      { t: "Pendientes", s: "Lo que necesita tu aprobación" },
   dashboard:    { t: "Inicio", s: "Lo que hay por hacer y cómo va el Club" },
-  miembros:     { t: "Miembros", s: "Gestión de la base de miembros" },
-  aliados:      { t: "Aliados", s: "Establecimientos, fotos y descuentos" },
+  miembros:     { t: "Miembros", s: "Toca a una persona para ver su ficha" },
+  aliados:      { t: "Aliados", s: "Negocios del Directorio y sus promociones" },
   planes:       { t: "Planes", s: "Precios y beneficios de cada membresía" },
   profesionales:{ t: "Profesionales", s: "Asesores jurídicos, psicológicos y contables" },
   viajes:       { t: "Viajes Uber", s: "Historial de viajes aplicados por conductores del Club — anular o corregir" },
@@ -55,7 +55,7 @@ const PANELES = {
   programas:    { t: "Programas sociales", s: "Programas, fundaciones, eventos y voluntarios" },
   educacion:    { t: "Educación", s: "Talleres presenciales gratuitos para todos los miembros" },
   sorteos:      { t: "Sorteos", s: "Registra ganadores y valida la entrega de los premios" },
-  ventas:       { t: "Ventas", s: "Historial de transacciones y proyecciones" },
+  ventas:       { t: "Ventas", s: "Pagos por aprobar e ingresos" },
   suscripciones:{ t: "Suscripciones", s: "Renovaciones y cobros automáticos" },
   contabilidad: { t: "Contabilidad", s: "Ingresos, gastos y balance del Club" },
   agente:       { t: "WhatsApp", s: "Bandeja de conversaciones y difusión masiva" },
@@ -86,36 +86,19 @@ window.metric = metric;
    RENDER: MIEMBROS
    ============================================================ */
 let miembroTab = "todos", miembroQ = "";
+window.recargarMiembros = () => window.cargarMiembrosReal?.(miembroTab, miembroQ);
 function renderMiembros() {
   $("#p-miembros").innerHTML = `
-    <div class="ad-card" style="margin-bottom:20px">
-      <div class="ad-card__head"><div><div class="ad-card__title">Miembros por plan</div><div class="ad-card__sub">Distribución actual de la base</div></div></div>
-      <div class="ad-chart" id="m-chart" style="height:150px"></div>
-    </div>
-    <details class="ad-card" style="margin-bottom:20px">
-      <summary class="ad-card__head" style="cursor:pointer;list-style:none">
-        <div><div class="ad-card__title">Miembros por categoría de interés</div><div class="ad-card__sub">Según lo que respondieron en el Formulario de bienvenida</div></div>
-        <i data-lucide="chevron-down" class="ad-card__chev" style="width:18px;height:18px;flex:none"></i>
-      </summary>
-      <div id="m-cats-breakdown"></div>
-    </details>
     <div class="ad-toolbar">
-      <div class="ad-tabs" id="m-tabs">
-        ${["todos", "gratis", "basica", "premium", "inactivos"].map(t => `<button class="ad-tab ${t === miembroTab ? "is-on" : ""}" data-tab="${t}">${{ todos: "Todos", gratis: "Gratis", basica: "Básico", premium: "Premium", inactivos: "Inactivos" }[t]}</button>`).join("")}
-      </div>
-      <div class="ad-search-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="m-search" placeholder="Buscar por nombre o número…" autocomplete="off"></div>
+      <div class="ad-search-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="m-search" placeholder="Nombre o WhatsApp" aria-label="Buscar miembro" autocomplete="off"></div>
       <div class="ad-spacer"></div>
-      <button class="ad-btn" id="m-csv">${ic("download")} Exportar CSV</button>
-      <button class="ad-btn ad-btn--wa" id="m-wa">${ic("message-circle")} WhatsApp masivo</button>
+      <button class="ad-btn" id="m-intereses">${ic("chart-no-axes-column")} Intereses</button>
+      <button class="ad-btn" id="m-csv">${ic("download")} Exportar</button>
+      <button class="ad-btn ad-btn--verde" id="m-wa">${ic("megaphone")} Escribir a varios</button>
     </div>
-    <div class="ad-table-wrap">
-      <table class="ad-table">
-        <thead><tr><th>Miembro</th><th>Plan</th><th>Estado</th><th style="text-align:right">Referidos</th><th style="text-align:right">Ahorro total</th></tr></thead>
-        <tbody id="m-body"></tbody>
-      </table>
-    </div>`;
+    <div class="ad-tabs" id="m-tabs" style="margin-bottom:16px;width:fit-content"></div>
+    <div class="ad-table-wrap"><ul class="filas" id="m-body"><li class="fila-nada"><span class="brand-loader"><img src="icon-club.png" alt=""></span></li></ul></div>`;
   window.cargarMiembrosReal?.(miembroTab, miembroQ);
-  window.cargarCategoriasInteresBreakdown?.();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -493,12 +476,17 @@ document.addEventListener("DOMContentLoaded", () => {
   // Delegación global
   document.addEventListener("click", (e) => {
     const goto = e.target.closest("[data-goto]");
-    if (goto) { irPanel(goto.dataset.goto); return; }
+    if (goto) {
+      if (goto.dataset.gotoTab) miembroTab = goto.dataset.gotoTab;
+      irPanel(goto.dataset.goto);
+      if (goto.dataset.gotoTab) window.filtrarMiembrosReal?.(miembroTab, miembroQ);
+      return;
+    }
 
     const mTab = e.target.closest("[data-tab]");
-    if (mTab) { miembroTab = mTab.dataset.tab; $$("#m-tabs .ad-tab").forEach(t => t.classList.toggle("is-on", t === mTab)); window.filtrarMiembrosReal?.(miembroTab, miembroQ); return; }
+    if (mTab) { miembroTab = mTab.dataset.tab; window.filtrarMiembrosReal?.(miembroTab, miembroQ); return; }
 
-    const row = e.target.closest("tr[data-miembro]");
+    const row = e.target.closest("[data-miembro]");
     if (row) { window.abrirMiembroReal?.(row.dataset.miembro); return; }
 
     // "Escribir por WhatsApp" del modal de miembro -- antes abría un wa.me
@@ -545,7 +533,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("#aliado-guardar")) { cerrarModal(); toast("Aliado guardado · publicado en el directorio"); return; }
     if (e.target.closest("#m-csv")) { window.exportarMiembrosCSV?.(); return; }
     if (e.target.closest("#v-csv")) { toast("Exportando CSV…"); return; }
-    if (e.target.closest("#m-wa")) { toast("Mensaje masivo programado por WhatsApp"); return; }
+    if (e.target.closest("#m-wa")) { window.abrirDifusionReal?.(); return; }
+    if (e.target.closest("#m-intereses")) { window.abrirIntereses?.(); return; }
     if (e.target.closest("#s-rem")) { toast("Recordatorios enviados a los que vencen pronto"); return; }
     if (e.target.closest("#cfg-save")) { toast("Configuración guardada"); return; }
 

@@ -10,7 +10,7 @@
   <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=146">
-  <link rel="stylesheet" href="admin.css?v=23">
+  <link rel="stylesheet" href="admin.css?v=24">
   <link rel="stylesheet" href="promo-tarjeta.css?v=1">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
@@ -155,7 +155,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/opus-recorder@8.0.5/dist/recorder.min.js"></script>
   <script src="admin-data.js?v=7"></script>
-  <script src="admin.js?v=42"></script>
+  <script src="admin.js?v=43"></script>
   <script type="module">
 /* ---- ADMIN CMS — inline para evitar caché ---- */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -346,7 +346,7 @@ async function cargarBandejaReal(){
 
   const filas=[
     ...(solicitudes||[]).map(s=>({tipo:'membresia',quien:s.perfiles?.nombre,detalle:(window.planLbl?window.planLbl(s.plan):s.plan)+(s.meses&&s.meses!==1?` · ${s.meses} meses`:''),monto:s.monto,fecha:s.created_at,razon:razonNoAutoAprobado(s.verificacion_ia),
-      acciones:`<button class="ad-btn ad-btn--verde" data-vt-aprobar="${s.id}">${ic('check')} Aprobar</button><button class="ad-btn" data-vt-rechazar="${s.id}">${ic('x')} Rechazar</button>`})),
+      acciones:`${s.comprobante_url?`<a class="ad-btn" href="${esc(s.comprobante_url)}" target="_blank" rel="noopener">${ic('receipt')} Comprobante</a>`:''}<button class="ad-btn ad-btn--verde" data-vt-aprobar="${s.id}">${ic('check')} Aprobar</button><button class="ad-btn" data-vt-rechazar="${s.id}">${ic('x')} Rechazar</button>`})),
     ...(productos||[]).map(p=>({tipo:'producto',quien:p.aliados?.tienda_nombre||p.aliados?.nombre,detalle:p.nombre,monto:p.precio_descuento||p.precio_normal,fecha:p.created_at,razon:razonNoAutoAprobadoProd(p.verificacion_ia),
       acciones:`<button class="ad-btn ad-btn--verde" data-aprobar-prodal="${p.id}">${ic('check')} Aprobar</button><button class="ad-btn" data-rechazar-prodal="${p.id}">${ic('x')} Rechazar</button>`})),
     ...(pedidosClub||[]).map(p=>({tipo:'pedido_club',quien:p.perfiles?.nombre,detalle:p.nombre_producto,monto:p.monto,fecha:p.created_at,razon:razonNoAutoAprobado(p.verificacion_ia),
@@ -419,7 +419,7 @@ async function cargarBandejaReal(){
 }
 window.cargarBandejaReal=cargarBandejaReal;
 
-let _ventasSolicitudes=[];
+let _ventasSolicitudes=[],_llavePago='';
 async function cargarVentasReal(){
   const hoy=new Date();
   const enMes=(iso,ref)=>{const d=new Date(iso);return d.getFullYear()===ref.getFullYear()&&d.getMonth()===ref.getMonth();};
@@ -437,83 +437,46 @@ async function cargarVentasReal(){
   const ticket=pagosMes.length?Math.round(ingresosMes/pagosMes.length):0;
   const proyeccion=ingresosMes*12;
 
+  _llavePago=cfgLlave?.valor||'';
+  const fechaC=(f)=>new Date(f).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'});
+  const sube=ingresosMesAnt?Math.round((ingresosMes-ingresosMesAnt)/ingresosMesAnt*100):null;
+  const LIM=30;
   $("#p-ventas").innerHTML=`
-    <div class="ad-toolbar" style="flex-wrap:wrap;gap:8px;margin-bottom:20px">
-      <button class="ad-btn ad-btn--verde" id="vt-atajo-venta">${ic('shopping-bag')} Venta manual</button>
-      <button class="ad-btn ad-btn--verde" id="vt-atajo-vitalicia">${ic('gift')} Regalar Vitalicia</button>
-      <button class="ad-btn" id="vt-atajo-llave">${ic('key')} Configurar llave de pago</button>
+    <div class="ad-toolbar">
+      <button class="ad-btn ad-btn--verde" id="vt-atajo-venta">${ic('plus')} Venta manual</button>
+      <button class="ad-btn" id="vt-atajo-vitalicia">${ic('gift')} Regalar Vitalicia</button>
+      <button class="ad-btn" id="vt-atajo-llave">${ic('key')} Llave de pago</button>
     </div>
     ${_ventasSolicitudes.length?`
-    <div class="ad-toolbar"><div class="ad-card__title">Solicitudes pendientes de aprobación</div><div class="ad-spacer"></div></div>
-    <div class="ad-table-wrap" style="margin-bottom:24px">
-      <table class="ad-table">
-        <thead><tr><th>Miembro</th><th>Plan</th><th>Monto</th><th>Comprobante</th><th style="text-align:right">Acciones</th></tr></thead>
-        <tbody>
-          ${_ventasSolicitudes.map(s=>`
-            <tr>
-              <td><div class="ad-cell-user"><span class="ad-av">${window.ini(s.perfiles?.nombre||'?')}</span><div><div class="ad-cell-user__name">${esc(s.perfiles?.nombre)||'—'}</div><div class="ad-table__num">${new Date(s.created_at).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})}</div></div></div></td>
-              <td><span class="ad-pill ${s.plan}"><span class="d"></span>${window.planLbl(s.plan)}${s.meses&&s.meses!==1?` · ${s.meses}m`:''}</span></td>
-              <td><span class="ad-num-strong">${COP(s.monto)}</span></td>
-              <td><a href="${esc(s.comprobante_url)}" target="_blank" style="color:var(--verde)">Ver comprobante</a>${razonNoAutoAprobado(s.verificacion_ia)}</td>
-              <td style="text-align:right"><div style="display:flex;gap:6px;justify-content:flex-end">
-                <button class="ad-btn ad-btn--verde" data-vt-aprobar="${s.id}">${ic('check')} Aprobar</button>
-                <button class="ad-btn" data-vt-rechazar="${s.id}">${ic('x')} Rechazar</button>
-              </div></td>
-            </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`:''}
+    <h2 class="ini-tit">Pagos por aprobar</h2>
+    <div class="ad-table-wrap" style="margin-bottom:28px"><ul class="filas">
+      ${_ventasSolicitudes.map(s=>`<li class="fila">
+        <span class="ad-av fila__img">${esc(window.ini(s.perfiles?.nombre||'?'))}</span>
+        <div class="fila__txt"><b>${esc(s.perfiles?.nombre)||'Sin nombre'}</b><span>${window.planLbl(s.plan)}${s.meses&&s.meses!==1?`, ${s.meses} meses`:''} · ${fechaC(s.created_at)}</span>${razonNoAutoAprobado(s.verificacion_ia)}</div>
+        <span class="ad-num-strong">${COP(s.monto)}</span>
+        <div class="fila__acc">
+          ${s.comprobante_url?`<a class="ad-btn" href="${esc(s.comprobante_url)}" target="_blank" rel="noopener">${ic('receipt')} Comprobante</a>`:''}
+          <button class="ad-btn" data-vt-rechazar="${s.id}">${ic('x')} Rechazar</button>
+          <button class="ad-btn ad-btn--verde" data-vt-aprobar="${s.id}">${ic('check')} Aprobar</button>
+        </div>
+      </li>`).join('')}
+    </ul></div>`:''}
     <div class="ad-metrics">
-      ${window.metric('banknote',COP(ingresosMes),'Ingresos del mes','','','up').replace(/<span class="ad-metric__chip up">.*?<\/span>/,'')}
-      ${window.metric('calendar',COP(ingresosMesAnt),'Mes anterior','','','up').replace(/<span class="ad-metric__chip up">.*?<\/span>/,'')}
-      ${window.metric('trending-up',COP(proyeccion),'Proyección anual','','','up').replace(/<span class="ad-metric__chip up">.*?<\/span>/,'')}
-      ${window.metric('receipt',COP(ticket),'Ticket promedio','por pago este mes','','up').replace(/<span class="ad-metric__chip up">.*?<\/span>/,'')}
+      ${window.metric('banknote',COP(ingresosMes),'Ingresos del mes',`${pagosMes.length} pago${pagosMes.length===1?'':'s'}`,sube!=null?`${sube>=0?'+':''}${sube}%`:'',sube>=0?'up':'down')}
+      ${window.metric('calendar',COP(ingresosMesAnt),'Mes anterior','')}
+      ${window.metric('receipt',COP(ticket),'Pago promedio','este mes')}
+      ${window.metric('trending-up',COP(proyeccion),'Proyección anual','si cada mes fuera como este')}
     </div>
-    <div class="ad-toolbar"><div class="ad-card__title">Últimas transacciones</div><div class="ad-spacer"></div><button class="ad-btn" id="v-csv">${ic('download')} Exportar historial</button></div>
-    <div class="ad-table-wrap" style="margin-bottom:24px">
-      <table class="ad-table">
-        <thead><tr><th>Miembro</th><th>Plan</th><th>Fecha</th><th style="text-align:right">Valor</th></tr></thead>
-        <tbody>
-          ${PG.length?PG.map(t=>`
-            <tr>
-              <td><div class="ad-cell-user"><span class="ad-av">${window.ini(t.perfiles?.nombre||'?')}</span><div><div class="ad-cell-user__name">${esc(t.perfiles?.nombre)||'—'}</div><div class="ad-table__num">${esc(t.referencia)||''}</div></div></div></td>
-              <td><span class="ad-pill ${t.plan}"><span class="d"></span>${window.planLbl(t.plan)}</span></td>
-              <td><span class="ad-table__num">${new Date(t.created_at).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'})}</span></td>
-              <td style="text-align:right"><span class="ad-num-strong">${COP(t.monto)}</span></td>
-            </tr>`).join(''):`<tr><td colspan="4" style="text-align:center;padding:30px;color:var(--txt-40)">Sin transacciones todavía</td></tr>`}
-        </tbody>
-      </table>
-    </div>
-    <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Llave de pago del Club (Bre-B)</div>
-    <div class="ad-set">
-      <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
-        <div>
-          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">Llave que ven los miembros al pagar una membresía o un producto de la Tienda del Club</label>
-          <input id="vt-llave" type="text" value="${esc(cfgLlave?.valor)||''}" placeholder="Ej: 3001234567" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:16px">
-        </div>
-        <button class="ad-btn ad-btn--verde" id="vt-llave-save" style="align-self:flex-start">${ic('check')} Guardar llave</button>
-      </div>
-    </div>
-    <div style="font-size:17px;font-weight:700;color:var(--txt);margin:24px 0 10px">Ventas en la calle</div>
-    <div class="ad-set">
-      <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
-        <div>
-          <div style="font-weight:600;font-size:14px;margin-bottom:4px">🛍️ Venta manual</div>
-          <label style="font-size:14px;color:var(--txt-40);display:block">Para cuando vendes una membresía en persona -- crea (o activa) la cuenta ahí mismo, con el precio oficial, y le manda el WhatsApp de bienvenida.</label>
-        </div>
-        <button class="ad-btn ad-btn--verde" id="vt-venta-manual" style="align-self:flex-start">${ic('shopping-bag')} Venta manual</button>
-      </div>
-    </div>
-    <div style="font-size:17px;font-weight:700;color:var(--txt);margin:24px 0 10px">Crecimiento</div>
-    <div class="ad-set">
-      <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
-        <div>
-          <div style="font-weight:600;font-size:14px;margin-bottom:4px">🎁 Regalar membresía Vitalicia</div>
-          <label style="font-size:14px;color:var(--txt-40);display:block">Para embajadores, sorteos o alianzas -- crea (o sube de plan) la cuenta sola y le manda el WhatsApp de bienvenida con cómo entrar, sin que tú tengas que hacer nada más.</label>
-        </div>
-        <button class="ad-btn ad-btn--verde" id="vt-regalar-vitalicia" style="align-self:flex-start">${ic('gift')} Regalar Vitalicia</button>
-      </div>
-    </div>`;
+    <div class="ad-toolbar" style="margin-bottom:12px"><h2 class="ini-tit" style="margin:0">Últimos pagos</h2><div class="ad-spacer"></div><button class="ad-btn" id="v-csv">${ic('download')} Exportar</button></div>
+    <div class="ad-table-wrap"><ul class="filas" id="v-pagos">
+      ${PG.length?PG.map((t,n)=>`<li class="fila"${n>=LIM?' hidden':''}>
+        <span class="ad-av fila__img">${esc(window.ini(t.perfiles?.nombre||'?'))}</span>
+        <div class="fila__txt"><b>${esc(t.perfiles?.nombre)||'Sin nombre'}</b><span>${window.planLbl(t.plan)}${t.referencia?` · ${esc(t.referencia)}`:''}</span></div>
+        <span class="fila__der"><span class="ad-num-strong">${COP(t.monto)}</span><span>${fechaC(t.created_at)}</span></span>
+      </li>`).join(''):`<li class="fila-nada">Todavía no hay pagos.</li>`}
+    </ul></div>
+    ${PG.length>LIM?`<button class="ad-btn" id="v-todos" style="margin:14px auto 0;display:flex">Ver los ${PG.length} pagos</button>`:''}`;
+  $('#v-todos')?.addEventListener('click',(e)=>{$('#p-ventas').querySelectorAll('#v-pagos [hidden]').forEach(x=>x.hidden=false);e.currentTarget.remove();});
   if(window.lucide)lucide.createIcons();
 }
 window.cargarVentasReal=cargarVentasReal;
@@ -595,7 +558,7 @@ async function cargarParaHoy(){
     fila(vac,'briefcase','Una vacante por revisar','vacantes por revisar',ir('aliados')),
     fila(promos,'tag','Una promoción vencida','promociones vencidas',aliadosPr.length===1?`data-promos-aliado="${esc(aliadosPr[0])}" data-nom-aliado="${esc(pr[0].aliados?.nombre||'')}"`:ir('aliados'),
       listaCorta(pr.map(p=>`${p.titulo||'Promoción'} (${p.aliados?.nombre||'aliado'})`)),'Actualizar'),
-    fila(vencen,'calendar-clock','Una membresía vence esta semana','membresías vencen esta semana',ir('miembros'),listaCorta((vencen.data||[]).map(p=>p.nombre||'Sin nombre')),'Ver'),
+    fila(vencen,'calendar-clock','Una membresía vence esta semana','membresías vencen esta semana','data-goto="miembros" data-goto-tab="vencen"',listaCorta((vencen.data||[]).map(p=>p.nombre||'Sin nombre')),'Ver'),
   ].join('');
   const fallo=[memb,prodAl,pedClub,resen,postAl,postProf,vac,refs,promos,vencen].some(r=>{if(r.error)console.error('Para hoy:',r.error);return r.error;});
   cont.innerHTML=(fallo?`<p class="ad-aviso">Una parte no se pudo cargar. Recarga la página para verla completa.</p>`:'')
@@ -710,7 +673,7 @@ const ARQUETIPOS_ADMIN={
 };
 async function cargarMiembrosReal(tab,q){
   const[{data:perfiles},{data:descuentos}]=await Promise.all([
-    supabase.from('perfiles').select('id,nombre,whatsapp,plan,barrio,mision,fecha_nacimiento,foto_url,created_at,referido_por').order('created_at',{ascending:false}),
+    supabase.from('perfiles').select('id,nombre,whatsapp,plan,barrio,mision,fecha_nacimiento,foto_url,created_at,referido_por,fecha_vencimiento').order('created_at',{ascending:false}),
     supabase.from('descuentos').select('miembro_id,ahorro'),
   ]);
   const ahorroPorMiembro={};
@@ -730,76 +693,56 @@ async function cargarMiembrosReal(tab,q){
     foto:p.foto_url||null,
     fecha:new Date(p.created_at).toLocaleDateString('es-CO',{day:'numeric',month:'short',year:'numeric'}),
     fechaISO:p.created_at,
+    vence:['basica','premium'].includes(p.plan)?p.fecha_vencimiento||null:null,
     estado:['gratis','basica','premium','vitalicia'].includes(p.plan)?'activo':'inactivo',
     ahorro:ahorroPorMiembro[p.id]||0,
     referidos:referidosPorMiembro[p.id]||0,
   }));
-  renderChartMiembrosPlan();
   filtrarMiembrosReal(tab,q);
 }
-function renderChartMiembrosPlan(){
-  const cont=$('#m-chart');
-  if(!cont)return;
-  const PLANES_CHART=[
-    {val:'gratis',lbl:'Gratis'},
-    {val:'basica',lbl:'Básico'},
-    {val:'premium',lbl:'Premium'},
-    {val:'vitalicia',lbl:'Vitalicia'},
-  ];
-  const conteos=PLANES_CHART.map(p=>({...p,n:_miembros.filter(m=>m.plan===p.val).length}));
-  const max=Math.max(1,...conteos.map(c=>c.n));
-  cont.innerHTML=conteos.map(c=>`
-    <div class="ad-bar-col">
-      <div class="ad-bar ad-bar--${c.val}" style="height:${c.n?Math.max(6,Math.round(c.n/max*100)):2}%">
-        <span class="ad-bar__val" style="opacity:1">${c.n}</span>
-      </div>
-      <span class="ad-bar-col__lbl">${c.lbl}</span>
-    </div>`).join('');
+const diasPara=(f)=>Math.round((new Date(f.slice(0,10)+'T00:00:00')-new Date(hoyCO()+'T00:00:00'))/864e5);
+const porVencer=(u)=>!!u.vence&&diasPara(u.vence)>=0&&diasPara(u.vence)<=7;
+const M_FILTROS=[
+  ['todos','Todos',()=>true],['vencen','Vencen pronto',porVencer],['gratis','Gratis',u=>u.plan==='gratis'],['basica','Básico',u=>u.plan==='basica'],
+  ['premium','Premium',u=>u.plan==='premium'],['vitalicia','Vitalicia',u=>u.plan==='vitalicia'],['inactivos','Sin plan',u=>u.estado==='inactivo'],
+];
+function venceTxt(u){
+  if(!u.vence)return'';
+  const d=diasPara(u.vence),f=new Date(u.vence.slice(0,10)+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'short'});
+  return d<0?`<em class="mal">Venció el ${f}</em>`:d===0?'<em class="ojo">Vence hoy</em>':d<=7?`<em class="ojo">Vence en ${d} día${d===1?'':'s'}</em>`:`Vence el ${f}`;
 }
 function filtrarMiembrosReal(tab,q){
-  const qn=(q||'').trim().toLowerCase();
-  const list=_miembros.filter(u=>{
-    const okTab=!tab||tab==='todos'||(tab==='inactivos'?u.estado==='inactivo':u.plan===tab&&u.estado==='activo');
-    const okQ=!qn||u.nombre.toLowerCase().includes(qn);
-    return okTab&&okQ;
-  });
-  const body=$('#m-body');
-  if(!body)return;
+  const body=$('#m-body');if(!body)return;
+  const act=M_FILTROS.find(f=>f[0]===tab)||M_FILTROS[0];
+  $('#m-tabs').innerHTML=M_FILTROS.map(([id,lbl,f])=>`<button class="ad-tab ${id===act[0]?'is-on':''}" data-tab="${id}">${lbl} <b>${_miembros.filter(f).length}</b></button>`).join('');
+  const qn=(q||'').trim().toLowerCase(),qd=qn.replace(/\D/g,'');
+  const list=_miembros.filter(u=>act[2](u)&&(!qn||u.nombre.toLowerCase().includes(qn)||(qd.length>2&&u.whatsapp.replace(/\D/g,'').includes(qd))));
+  if(act[0]==='vencen')list.sort((a,b)=>a.vence.localeCompare(b.vence));
   body.innerHTML=list.length?list.map(u=>`
-    <tr data-miembro="${u.id}">
-      <td><div class="ad-cell-user">${u.foto?`<img src="${esc(u.foto)}" style="width:36px;height:36px;object-fit:cover;border-radius:50%;flex-shrink:0">`:`<span class="ad-av">${esc(window.ini(u.nombre))}</span>`}<div><div class="ad-cell-user__name">${esc(u.nombre)}</div><div class="ad-table__num">Desde ${u.fecha}</div></div></div></td>
-      <td><span class="ad-pill ${u.plan}"><span class="d"></span>${window.planLbl(u.plan)}</span></td>
-      <td><span class="ad-pill ${u.estado}"><span class="d"></span>${u.estado==='activo'?'Activo':'Inactivo'}</span></td>
-      <td style="text-align:right">${u.referidos||'—'}</td>
-      <td style="text-align:right"><span class="ad-num-strong verde">${COP(u.ahorro)}</span></td>
-    </tr>`).join(''):`<tr><td colspan="5" style="text-align:center;padding:50px;color:var(--txt-40)">Sin resultados</td></tr>`;
+    <li><button class="fila fila--btn" data-miembro="${u.id}">
+      ${u.foto?`<img class="fila__img es-redonda" src="${esc(u.foto)}" alt="" loading="lazy">`:`<span class="ad-av fila__img">${esc(window.ini(u.nombre))}</span>`}
+      <span class="fila__txt"><b>${esc(u.nombre)}</b><span>${venceTxt(u)||`Desde el ${u.fecha}`}${u.referidos?` · ${u.referidos} referido${u.referidos===1?'':'s'}`:''}</span></span>
+      <span class="fila__der"><span class="ad-pill ${u.estado==='activo'?u.plan:'inactivo'}">${window.planLbl(u.plan)}</span><span>${u.ahorro?`Ahorró ${COP(u.ahorro)}`:'Sin ahorros aún'}</span></span>
+    </button></li>`).join(''):`<li class="fila-nada">${qn?'Nadie coincide con la búsqueda.':'No hay miembros en este grupo.'}</li>`;
   if(window.lucide)lucide.createIcons();
 }
 function abrirMiembroReal(id){
   const u=_miembros.find(x=>x.id===id);
   if(!u)return;
   const waDigits=(u.whatsapp||'').replace(/\D/g,'');
-  $("#modal-body").innerHTML=`
-    <div class="ad-field-2">
-      <div class="ad-field"><label>Plan</label><input value="${esc(window.planLbl(u.plan))}" readonly></div>
-      <div class="ad-field"><label>Estado</label><input value="${u.estado==='activo'?'Activo':'Inactivo'}" readonly></div>
-    </div>
-    <div class="ad-field-2">
-      <div class="ad-field"><label>Miembro desde</label><input value="${u.fecha}" readonly></div>
-      <div class="ad-field"><label>Barrio</label><input value="${esc(u.barrio)}" readonly></div>
-    </div>
-    <div class="ad-field"><label>WhatsApp</label><input value="${esc(u.whatsapp)||'—'}" readonly></div>
-    <div class="ad-field"><label>Número de misión (tono con el que le habla el Agente)</label><input value="${u.mision?u.mision+' — '+(ARQUETIPOS_ADMIN[u.mision]||'—'):'Sin fecha de nacimiento registrada'}" readonly></div>
-    <div class="ad-field"><label>Ahorro total acumulado</label><input value="${COP(u.ahorro)}" readonly></div>
-    <div class="ad-toolbar" style="margin:6px 0 0">
-      ${waDigits?`<button type="button" class="ad-btn ad-btn--wa" data-ir-agente="${waDigits}">${ic('message-circle')} Escribir por WhatsApp</button>`:''}
-      <div class="ad-spacer"></div>
-      <button class="ad-btn" data-rm-miembro="${u.id}" data-nom-miembro="${esc(u.nombre)}" style="color:var(--rojo);border-color:var(--rojo)">${ic('trash-2')} Eliminar miembro</button>
-    </div>`;
-  $("#modal-title").textContent=u.nombre;
-  $("#modal-sub").textContent="Miembro del Club";
-  $("#ad-modal-ov").classList.add("is-open");
-  if(window.lucide)lucide.createIcons();
+  const dato=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  abrirModal(u.nombre,'Miembro desde el '+u.fecha,`
+    <dl class="ficha">
+      ${dato('Plan',`<span class="ad-pill ${u.estado==='activo'?u.plan:'inactivo'}">${window.planLbl(u.plan)}</span>`)}
+      ${u.vence?dato('Vencimiento',venceTxt(u)):''}
+      ${dato('Ahorro total',COP(u.ahorro))}
+      ${dato('Referidos',u.referidos||'Ninguno')}
+      ${dato('WhatsApp',esc(u.whatsapp)||'Sin número')}
+      ${dato('Barrio',esc(u.barrio))}
+      ${dato('Número de misión',u.mision?`${u.mision}, ${ARQUETIPOS_ADMIN[u.mision]||'—'}<small>Define el tono con el que le habla el Agente</small>`:'Sin fecha de nacimiento registrada')}
+    </dl>
+    ${waDigits?`<button type="button" class="ad-btn ad-btn--verde ad-btn--ancho" data-ir-agente="${waDigits}">${ic('message-circle')} Escribir por WhatsApp</button>`:''}
+    <button class="ad-btn ad-btn--borrar" data-rm-miembro="${u.id}" data-nom-miembro="${esc(u.nombre)}">${ic('trash-2')} Eliminar miembro</button>`);
 }
 function exportarMiembrosCSV(){
   descargarCSV('miembros.csv',['Nombre','WhatsApp','Plan','Estado','Barrio','Miembro desde','Referidos','Ahorro total'],
@@ -836,6 +779,7 @@ async function cargarCategoriasInteresBreakdown(){
     }).filter(s=>s.n>0).sort((a,b)=>b.n-a.n);
     return{cat,n,subs};
   }).sort((a,b)=>b.n-a.n);
+  cont.style.textAlign='';
   cont.innerHTML=(porCat.map(c=>`
     <div style="padding:10px 0;border-bottom:1px solid var(--line)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;font-weight:600">
@@ -846,7 +790,7 @@ async function cargarCategoriasInteresBreakdown(){
       </div>`:''}
     </div>`).join(''))||`<p style="padding:0 0 20px;color:var(--txt-40);font-size:15px">Aún no hay respuestas registradas.</p>`;
 }
-window.cargarCategoriasInteresBreakdown=cargarCategoriasInteresBreakdown;
+window.abrirIntereses=()=>{abrirModal('Qué les interesa','Según lo que respondieron en el Formulario de bienvenida','<div id="m-cats-breakdown" style="text-align:center"><span class="brand-loader"><img src="icon-club.png" alt=""></span></div>');cargarCategoriasInteresBreakdown();};
 
 /* ---- DIFUSIÓN MASIVA (datos reales) ---- */
 let _difusionAudiencias=[];
@@ -1380,38 +1324,102 @@ function diasRestantesHtml(fechaFin){
   const txt=dias<0?`Vencido hace ${Math.abs(dias)}d`:dias===0?'Vence hoy':`${dias}d restantes`;
   return`<br><span style="font-size:13px;color:${color}">${txt}</span>`;
 }
-function renderTablaAliados(list){
-  const tbody=$("#a-body");if(!tbody)return;
-  if(!list.length){tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--txt-40)">${_aliados.length?'Sin resultados':'Aún no hay aliados →'}</td></tr>`;return;}
-  tbody.innerHTML=list.map(a=>`<tr>
-    <td><div class="ad-cell-user">${a.imagen_url?`<img src="${a.imagen_url}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0">`:`<span class="ad-av">${(a.nombre||'?')[0]}</span>`}<div class="ad-cell-user__name">${a.nombre}${a.contaclub_standalone?` <span style="font-size:13px;font-weight:700;padding:2px 7px;border-radius:20px;background:rgba(96,165,250,.15);color:var(--azul);border:1px solid rgba(96,165,250,.3)" title="Cuenta propia de ContaClub -- no es partner del Club, nunca debe aparecer en Directorio/landing">ContaClub</span>`:''}</div></div></td>
-    <td><span class="ad-table__num">${a.categoria||'—'}</span><br><span style="font-size:13px;color:var(--txt-40)">${PLANES_VIS.filter(p=>(a.planes_visibles||['basica','premium']).includes(p.val)).map(p=>p.lbl).join(' · ')||'Sin plan asignado'}</span>${diasRestantesHtml(a.fecha_fin)}</td>
-    <td><span class="ad-num-strong verde">${a.descuento||'—'}</span></td>
-    <td>${a.whatsapp||'—'}</td>
-    <td style="text-align:right"><div style="display:flex;gap:8px;justify-content:flex-end;align-items:center">
-      <button class="ad-btn ${a.destacado?'ad-btn--verde':''}" data-dest-aliado="${a.id}" data-dest="${a.destacado}" title="${a.destacado?'Quitar del carrusel de la portada':'Mostrar en el carrusel de la portada'}" style="padding:4px 10px">${ic("star")}</button>
-      <span class="ad-pill ${a.activo?'activo':'inactivo'}" data-tog-aliado="${a.id}" data-activo="${a.activo}" style="cursor:pointer"><span class="d"></span>${a.activo?'Activo':'Inactivo'}</span>
-      <button class="ad-btn" data-promos-aliado="${a.id}" data-nom-aliado="${(a.nombre||'').replace(/"/g,'&quot;')}" title="Promociones">${ic("tag")}</button>
-      ${a.user_id?`<button class="ad-btn" data-ver-aliado="${a.id}" title="Ver su panel 'Mi negocio', como si fueras ellos">${ic("eye")}</button>`:`<button class="ad-btn" disabled style="opacity:.3;cursor:not-allowed" title="Primero créale una cuenta de acceso (editar → Crear cuenta de acceso)">${ic("eye")}</button>`}
-      <button class="ad-btn" data-ed-aliado="${a.id}">${ic("pencil")}</button>
-      <button class="ad-btn" data-rm-aliado="${a.id}">${ic("trash-2")}</button>
-    </div></td></tr>`).join('');
+let _promosAl={},_alFiltro='todos',_alQ='';
+const contarPromos=(lista)=>{const c={activas:0,vencidas:0};lista.forEach(p=>{if(!p.activa)return;if(promoVencida(p))c.vencidas++;else c.activas++;});return c;};
+const promosDe=(id)=>_promosAl[id]||{activas:0,vencidas:0};
+// Vigencia de la alianza: solo se muestra cuando pide atención.
+function vigenciaHtml(fechaFin){
+  if(!fechaFin)return'';
+  const dias=Math.round((new Date(fechaFin+'T00:00:00')-new Date(hoyCO()+'T00:00:00'))/864e5);
+  if(dias>30)return'';
+  return`<span class="ad-pill ${dias<0?'inactivo':'pend'}">${dias<0?`Alianza vencida hace ${-dias} día${dias===-1?'':'s'}`:dias===0?'La alianza vence hoy':`Le quedan ${dias} día${dias===1?'':'s'}`}</span>`;
+}
+const AL_FILTROS=[
+  ['todos','Todos',()=>true],
+  ['vencidas','Con promos vencidas',a=>promosDe(a.id).vencidas>0],
+  ['sin','Sin promociones',a=>!promosDe(a.id).activas&&!promosDe(a.id).vencidas],
+  ['inactivos','Inactivos',a=>!a.activo],
+];
+function renderTablaAliados(){
+  const cont=$("#a-body");if(!cont)return;
+  const q=_alQ.trim().toLowerCase();
+  const list=_aliados.filter(a=>AL_FILTROS.find(f=>f[0]===_alFiltro)[2](a)&&(!q||(a.nombre||'').toLowerCase().includes(q)||(a.categoria||'').toLowerCase().includes(q)));
+  $("#a-tabs").innerHTML=AL_FILTROS.map(([id,lbl,f])=>`<button class="ad-tab ${id===_alFiltro?'is-on':''}" data-al-filtro="${id}">${lbl} <b>${_aliados.filter(f).length}</b></button>`).join('');
+  cont.innerHTML=list.length?list.map(a=>{
+    const p=promosDe(a.id),nom=esc(a.nombre||'Sin nombre');
+    const planes=PLANES_VIS.filter(x=>(a.planes_visibles||['basica','premium']).includes(x.val)).map(x=>x.lbl).join(' y ').replace('Gratis y Básico y','Gratis, Básico y')||'Sin plan asignado';
+    return`<li class="fila">
+      ${a.imagen_url?`<img class="fila__img" src="${esc(a.imagen_url)}" alt="" loading="lazy">`:`<span class="ad-av fila__img">${esc((a.nombre||'?')[0])}</span>`}
+      <div class="fila__txt">
+        <b>${nom}</b>
+        <span>${esc(a.categoria)||'Sin categoría'} · ${planes}</span>
+        <div class="fila__pills">
+          ${p.activas?`<span class="ad-pill activo">${p.activas} ${p.activas===1?'promo activa':'promos activas'}</span>`:p.vencidas?'':'<span class="ad-pill basica">Sin promociones</span>'}
+          ${p.vencidas?`<span class="ad-pill inactivo">${p.vencidas} ${p.vencidas===1?'vencida':'vencidas'}</span>`:''}
+          ${a.activo?'':'<span class="ad-pill basica">Inactivo</span>'}
+          ${a.destacado?`<span class="ad-pill pend">${ic('star')} En portada</span>`:''}
+          ${a.contaclub_standalone?'<span class="ad-pill gratis" title="Cuenta propia de ContaClub: no es aliado del Club y no debe salir en el Directorio">ContaClub</span>':''}
+          ${vigenciaHtml(a.fecha_fin)}
+        </div>
+      </div>
+      <div class="fila__acc">
+        <button class="ad-btn ad-btn--suave" data-promos-aliado="${a.id}" data-nom-aliado="${nom}">${ic("tag")} Promociones</button>
+        <button class="ad-btn" data-ed-aliado="${a.id}">${ic("pencil")} Editar</button>
+        <button class="ad-iconbtn" data-menu-aliado="${a.id}" aria-label="Más opciones de ${nom}" aria-haspopup="true">${ic("ellipsis-vertical")}</button>
+      </div>
+    </li>`;}).join(''):`<li class="fila-nada">${_aliados.length?(q?'Ningún aliado coincide con la búsqueda.':'No hay aliados en este grupo.'):'Aún no hay aliados. Agrega el primero.'}</li>`;
   if(window.lucide)lucide.createIcons();
 }
+// Menú "más opciones" de un aliado. Los botones llevan los mismos data-* de
+// siempre: los atiende el click delegado del documento.
+function cerrarMenuFila(){document.getElementById('menu-fila')?.remove();}
+function abrirMenuAliado(btn){
+  const a=_aliados.find(x=>x.id===btn.dataset.menuAliado);cerrarMenuFila();if(!a)return;
+  const wa=(a.whatsapp||'').replace(/\D/g,'');
+  const m=document.createElement('div');m.id='menu-fila';m.className='menu-fila';
+  m.innerHTML=`
+    <button data-tog-aliado="${a.id}" data-activo="${a.activo}">${ic(a.activo?'eye-off':'eye')} ${a.activo?'Desactivar en el Directorio':'Activar en el Directorio'}</button>
+    <button data-dest-aliado="${a.id}" data-dest="${a.destacado}">${ic('star')} ${a.destacado?'Quitar de la portada':'Mostrar en la portada'}</button>
+    ${wa?`<button data-ir-agente="${wa}">${ic('message-circle')} Escribir al ${esc(a.whatsapp)}</button>`:''}
+    <button data-ver-aliado="${a.id}" ${a.user_id?'':'disabled'}>${ic('monitor')} ${a.user_id?'Ver su panel':'Sin cuenta de acceso (créala en Editar)'}</button>
+    <hr>
+    <button class="peligro" data-rm-aliado="${a.id}">${ic('trash-2')} Eliminar aliado</button>`;
+  document.body.append(m);
+  if(window.lucide)lucide.createIcons();
+  const r=btn.getBoundingClientRect(),h=m.offsetHeight,w=m.offsetWidth;
+  m.style.left=Math.max(12,Math.min(r.right-w,innerWidth-w-12))+'px';
+  m.style.top=(r.bottom+6+h>innerHeight-12?Math.max(12,r.top-h-6):r.bottom+6)+'px';
+  m.dataset.y=document.querySelector('.ad-main').scrollTop;
+  m.querySelector('button').focus({preventScroll:true});
+}
+document.addEventListener('click',(e)=>{
+  const b=e.target.closest('[data-menu-aliado]'),abierto=document.getElementById('menu-fila');
+  if(b){const mismo=abierto?.dataset.de===b.dataset.menuAliado;abrirMenuAliado(b);const m=document.getElementById('menu-fila');if(mismo)cerrarMenuFila();else if(m)m.dataset.de=b.dataset.menuAliado;return;}
+  if(abierto&&!e.target.closest('#menu-fila [disabled]'))setTimeout(cerrarMenuFila);
+  const f=e.target.closest('[data-al-filtro]');if(f){_alFiltro=f.dataset.alFiltro;renderTablaAliados();}
+});
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape')cerrarMenuFila();});
+document.querySelector('.ad-main')?.addEventListener('scroll',(e)=>{
+  const m=document.getElementById('menu-fila');
+  // Un resto de inercia al tocar el botón no debe cerrarlo; un scroll de verdad, sí.
+  if(m&&Math.abs(e.currentTarget.scrollTop-m.dataset.y)>40)cerrarMenuFila();
+},{passive:true});
 async function cargarAliados(){
-  const{data}=await supabase.from('aliados').select('*').order('created_at',{ascending:false});
+  const[{data},{data:promos}]=await Promise.all([
+    supabase.from('aliados').select('*').order('created_at',{ascending:false}),
+    supabase.from('promociones').select('aliado_id,activa,fecha_fin'),
+  ]);
   _aliados=data||[];
-  renderTablaAliados(_aliados);
+  const g={};(promos||[]).forEach(p=>(g[p.aliado_id]??=[]).push(p));
+  _promosAl=Object.fromEntries(Object.entries(g).map(([k,l])=>[k,contarPromos(l)]));
+  renderTablaAliados();
 }
-function filtrarAliadosReal(q){
-  const nq=(q||'').trim().toLowerCase();
-  renderTablaAliados(!nq?_aliados:_aliados.filter(a=>(a.nombre||'').toLowerCase().includes(nq)||(a.categoria||'').toLowerCase().includes(nq)));
-}
+function filtrarAliadosReal(q){_alQ=q||'';renderTablaAliados();}
 window.filtrarAliadosReal=filtrarAliadosReal;
 async function cargarPostulaciones(){
   const{data}=await supabase.from('aliados_postulaciones').select('*').eq('estado','pendiente').order('created_at',{ascending:false});
   const post=data||[];const panel=$("#p-aliados");if(!panel||!post.length)return;
-  const tableWrap=panel.querySelector('.ad-table-wrap');if(!tableWrap)return;
+  const tableWrap=panel.querySelector('#a-tabs');if(!tableWrap)return;
   const html=`<div id="postulaciones-wrap" style="margin-bottom:20px">
     <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Postulaciones pendientes (${post.length})</div>
     ${post.map(p=>{
@@ -1442,7 +1450,7 @@ async function cargarPostulaciones(){
 async function cargarVacantesPendientes(){
   const{data}=await supabase.from('vacantes').select('*, aliados(nombre)').eq('estado','pendiente').order('created_at',{ascending:false});
   const vac=data||[];const panel=$("#p-aliados");if(!panel||!vac.length)return;
-  const tableWrap=panel.querySelector('.ad-table-wrap');if(!tableWrap)return;
+  const tableWrap=panel.querySelector('#a-tabs');if(!tableWrap)return;
   const html=`<div id="vacantes-pend-wrap" style="margin-bottom:20px">
     <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Vacantes pendientes (${vac.length})</div>
     ${vac.map(v=>`<div style="display:flex;flex-wrap:wrap;gap:12px;padding:16px;background:#fff;border:1.5px solid var(--amarillo);border-radius:16px;margin-bottom:10px">
@@ -2547,6 +2555,7 @@ function describirVigenciaPromo(p){
 async function cargarYMostrarPromociones(aliadoId,aliadoNombre){
   const{data}=await supabase.from('promociones').select('*').eq('aliado_id',aliadoId).order('created_at',{ascending:false});
   _promos=data||[];
+  _promosAl[aliadoId]=contarPromos(_promos);renderTablaAliados();
   abrirModal(`Promociones — ${aliadoNombre}`,`${_promos.length} ${_promos.length===1?'promoción':'promociones'} registrada${_promos.length!==1?'s':''}`,htmlListaPromociones(_promos,aliadoId,aliadoNombre));
   if(window.lucide)lucide.createIcons();
   bindListaPromociones(aliadoId,aliadoNombre);
@@ -2966,7 +2975,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   /* ---- FIN AUTENTICACIÓN ---- */
 
   window.renderAliados=function(){
-    $("#p-aliados").innerHTML=`<div class="ad-toolbar"><div class="ad-search-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="a-search" placeholder="Buscar aliado…" autocomplete="off"></div><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="a-add"><i data-lucide="plus"></i> Agregar aliado</button></div><div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Establecimiento</th><th>Categoría</th><th>Descuento</th><th>WhatsApp</th><th style="text-align:right">Estado</th></tr></thead><tbody id="a-body"><tr><td colspan="5" style="text-align:center;padding:30px"><span class="brand-loader"><img src="icon-club.png" alt=""></span></td></tr></tbody></table></div>`;
+    $("#p-aliados").innerHTML=`<div class="ad-toolbar"><div class="ad-search-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="a-search" placeholder="Buscar aliado…" autocomplete="off"></div><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="a-add"><i data-lucide="plus"></i> Agregar aliado</button></div><div class="ad-tabs" id="a-tabs" style="margin-bottom:16px;width:fit-content"></div><div class="ad-table-wrap"><ul class="filas" id="a-body"><li class="fila-nada"><span class="brand-loader"><img src="icon-club.png" alt=""></span></li></ul></div>`;
     cargarAliados();cargarPostulaciones();cargarVacantesPendientes();
   };
   window.abrirAgregarAliado=function(){abrirModal('Agregar aliado','Se publicará en el directorio',htmlFormAliado());bindFormAliado();};
@@ -4024,13 +4033,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
       const{error}=await supabase.from('configuracion').upsert([{clave:'club_llave_pago',valor:llave}],{onConflict:'clave'});
       btn.disabled=false;
       if(error){toast('Error guardando la llave: '+error.message);console.error('Error guardando club_llave_pago:',error);return;}
+      _llavePago=llave||'';window.cerrarModal?.();
       toast('Llave guardada ✓');
       return;
     }
     if(e.target.closest('#vt-atajo-llave')){
-      const campo=$('#vt-llave');
-      campo?.scrollIntoView({behavior:'smooth',block:'center'});
-      setTimeout(()=>campo?.focus(),300);
+      abrirModal('Llave de pago','La que ven los miembros al pagar una membresía o un producto de la Tienda del Club',`
+        <div class="ad-field"><label for="vt-llave">Llave Bre-B</label><input id="vt-llave" type="text" value="${esc(_llavePago)}" placeholder="Ej: 3001234567"></div>
+        <button class="ad-btn ad-btn--verde ad-btn--ancho" id="vt-llave-save">${ic('check')} Guardar llave</button>`);
       return;
     }
     if(e.target.closest('#vt-venta-manual, #vt-atajo-venta')){
@@ -4190,14 +4200,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const verAl=e.target.closest('[data-ver-aliado]');if(verAl){
       const a=_aliados.find(x=>x.id===verAl.dataset.verAliado);
       if(!confirm(`Vas a abrir el panel "Mi negocio" de ${a?.nombre||'este aliado'} en una pestaña nueva, como si fueras ellos.\n\nComo el navegador comparte la sesión, es probable que tu propia sesión de Admin en esta pestaña también quede como la de ellos después -- si pasa eso, solo vuelve a iniciar sesión como Admin.\n\n¿Continuar?`))return;
-      verAl.disabled=true;const icOrig=verAl.innerHTML;verAl.innerHTML=ic('loader');if(window.lucide)lucide.createIcons();
+      verAl.disabled=true;toast('Abriendo su panel…');
       try{
-        const resp=await fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/generar-sesion-aliado',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({aliado_id:verAl.dataset.verAliado})});
+        const resp=await fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/generar-sesion-aliado',{method:'POST',headers:await cabecerasAdmin(),body:JSON.stringify({aliado_id:verAl.dataset.verAliado})});
         const out=await resp.json();
         if(!resp.ok||out.error)throw new Error(out.error||'Error desconocido');
         window.open(out.link,'_blank');
       }catch(err){toast('Error: '+err.message);}
-      verAl.disabled=false;verAl.innerHTML=icOrig;if(window.lucide)lucide.createIcons();
+      verAl.disabled=false;
       return;
     }
     const edAl=e.target.closest('[data-ed-aliado]');if(edAl){const a=_aliados.find(x=>x.id===edAl.dataset.edAliado);if(a){abrirModal('Editar aliado',a.nombre,htmlFormAliado(a));bindFormAliado();}return;}
@@ -4210,7 +4220,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const togAl=e.target.closest('[data-tog-aliado]');if(togAl){const activo=togAl.dataset.activo==='true';const alId=togAl.dataset.togAliado;await supabase.from('aliados').update({activo:!activo}).eq('id',alId);
       if(!activo){const al=_aliados.find(x=>x.id===alId);const categoriasAct=(al?.categoria||'').split(',').map(s=>s.trim()).filter(Boolean);if(categoriasAct.length)fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/notificar-categoria",{method:"POST",headers:await cabecerasAdmin(),body:JSON.stringify({categorias:categoriasAct,titulo:`🎉 ${al.nombre} ya está activo`,cuerpo:al.descripcion||'Entra al Directorio para ver sus beneficios.',url:`/Directorio.html?abrir=${alId}`})}).catch(()=>{});}
       cargarAliados();return;}
-    const rmAl=e.target.closest('[data-rm-aliado]');if(rmAl&&confirm('¿Eliminar este aliado?')){const{error}=await supabase.from('aliados').delete().eq('id',rmAl.dataset.rmAliado);if(error){toast('No se pudo eliminar -- tiene productos, promociones o pedidos asociados');return;}cargarAliados();toast('Aliado eliminado');return;}
+    const rmAl=e.target.closest('[data-rm-aliado]');if(rmAl&&confirm(`¿Eliminar a ${_aliados.find(x=>x.id===rmAl.dataset.rmAliado)?.nombre||'este aliado'}? No se puede deshacer.`)){const{error}=await supabase.from('aliados').delete().eq('id',rmAl.dataset.rmAliado);if(error){toast('No se pudo eliminar -- tiene productos, promociones o pedidos asociados');return;}cargarAliados();toast('Aliado eliminado');return;}
     const rmMiembro=e.target.closest('[data-rm-miembro]');
     if(rmMiembro){
       const nom=rmMiembro.dataset.nomMiembro||'este miembro';
@@ -4227,7 +4237,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         if(!r.ok){toast('Error: '+(j.error||r.status));rmMiembro.disabled=false;rmMiembro.textContent='Eliminar miembro';return;}
         toast('Miembro eliminado');
         $("#ad-modal-ov")?.classList.remove("is-open");
-        cargarMiembrosReal();
+        window.recargarMiembros?.();
       }catch(err){toast('Error de red: '+err.message);rmMiembro.disabled=false;rmMiembro.textContent='Eliminar miembro';}
       return;
     }

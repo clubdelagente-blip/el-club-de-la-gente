@@ -641,3 +641,60 @@ body { color: var(--txt); font-family: var(--cuerpo); font-size: 16px; }
   .ad-table tbody td { text-align: left !important; }
   .ad-table tbody td > div { justify-content: flex-start !important; flex-wrap: wrap; }
 }
+
+/* ============================================================
+   LISTAS — Aliados, Miembros y Ventas
+   ============================================================ */
+.filas { list-style: none; }
+.filas > li + li { border-top: 1px solid var(--line); }
+.fila { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 20px; }
+.fila--btn { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+.fila--btn:hover { background: var(--surface-2); }
+.fila--btn:focus-visible { outline-offset: -3px !important; }
+.fila__img { flex: none; width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
+.fila__img.es-redonda, .ad-av.fila__img { border-radius: 50%; }
+.fila__txt { flex: 1; min-width: 0; }
+.fila__txt > b { display: block; font-size: 16.5px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.fila__txt > span, .fila__der > span:last-child { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.4; color: var(--txt-40); }
+.fila em, .ficha em { font-style: normal; font-weight: 700; }
+em.ojo { color: var(--dorado); } em.mal { color: var(--rojo); }
+.fila__pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fila__pills .ad-pill { padding: 4px 10px; }
+.fila__pills svg { width: 14px; height: 14px; }
+.fila__der { flex: none; text-align: right; }
+.fila__acc { flex: none; display: flex; align-items: center; gap: 8px; }
+.fila-nada { padding: 44px 20px; text-align: center; color: var(--txt-40); }
+.ad-btn--suave { background: var(--verde-soft); border-color: transparent; color: var(--bosque); font-weight: 700; }
+.ad-btn--suave:hover { background: #D3E9D8; }
+.ad-tab b { margin-left: 3px; font-weight: 600; opacity: .85; }
+
+.menu-fila { position: fixed; z-index: 150; width: max-content; min-width: 250px; max-width: calc(100vw - 24px); padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: 0 16px 40px rgba(27, 33, 30, .18); }
+.menu-fila button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--txt); font-family: var(--cuerpo); font-size: 15.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.menu-fila button:hover, .menu-fila button:focus-visible { background: var(--surface-2); outline: none; }
+.menu-fila button:disabled { color: var(--txt-40); background: none; cursor: default; }
+.menu-fila svg { width: 20px; height: 20px; flex: none; }
+.menu-fila hr { margin: 8px 4px; border: 0; border-top: 1px solid var(--line); }
+.menu-fila .peligro { color: var(--rojo); }
+.menu-fila .peligro:is(:hover, :focus-visible) { background: var(--rojo-soft); }
+
+.ficha { margin-bottom: 20px; }
+.ficha > div { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+.ficha dt { flex: none; color: var(--txt-40); }
+.ficha dd { text-align: right; font-weight: 600; }
+.ficha small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--txt-40); }
+.ad-btn--ancho { width: 100%; min-height: 52px; justify-content: center; font-size: 16px; }
+.ad-modal .ad-btn--borrar { width: 100%; justify-content: center; margin-top: 10px; border-color: transparent; background: none !important; color: var(--rojo); }
+.ad-modal .ad-btn--borrar:hover { background: var(--rojo-soft) !important; }
+
+@media (max-width: 860px) {
+  .fila { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
+  .fila--btn { flex-wrap: nowrap; }
+  .fila > .fila__acc { flex: 1 0 100%; }
+  .fila__acc .ad-btn { flex: 1; justify-content: center; padding-left: 10px; padding-right: 10px; }
+  .fila__acc { flex-wrap: wrap; }
+  .fila__acc a.ad-btn { flex: 1 0 100%; }
+  .ad-toolbar { gap: 10px; }
+  .ad-toolbar .ad-search-in ~ .ad-spacer { display: none; }
+  .ad-toolbar .ad-search-in ~ .ad-btn { flex: 1; justify-content: center; }
+  .ad-toolbar .ad-search-in ~ .ad-btn--verde { flex-basis: 100%; }
+}
