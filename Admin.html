@@ -874,7 +874,7 @@ async function enviarDifusionReal(audienciaId){
     const texto=msg.replace(/\{nombre\}/gi,primerNombre);
     try{
       const res=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3",{
-        method:"POST",headers:{"Content-Type":"application/json"},
+        method:"POST",headers:await cabecerasAdmin(),
         body:JSON.stringify({to:p.whatsapp,body:texto})
       });
       if(res.ok)enviados++;else fallidos++;
@@ -1188,7 +1188,7 @@ window.agStartRecording=async function(){
     try{
       const mediaUrl=await subirImagen(file);
       const res=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3",{
-        method:"POST",headers:{"Content-Type":"application/json"},
+        method:"POST",headers:await cabecerasAdmin(),
         body:JSON.stringify({to:numero,mediaUrl})
       }).catch(()=>null);
       if(!res||!res.ok){toast('Error enviando el audio');return;}
@@ -1270,7 +1270,7 @@ window.enviarMsgReal=async function(){
     }
   }
   const res=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3",{
-    method:"POST",headers:{"Content-Type":"application/json"},
+    method:"POST",headers:await cabecerasAdmin(),
     body:JSON.stringify({to:c.numero,body:txt||undefined,mediaUrl:mediaUrl||undefined})
   }).catch(()=>null);
   if(!res||!res.ok){toast('Error enviando el mensaje');inp.disabled=false;if(sendBtn)sendBtn.disabled=false;return;}
@@ -1787,7 +1787,7 @@ function bindFormAliado(){
       let enviado=false;
       try{
         const res=await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3",{
-          method:"POST",headers:{"Content-Type":"application/json"},
+          method:"POST",headers:await cabecerasAdmin(),
           body:JSON.stringify({to:waDigits,contentSid:"HX7f78d0fdc442b9248fa8aa74a68cea9f",contentVariables:{"1":nombre}})
         });
         enviado=res.ok;
@@ -3718,7 +3718,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         let enviado = false;
         try {
           const res = await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3", {
-            method: "POST", headers: { "Content-Type": "application/json" },
+            method: "POST", headers:await cabecerasAdmin(),
             body: JSON.stringify({ to: waDigits, body: msg })
           });
           enviado = res.ok;
@@ -4017,7 +4017,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       if(s?.perfiles?.whatsapp){
         const primerNombreRech=(s.perfiles.nombre||'').trim().split(' ')[0]||'';
         fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3',{
-          method:'POST',headers:{'Content-Type':'application/json'},
+          method:'POST',headers:await cabecerasAdmin(),
           body:JSON.stringify({to:s.perfiles.whatsapp,contentSid:'HX77e8533449cf8b712708bcd8c8ffff50',contentVariables:{'1':primerNombreRech}}),
         }).catch(()=>{});
       }
@@ -4177,7 +4177,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     const edCateg=e.target.closest('[data-ed-categ]');if(edCateg){const c=_categoriasEdu.find(x=>x.id===edCateg.dataset.edCateg);if(c){abrirModal('Editar categoría',c.nombre,htmlFormCateg(c));bindFormCateg();}return;}
     const rmCateg=e.target.closest('[data-rm-categ]');if(rmCateg&&confirm('¿Eliminar esta categoría? Los talleres que la tengan asignada quedarán sin categoría.')){await supabase.from('categorias_educacion').delete().eq('id',rmCateg.dataset.rmCateg);cargarCategoriasEducacionAdmin();toast('Categoría eliminada');return;}
     if(e.target.closest('#btn-prof-add')){abrirModal('Agregar profesional','Se publicará en el directorio',htmlFormProf());bindFormProf();return;}
-    const aprobarProf=e.target.closest('[data-aprobar-prof]');if(aprobarProf){const id=aprobarProf.dataset.aprobarProf;const waProf=aprobarProf.dataset.waProf;const nomProf=aprobarProf.dataset.nomProf||'';await supabase.from('profesionales').update({estado:'aprobado'}).eq('id',id);if(waProf){fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:waProf,body:`¡Hola ${nomProf}! 🎉 Tu perfil de profesional en El Club de la Gente fue aprobado.\n\nMuy pronto activamos tu cuenta y quedas visible en el directorio de Profesionales para nuestros miembros Premium.\n\n¡Bienvenido al Club!\nEl Club de la Gente`})}).catch(()=>{});}cargarProfesionales();toast('Profesional aprobado — WhatsApp enviado ✓');return;}
+    const aprobarProf=e.target.closest('[data-aprobar-prof]');if(aprobarProf){const id=aprobarProf.dataset.aprobarProf;const waProf=aprobarProf.dataset.waProf;const nomProf=aprobarProf.dataset.nomProf||'';await supabase.from('profesionales').update({estado:'aprobado'}).eq('id',id);if(waProf){fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3',{method:'POST',headers:await cabecerasAdmin(),body:JSON.stringify({to:waProf,body:`¡Hola ${nomProf}! 🎉 Tu perfil de profesional en El Club de la Gente fue aprobado.\n\nMuy pronto activamos tu cuenta y quedas visible en el directorio de Profesionales para nuestros miembros Premium.\n\n¡Bienvenido al Club!\nEl Club de la Gente`})}).catch(()=>{});}cargarProfesionales();toast('Profesional aprobado — WhatsApp enviado ✓');return;}
     const activarProf=e.target.closest('[data-activar-prof]');if(activarProf){const pid=activarProf.dataset.activarProf;const pChk=_profesionales.find(x=>x.id===pid);
       // Este botón rápido no pasa por el formulario (bindFormProf), así que
       // necesita su propio aviso: si la "Fecha de fin" sigue vencida,
@@ -4186,7 +4186,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       if(pChk?.fecha_fin&&pChk.fecha_fin<=new Date().toISOString().slice(0,10)&&!confirm('La "Fecha de fin" de este profesional sigue vencida ('+pChk.fecha_fin+'). Si lo activas así, el sistema lo va a desactivar (y quitarle la vitalicia) otra vez mañana.\n\n¿Quieres continuar igual? (Cancela y edítalo con el lápiz para actualizar la fecha)'))return;
       await supabase.from('profesionales').update({estado:'activo',activo:true}).eq('id',pid);const p=_profesionales.find(x=>x.id===pid);if(p?.user_id)await supabase.from('perfiles').update({plan:'vitalicia'}).eq('id',p.user_id);cargarProfesionales();toast('Profesional activado ✓ — vitalicia mientras esté afiliado');return;}
     const desactivarProf=e.target.closest('[data-desactivar-prof]');if(desactivarProf){const pid=desactivarProf.dataset.desactivarProf;await supabase.from('profesionales').update({estado:'pendiente',activo:false}).eq('id',pid);const p=_profesionales.find(x=>x.id===pid);if(p?.user_id)await supabase.from('perfiles').update({plan:'sin_plan'}).eq('id',p.user_id);cargarProfesionales();toast('Profesional desactivado');return;}
-    const aprobarPost=e.target.closest('[data-aprobar-post]');if(aprobarPost){const id=aprobarPost.dataset.aprobarPost;const waPost=aprobarPost.dataset.waPost;const nombre=aprobarPost.dataset.nomPost;const nombreResponsable=aprobarPost.dataset.respPost||null;const categoria=aprobarPost.dataset.catPost;const subcategorias=(aprobarPost.dataset.subcatPost||'').split(',').map(s=>s.trim()).filter(Boolean);const whatsapp=aprobarPost.dataset.telPost;const descripcion=aprobarPost.dataset.descPost||null;const fechaNacimiento=aprobarPost.dataset.fechaPost||null;const redSocial=aprobarPost.dataset.redPost||null;const ubicacion=aprobarPost.dataset.ubiPost||null;const logo=aprobarPost.dataset.logoPost||null;await supabase.from('aliados').insert({nombre,nombre_responsable:nombreResponsable,categoria,subcategorias,whatsapp,descripcion,fecha_nacimiento:fechaNacimiento,instagram:redSocial,maps_url:ubicacion,imagen_url:logo,activo:false});await supabase.from('aliados_postulaciones').update({estado:'aprobado'}).eq('id',id);if(waPost){fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:waPost,body:`¡Hola! 🎉 La postulación de *${nombre}* en El Club de la Gente fue aprobada.\n\nMuy pronto activamos su perfil y quedan visibles en el directorio de aliados para todos nuestros miembros.\n\n¡Bienvenidos al Club!\nEl Club de la Gente`})}).catch(()=>{});}window.renderAliados?.();toast('Aliado aprobado — WhatsApp enviado ✓');return;}
+    const aprobarPost=e.target.closest('[data-aprobar-post]');if(aprobarPost){const id=aprobarPost.dataset.aprobarPost;const waPost=aprobarPost.dataset.waPost;const nombre=aprobarPost.dataset.nomPost;const nombreResponsable=aprobarPost.dataset.respPost||null;const categoria=aprobarPost.dataset.catPost;const subcategorias=(aprobarPost.dataset.subcatPost||'').split(',').map(s=>s.trim()).filter(Boolean);const whatsapp=aprobarPost.dataset.telPost;const descripcion=aprobarPost.dataset.descPost||null;const fechaNacimiento=aprobarPost.dataset.fechaPost||null;const redSocial=aprobarPost.dataset.redPost||null;const ubicacion=aprobarPost.dataset.ubiPost||null;const logo=aprobarPost.dataset.logoPost||null;await supabase.from('aliados').insert({nombre,nombre_responsable:nombreResponsable,categoria,subcategorias,whatsapp,descripcion,fecha_nacimiento:fechaNacimiento,instagram:redSocial,maps_url:ubicacion,imagen_url:logo,activo:false});await supabase.from('aliados_postulaciones').update({estado:'aprobado'}).eq('id',id);if(waPost){fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3',{method:'POST',headers:await cabecerasAdmin(),body:JSON.stringify({to:waPost,body:`¡Hola! 🎉 La postulación de *${nombre}* en El Club de la Gente fue aprobada.\n\nMuy pronto activamos su perfil y quedan visibles en el directorio de aliados para todos nuestros miembros.\n\n¡Bienvenidos al Club!\nEl Club de la Gente`})}).catch(()=>{});}window.renderAliados?.();toast('Aliado aprobado — WhatsApp enviado ✓');return;}
     const rechazarPost=e.target.closest('[data-rechazar-post]');if(rechazarPost&&confirm('¿Rechazar esta postulación?')){await supabase.from('aliados_postulaciones').update({estado:'rechazado'}).eq('id',rechazarPost.dataset.rechazarPost);window.renderAliados?.();toast('Postulación rechazada');return;}
     const aprobarVac=e.target.closest('[data-aprobar-vac]');if(aprobarVac){await supabase.from('vacantes').update({estado:'aprobada'}).eq('id',aprobarVac.dataset.aprobarVac);window.renderAliados?.();toast('Vacante aprobada ✓');return;}
     const rechazarVac=e.target.closest('[data-rechazar-vac]');if(rechazarVac&&confirm('¿Rechazar esta vacante?')){await supabase.from('vacantes').update({estado:'rechazada'}).eq('id',rechazarVac.dataset.rechazarVac);window.renderAliados?.();toast('Vacante rechazada');return;}

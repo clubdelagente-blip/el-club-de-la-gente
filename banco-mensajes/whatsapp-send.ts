@@ -1,21 +1,20 @@
 // whatsapp-send — El Club de la Gente
-// Supabase Edge Function · JWT: OFF
+// Supabase Edge Function (publicada como whatsapp-send-3) · JWT: OFF
 //
-// SEGURIDAD (2026-09-04): esta funcion no verificaba nada -- cualquiera con
-// la URL podia usar el numero de WhatsApp Business del Club para mandar un
-// mensaje con cualquier texto a cualquier numero del mundo (spam/phishing
-// con la reputacion del Club, costos de Twilio, riesgo de bloqueo de Meta).
-// Ahora solo se permite mandar a numeros que ya existen en la base de datos
-// (miembros o aliados) -- cierra la posibilidad de spamear a desconocidos.
+// QUIÉN PUEDE MANDAR QUÉ (2026-12-29)
+// La URL es pública (está en el código de la web), así que no se confía en
+// quien llama salvo que traiga la sesión de un administrador:
 //
-// SEGURIDAD (2026-10-09): la función se llama desde navegador, Admin y
-// varias Edge Functions internas sin un token de sesión (demasiados
-// llamadores legítimos distintos para exigir uno sin romper algo), así que
-// en vez de autenticación se le puso un límite de frecuencia por número
-// destino -- si alguien descubre la URL (es pública: está en el código
-// fuente de Admin.html, que cualquiera puede ver) ya no puede usarla para
-// bombardear a un mismo miembro/aliado con mensajes de phishing usando el
-// WhatsApp oficial del Club.
+//  · Administrador (header Authorization con su sesión): texto libre, fotos,
+//    audios y plantillas, a cualquier celular colombiano. Lo usa Admin.html.
+//  · Cualquier otro (registro, pagos, Verificar, funciones internas): solo a
+//    números ya registrados, y solo plantillas aprobadas por Meta o uno de los
+//    TEXTOS_FIJOS de abajo, que se vuelven a armar acá. Los enlaces a sitios
+//    ajenos al Club se quitan de las variables.
+//
+// Antes cualquiera podía mandarle a un miembro el texto que quisiera, con el
+// número oficial del Club. Si una función nueva necesita otro texto, hay que
+// agregarlo a TEXTOS_FIJOS (o, mejor, crear una plantilla).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -31,101 +30,171 @@ const FROM = "whatsapp:" + Deno.env.get("TWILIO_WHATSAPP_FROM")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Generoso a propósito: el Admin usa esta misma función para chatear en vivo
-// con un miembro (varios mensajes seguidos son normales ahí) -- el límite
-// solo necesita frenar un bombardeo real, no una conversación de soporte.
-const RATE_LIMIT_MAX = 20;
-const RATE_LIMIT_WINDOW_MIN = 10;
+// El Admin chatea en vivo con esta misma función: su límite es amplio. El de
+// los demás solo tiene que alcanzar para avisos automáticos.
+const LIMITE_ADMIN = 60;
+const LIMITE_OTROS = 20;
+const VENTANA_MIN = 10;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+const responder = (cuerpo: unknown, status = 200) =>
+  new Response(JSON.stringify(cuerpo), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+// Celular en 10 dígitos, sin el 57. Vacío si no es un número colombiano.
+function diezDigitos(valor: unknown): string {
+  let d = String(valor ?? "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("57")) d = d.slice(2);
+  return d.length === 10 ? d : "";
+}
+
+// Un nombre o un plan dentro de un texto fijo: solo letras, números y espacios.
+const limpio = (v: string, siVacio: string) =>
+  v.replace(/[^\p{L}\p{M}\p{N} '·()-]/gu, "").trim().slice(0, 40) || siVacio;
+
+const TEXTOS_FIJOS: { patron: RegExp; armar: (m: RegExpMatchArray) => string }[] = [
+  { // auth.js y checkout.js
+    patron: /^¡Hola, \*([^\n]*?)\*! 👀 Tu comprobante de pago de la membresía \*([^\n]*?)\* quedó en revisión manual/u,
+    armar: (m) => `¡Hola, *${limpio(m[1], "Miembro")}*! 👀 Tu comprobante de pago de la membresía *${limpio(m[2], "del Club")}* quedó en revisión manual de nuestro equipo.\n\nTe avisaremos por aquí apenas quede verificado. Mientras tanto, ya puedes entrar a tu cuenta aquí: https://elclubdelagente.com/Registro.html?modo=login\n\n_El Club de la Gente_`,
+  },
+  { // verificar-foto-perfil
+    patron: /^Hola ([^\n]*?), quitamos tu foto de perfil del Club/u,
+    armar: (m) => `Hola ${limpio(m[1], "")}, quitamos tu foto de perfil del Club porque no cumplía con las normas de la comunidad. Puedes subir una nueva cuando quieras desde tu perfil en la app.\n\nEl Club de la Gente`,
+  },
+  { // regalar-vitalicia (cuenta que ya existía)
+    patron: /^🎁 ¡Hola ([^\n]*?)! El Club de la Gente te regaló la membresía \*Vitalicia\*/u,
+    armar: (m) => `🎁 ¡Hola ${limpio(m[1], "Miembro")}! El Club de la Gente te regaló la membresía *Vitalicia* — descuentos ilimitados para siempre en todos los aliados, sin ningún costo. Ya está activa en tu cuenta.\n\nEl Club de la Gente`,
+  },
+];
+
+// Quita de una variable los enlaces que no son del Club. WhatsApp convierte en
+// enlace también "sitio.com" sin https, por eso se revisan las dos formas.
+const DOMINIOS_CLUB = ["elclubdelagente.com", "contaclub.online", new URL(SUPABASE_URL).hostname];
+const ENLACE = /[a-z][a-z0-9+.-]*:\/\/\S+|\b(?:[\p{L}\p{N}-]+\.)+(?:com|co|net|org|info|biz|io|app|dev|me|link|site|online|shop|store|top|xyz|club|live|vip|pro|ly|gl|gd|cc|ru|cn|tk|ml|ga|cf|gq|to|us|uk|es|mx|br|ar|cl|pe|ec|ve|page|web|website|space|fun|click|icu)\b\S*/giu;
+function sinEnlacesAjenos(texto: string): string {
+  return texto.replace(ENLACE, (e) => {
+    try {
+      const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(e) ? e : "https://" + e);
+      const host = u.hostname.replace(/^www\./, "");
+      if (u.protocol === "https:" && !u.username && DOMINIOS_CLUB.includes(host)) return e;
+    } catch (_) { /* no es un enlace válido: se quita igual */ }
+    return "(enlace omitido)";
+  });
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
   try {
-    // contentSid/contentVariables manda una plantilla aprobada por Meta en vez
-    // de texto libre -- necesario fuera de la ventana de 24h desde que el
-    // Sender pasó a producción (ver whatsapp-send-3 llamadas en banco-mensajes/).
-    const { to, body, mediaUrl, contentSid, contentVariables } = await req.json();
-    if (!to || (!body && !mediaUrl && !contentSid)) return new Response(JSON.stringify({ error: "Faltan datos" }), { status: 400, headers: cors });
-    if (body && (typeof body !== "string" || body.length > 1000)) {
-      return new Response(JSON.stringify({ error: "Mensaje inválido" }), { status: 400, headers: cors });
-    }
-    if (mediaUrl && (typeof mediaUrl !== "string" || !/^https:\/\//.test(mediaUrl))) {
-      return new Response(JSON.stringify({ error: "Media inválida" }), { status: 400, headers: cors });
-    }
-    if (contentSid && (typeof contentSid !== "string" || !/^HX[0-9a-f]{32}$/.test(contentSid))) {
-      return new Response(JSON.stringify({ error: "contentSid inválido" }), { status: 400, headers: cors });
-    }
-
-    const num = to.replace(/\D/g, "");
-    const numSinPrefijo = num.startsWith("57") ? num.slice(2) : num;
-    if (numSinPrefijo.length < 7) {
-      return new Response(JSON.stringify({ error: "Número inválido" }), { status: 400, headers: cors });
-    }
-
-    // Solo se puede mandar a numeros que ya existen en la base (miembro o aliado)
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
-    const [{ data: perfilesData }, { data: aliadosData }] = await Promise.all([
-      supabase.from("perfiles").select("whatsapp"),
-      supabase.from("aliados").select("whatsapp"),
-    ]);
-    const conocido = [...(perfilesData || []), ...(aliadosData || [])].some((r) => {
-      const d = (r.whatsapp || "").replace(/\D/g, "");
-      return d.length >= 7 && (d.endsWith(numSinPrefijo) || numSinPrefijo.endsWith(d));
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
     });
-    if (!conocido) {
-      console.warn(`Rechazado: ${numSinPrefijo} no existe en perfiles/aliados`);
-      return new Response(JSON.stringify({ error: "Número no autorizado" }), { status: 403, headers: cors });
+
+    // ---------- Quién llama ----------
+    let esAdmin = false;
+    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (token) {
+      const { data: sesion } = await supabase.auth.getUser(token);
+      if (sesion?.user) {
+        const { data: perfil } = await supabase.from("perfiles").select("rol").eq("id", sesion.user.id).maybeSingle();
+        esAdmin = perfil?.rol === "admin";
+      }
     }
 
-    // Límite de frecuencia por número destino -- evita que alguien use esta
-    // función para bombardear al mismo miembro/aliado con el WhatsApp del Club.
-    const desde = new Date(Date.now() - RATE_LIMIT_WINDOW_MIN * 60 * 1000).toISOString();
-    const { count: enviosRecientes } = await supabase
+    // ---------- Qué quiere mandar ----------
+    // contentSid/contentVariables manda una plantilla aprobada por Meta en vez
+    // de texto libre -- necesario fuera de la ventana de 24h.
+    const { to, body, mediaUrl, contentSid, contentVariables } = await req.json();
+    if (!to || (!body && !mediaUrl && !contentSid)) return responder({ error: "Faltan datos" }, 400);
+    if (body && (typeof body !== "string" || body.length > 1000)) return responder({ error: "Mensaje inválido" }, 400);
+    if (mediaUrl && (typeof mediaUrl !== "string" || !/^https:\/\//.test(mediaUrl))) return responder({ error: "Media inválida" }, 400);
+    if (contentSid && (typeof contentSid !== "string" || !/^HX[0-9a-f]{32}$/.test(contentSid))) return responder({ error: "contentSid inválido" }, 400);
+    if (contentVariables && (typeof contentVariables !== "object" || Array.isArray(contentVariables))) return responder({ error: "contentVariables inválido" }, 400);
+
+    const numero = diezDigitos(to);
+    if (!numero) return responder({ error: "Número inválido" }, 400);
+
+    let texto: string | undefined = body || undefined;
+    let variables = contentVariables;
+    if (!esAdmin) {
+      if (mediaUrl) return responder({ error: "Inicia sesión como administrador para enviar archivos" }, 403);
+      if (!contentSid) {
+        texto = undefined;
+        for (const t of TEXTOS_FIJOS) {
+          const m = (body as string).match(t.patron);
+          if (m) { texto = t.armar(m); break; }
+        }
+        if (!texto) {
+          console.warn("Rechazado: texto libre sin sesión de administrador");
+          return responder({ error: "Inicia sesión como administrador para escribir mensajes" }, 403);
+        }
+      }
+      if (variables) {
+        variables = Object.fromEntries(
+          Object.entries(variables).map(([k, v]) => [k, sinEnlacesAjenos(String(v ?? "")).slice(0, 1000)])
+        );
+      }
+
+      // Solo números que ya están en la base. El "%" entre dígitos encuentra
+      // el número aunque se haya guardado con espacios, guiones o +57.
+      const patronNumero = "%" + numero.split("").join("%") + "%";
+      const [p, a, c] = await Promise.all([
+        supabase.from("perfiles").select("whatsapp").like("whatsapp", patronNumero).limit(20),
+        supabase.from("aliados").select("whatsapp").like("whatsapp", patronNumero).limit(20),
+        supabase.from("configuracion").select("valor").eq("clave", "numero_admin_notificaciones").maybeSingle(),
+      ]);
+      if (p.error || a.error) throw p.error || a.error;
+      const guardados = [...(p.data || []), ...(a.data || [])].map((r) => r.whatsapp);
+      if (![...guardados, c.data?.valor].some((w) => diezDigitos(w) === numero)) {
+        console.warn(`Rechazado: el número terminado en ${numero.slice(-4)} no está registrado`);
+        return responder({ error: "Número no autorizado" }, 403);
+      }
+    }
+
+    // ---------- Límite de frecuencia por destinatario ----------
+    const desde = new Date(Date.now() - VENTANA_MIN * 60 * 1000).toISOString();
+    const { count } = await supabase
       .from("whatsapp_envios_log")
       .select("id", { count: "exact", head: true })
-      .eq("numero", numSinPrefijo)
+      .eq("numero", numero)
       .gt("created_at", desde);
-    if ((enviosRecientes ?? 0) >= RATE_LIMIT_MAX) {
-      console.warn(`Rate limit excedido para ${numSinPrefijo}`);
-      return new Response(JSON.stringify({ error: "Demasiados mensajes a este número, intenta más tarde" }), { status: 429, headers: cors });
+    if ((count ?? 0) >= (esAdmin ? LIMITE_ADMIN : LIMITE_OTROS)) {
+      console.warn(`Límite de envíos alcanzado para el número terminado en ${numero.slice(-4)}`);
+      return responder({ error: "Demasiados mensajes a este número, intenta más tarde" }, 429);
     }
 
-    const destino = "whatsapp:+" + (num.startsWith("57") ? num : "57" + num);
-
-    const formFields: Record<string, string> = { From: FROM, To: destino };
+    // ---------- Envío ----------
+    const campos: Record<string, string> = { From: FROM, To: "whatsapp:+57" + numero };
     if (contentSid) {
-      formFields.ContentSid = contentSid;
-      if (contentVariables) formFields.ContentVariables = JSON.stringify(contentVariables);
-    } else if (body) {
-      formFields.Body = body;
+      campos.ContentSid = contentSid;
+      if (variables) campos.ContentVariables = JSON.stringify(variables);
+    } else if (texto) {
+      campos.Body = texto;
     }
-    if (mediaUrl) formFields.MediaUrl = mediaUrl;
-    const form = new URLSearchParams(formFields);
-    const creds = btoa(`${TWILIO_SID}:${TWILIO_TOKEN}`);
+    if (mediaUrl) campos.MediaUrl = mediaUrl;
 
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`, {
       method: "POST",
-      headers: { Authorization: `Basic ${creds}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: form.toString(),
+      headers: {
+        Authorization: `Basic ${btoa(`${TWILIO_SID}:${TWILIO_TOKEN}`)}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams(campos).toString(),
     });
-
     const json = await r.json();
     if (!r.ok) {
-      console.error(`Twilio rechazó el envío a ${destino}:`, JSON.stringify(json));
-      return new Response(JSON.stringify({ error: json.message }), { status: 400, headers: cors });
+      console.error("Twilio rechazó el envío:", JSON.stringify(json));
+      return responder({ error: json.message }, 400);
     }
 
-    console.log(`Enviado a ${destino}, sid=${json.sid}`);
-    const { error: logErr } = await supabase.from("whatsapp_envios_log").insert({ numero: numSinPrefijo });
+    console.log(`Enviado, sid=${json.sid}`);
+    const { error: logErr } = await supabase.from("whatsapp_envios_log").insert({ numero });
     if (logErr) console.error("Error registrando envío en whatsapp_envios_log:", logErr);
-    return new Response(JSON.stringify({ ok: true, sid: json.sid }), { headers: { ...cors, "Content-Type": "application/json" } });
+    return responder({ ok: true, sid: json.sid });
   } catch (e) {
     console.error("Error inesperado en whatsapp-send:", e);
-    return new Response(JSON.stringify({ error: e.message }), { status: 500, headers: cors });
+    return responder({ error: "Error interno. Intenta de nuevo." }, 500);
   }
 });
