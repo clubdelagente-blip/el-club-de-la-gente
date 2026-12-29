@@ -43,8 +43,8 @@ window.bloquearScroll = bloquearScroll; window.desbloquearScroll = desbloquearSc
 
 /* ---------- TÍTULOS DE PANEL ---------- */
 const PANELES = {
-  bandeja:      { t: "Bandeja de revisión", s: "Todo lo que necesita tu aprobación, en un solo lugar" },
-  dashboard:    { t: "Dashboard", s: "Vista general en tiempo real" },
+  bandeja:      { t: "Pendientes", s: "Lo que necesita tu aprobación" },
+  dashboard:    { t: "Inicio", s: "Lo que hay por hacer y cómo va el Club" },
   miembros:     { t: "Miembros", s: "Gestión de la base de miembros" },
   aliados:      { t: "Aliados", s: "Establecimientos, fotos y descuentos" },
   planes:       { t: "Planes", s: "Precios y beneficios de cada membresía" },
@@ -58,7 +58,7 @@ const PANELES = {
   ventas:       { t: "Ventas", s: "Historial de transacciones y proyecciones" },
   suscripciones:{ t: "Suscripciones", s: "Renovaciones y cobros automáticos" },
   contabilidad: { t: "Contabilidad", s: "Ingresos, gastos y balance del Club" },
-  agente:       { t: "Agente WhatsApp", s: "Bandeja de conversaciones y difusión masiva" },
+  agente:       { t: "WhatsApp", s: "Bandeja de conversaciones y difusión masiva" },
   preguntas:    { t: "Formulario de bienvenida", s: "Preguntas que se le hacen al miembro nuevo tras pagar" },
   config:       { t: "Configuración", s: "Ajustes generales de la plataforma" },
 };
@@ -185,7 +185,7 @@ function renderTienda() {
     <div id="tiendatab-pedidos" style="display:none">
       <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap" id="pc-filtros">
         ${[['todos','Todos'],['pendiente_pago','Pendientes de pago'],['pagado','Pagados'],['pedido_proveedor','Pedidos al proveedor'],['en_transito','En tránsito'],['aduana','Aduana'],['entregado','Entregados'],['cancelado','Cancelados']].map(([val,lbl])=>
-          `<button class="ad-btn" data-pc-filtro="${val}" style="font-size:12px">${lbl}</button>`
+          `<button class="ad-btn" data-pc-filtro="${val}" style="font-size:14px">${lbl}</button>`
         ).join('')}
       </div>
       <div class="ad-table-wrap">
@@ -259,10 +259,10 @@ function renderContenido() {
    ============================================================ */
 function renderEducacion() {
   $("#p-educacion").innerHTML = `
-    <div style="display:flex;gap:8px;margin-bottom:20px">
-      <button class="ad-link" data-edutab="eventos" style="width:auto;display:inline-flex" data-is-tab>Eventos</button>
-      <button class="ad-link" data-edutab="facilitadores" style="width:auto;display:inline-flex" data-is-tab>Facilitadores</button>
-      <button class="ad-link" data-edutab="categorias" style="width:auto;display:inline-flex" data-is-tab>Categorías</button>
+    <div class="ad-tabs" style="margin-bottom:20px;width:fit-content">
+      <button class="ad-tab is-on" data-edutab="eventos" data-is-tab>Eventos</button>
+      <button class="ad-tab" data-edutab="facilitadores" data-is-tab>Facilitadores</button>
+      <button class="ad-tab" data-edutab="categorias" data-is-tab>Categorías</button>
     </div>
     <div id="edutab-eventos"><div style="text-align:center;padding:40px"><span class="brand-loader"><img src="icon-club.png" alt=""></span></div></div>
     <div id="edutab-facilitadores" style="display:none"><div style="text-align:center;padding:40px"><span class="brand-loader"><img src="icon-club.png" alt=""></span></div></div>
@@ -271,6 +271,7 @@ function renderEducacion() {
   window.cargarEventosEducacionAdmin?.();
   $$("[data-edutab]").forEach(b => b.addEventListener("click", () => {
     const tab = b.dataset.edutab;
+    $$("[data-edutab]").forEach(x => x.classList.toggle("is-on", x === b));
     $("#edutab-eventos").style.display = tab === "eventos" ? "" : "none";
     $("#edutab-facilitadores").style.display = tab === "facilitadores" ? "" : "none";
     $("#edutab-categorias").style.display = tab === "categorias" ? "" : "none";
@@ -312,7 +313,7 @@ function renderSuscripciones() {
               <td><span class="ad-pill ${r.plan}"><span class="d"></span>${planLbl(r.plan)}</span></td>
               <td><span class="ad-table__num">${r.fecha}</span></td>
               <td style="text-align:right"><span class="ad-pill ${COBRO[r.cobro].c}"><span class="d"></span>${COBRO[r.cobro].t}</span></td>
-            </tr>`).join("") : `<tr><td colspan="4" style="text-align:center;padding:30px;color:rgba(242,240,234,.3)">Este panel todavía no está conectado a datos reales</td></tr>`}
+            </tr>`).join("") : `<tr><td colspan="4" style="text-align:center;padding:30px;color:var(--txt-40)">Este panel todavía no está conectado a datos reales</td></tr>`}
         </tbody>
       </table>
     </div>`;
@@ -331,34 +332,34 @@ function renderConfig() {
     { n: "Modo mantenimiento de la web", d: "Muestra una página de 'volvemos pronto' a los visitantes", on: false },
   ];
   $("#p-config").innerHTML = `
-    <div style="font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(242,240,234,.4);margin-bottom:10px">Notificaciones del equipo</div>
+    <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Notificaciones del equipo</div>
     <div class="ad-set" style="margin-bottom:24px">
       <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
         <div>
-          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block;margin-bottom:5px">WhatsApp para avisos del Agente (postulaciones, escalamientos a humano, etc.)</label>
-          <input id="cfg-num-admin" type="tel" placeholder="3001234567" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);background:rgba(242,240,234,.04);color:#fff;font-size:13px">
+          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">WhatsApp para avisos del Agente (postulaciones, escalamientos a humano, etc.)</label>
+          <input id="cfg-num-admin" type="tel" placeholder="3001234567" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:15px">
         </div>
-        <span style="font-size:11px;color:rgba(242,240,234,.35)">A este número le llegan los avisos automáticos (por ejemplo cuando el Agente de WhatsApp detecta que alguien necesita hablar con una persona real).</span>
+        <span style="font-size:13px;color:var(--txt-40)">A este número le llegan los avisos automáticos (por ejemplo cuando el Agente de WhatsApp detecta que alguien necesita hablar con una persona real).</span>
         <button class="ad-btn ad-btn--verde" id="cfg-num-save" style="align-self:flex-start">${ic("check")} Guardar número</button>
       </div>
     </div>
-    <div style="font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(242,240,234,.4);margin-bottom:10px">Servicio de transporte (Uber moto / carro)</div>
+    <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Servicio de transporte (Uber moto / carro)</div>
     <div class="ad-set" style="margin-bottom:24px">
       <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
         <div>
-          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block;margin-bottom:5px">Link del grupo de WhatsApp — Moto</label>
-          <input id="cfg-grupo-moto" type="url" placeholder="https://chat.whatsapp.com/..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);background:rgba(242,240,234,.04);color:#fff;font-size:13px">
+          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">Link del grupo de WhatsApp — Moto</label>
+          <input id="cfg-grupo-moto" type="url" placeholder="https://chat.whatsapp.com/..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:15px">
         </div>
         <div>
-          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block;margin-bottom:5px">Link del grupo de WhatsApp — Carro</label>
-          <input id="cfg-grupo-carro" type="url" placeholder="https://chat.whatsapp.com/..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);background:rgba(242,240,234,.04);color:#fff;font-size:13px">
+          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">Link del grupo de WhatsApp — Carro</label>
+          <input id="cfg-grupo-carro" type="url" placeholder="https://chat.whatsapp.com/..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:15px">
         </div>
-        <span style="font-size:11px;color:rgba(242,240,234,.35)">El Agente de WhatsApp le comparte este link al miembro cuando pide un viaje. Si lo dejas vacío, el Agente le avisa que el servicio aún no está disponible.</span>
+        <span style="font-size:13px;color:var(--txt-40)">El Agente de WhatsApp le comparte este link al miembro cuando pide un viaje. Si lo dejas vacío, el Agente le avisa que el servicio aún no está disponible.</span>
         <div>
-          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block;margin-bottom:5px">Descuento Uber del Club (%)</label>
-          <input id="cfg-uber-pct" type="number" min="1" max="100" placeholder="10" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);background:rgba(242,240,234,.04);color:#fff;font-size:13px">
+          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">Descuento Uber del Club (%)</label>
+          <input id="cfg-uber-pct" type="number" min="1" max="100" placeholder="10" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:15px">
         </div>
-        <span style="font-size:11px;color:rgba(242,240,234,.35)">Porcentaje de descuento que recibe el miembro en cada viaje. Los viajes ya registrados no cambian -- solo afecta a los nuevos.</span>
+        <span style="font-size:13px;color:var(--txt-40)">Porcentaje de descuento que recibe el miembro en cada viaje. Los viajes ya registrados no cambian -- solo afecta a los nuevos.</span>
         <button class="ad-btn ad-btn--verde" id="cfg-grupo-save" style="align-self:flex-start">${ic("check")} Guardar cambios</button>
       </div>
     </div>
@@ -370,17 +371,17 @@ function renderConfig() {
         </div>`).join("")}
     </div>
     <div class="ad-toolbar"><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="cfg-save">${ic("check")} Guardar cambios</button></div>
-    <div style="font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(242,240,234,.4);margin:28px 0 10px">Cuenta de Admin</div>
+    <div style="font-size:17px;font-weight:700;color:var(--txt);margin:28px 0 10px">Cuenta de Admin</div>
     <div class="ad-set">
       <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
-        <span style="font-size:11px;color:rgba(242,240,234,.35)">Por seguridad, la contraseña actual no se puede ver -- solo se puede cambiar por una nueva.</span>
+        <span style="font-size:13px;color:var(--txt-40)">Por seguridad, la contraseña actual no se puede ver -- solo se puede cambiar por una nueva.</span>
         <div>
-          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block;margin-bottom:5px">Nueva contraseña</label>
-          <input id="cfg-pass-nueva" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);background:rgba(242,240,234,.04);color:#fff;font-size:13px">
+          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">Nueva contraseña</label>
+          <input id="cfg-pass-nueva" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:15px">
         </div>
         <div>
-          <label style="font-size:12px;color:rgba(242,240,234,.5);display:block;margin-bottom:5px">Repetir nueva contraseña</label>
-          <input id="cfg-pass-repetir" type="password" placeholder="Repite la contraseña" autocomplete="new-password" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(242,240,234,.15);background:rgba(242,240,234,.04);color:#fff;font-size:13px">
+          <label style="font-size:14px;color:var(--txt-40);display:block;margin-bottom:5px">Repetir nueva contraseña</label>
+          <input id="cfg-pass-repetir" type="password" placeholder="Repite la contraseña" autocomplete="new-password" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--txt);font-size:15px">
         </div>
         <button class="ad-btn ad-btn--verde" id="cfg-pass-save" style="align-self:flex-start">${ic("key")} Cambiar contraseña</button>
       </div>
@@ -444,7 +445,11 @@ function toast(msg) {
 const RENDERED = {};
 function irPanel(panel) {
   $$(".ad-panel").forEach(p => p.classList.toggle("is-active", p.id === "p-" + panel));
-  $$(".ad-link[data-panel]").forEach(l => l.classList.toggle("is-active", l.dataset.panel === panel));
+  $$(".ad-link[data-panel], .ad-barra [data-panel]").forEach(l => l.classList.toggle("is-active", l.dataset.panel === panel));
+  const mas = $("#ad-mas"), enMas = !!mas?.querySelector(`[data-panel="${panel}"]`);
+  if (enMas) mas.open = true;
+  // En el celular, las secciones que no están en la barra viven en "Más".
+  $("#ad-barra-mas")?.classList.toggle("is-active", !$(`.ad-barra [data-panel="${panel}"]`));
   $("#ad-h1").textContent = PANELES[panel].t;
   $("#ad-sub").textContent = PANELES[panel].s;
   if ($("#admin").classList.contains("menu-open")) { $("#admin").classList.remove("menu-open"); desbloquearScroll(); }
@@ -457,9 +462,10 @@ function irPanel(panel) {
     // paneles que no tienen nada que ver, como pasó con Dashboard.
     const fn = ({ bandeja: renderBandeja, dashboard: renderDashboard, miembros: renderMiembros, aliados: window.renderAliados, planes: window.renderPlanes, profesionales: window.renderProfesionales, viajes: window.renderViajesUber, tienda: renderTienda, contenido: renderContenido, programas: window.renderProgramas, educacion: renderEducacion, sorteos: renderSorteos, ventas: renderVentas, suscripciones: renderSuscripciones, contabilidad: window.renderContabilidad, config: renderConfig, agente: renderAgente, preguntas: window.renderPreguntas })[panel];
     if (fn) { fn(); RENDERED[panel] = true; }
-  }
+  } else if (panel === "dashboard") window.cargarDashboardReal?.();   // al volver, los pendientes ya cambiaron
+  else if (panel === "bandeja") window.cargarBandejaReal?.();
   if (window.lucide) lucide.createIcons();
-  $(".ad-content")?.scrollTo?.({ top: 0 });
+  $(".ad-main")?.scrollTo?.({ top: 0 });
   window.scrollTo({ top: 0 });
 }
 
@@ -476,7 +482,8 @@ document.addEventListener("DOMContentLoaded", () => {
   RENDERED.bandeja = true;
 
   // Nav
-  $$(".ad-link[data-panel]").forEach(l => l.addEventListener("click", () => irPanel(l.dataset.panel)));
+  $$(".ad-link[data-panel], .ad-barra [data-panel]").forEach(l => l.addEventListener("click", () => irPanel(l.dataset.panel)));
+  $("#ad-barra-mas")?.addEventListener("click", () => { $("#ad-mas").open = true; $("#ad-burger").click(); });
   $("#ad-burger")?.addEventListener("click", () => {
     const abierto = $("#admin").classList.toggle("menu-open");
     if (abierto) bloquearScroll(); else desbloquearScroll();
