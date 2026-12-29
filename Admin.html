@@ -2730,7 +2730,7 @@ function promoCardHtmlPreview(p,al){
               </div>
             </div>
             <h3 class="pm-titulo">${esc(p.titulo||'Promoción')}</h3>
-            <span class="pm-tipo">${p.tipo==='porcentaje'&&p.pct_hasta?`<span class="pm-tipo__pre">Hasta</span>`:''}${esc(pmBadgePreview(p.tipo))}${p.tipo==='porcentaje'?`<span class="pm-tipo__dto">OFF</span>`:''}</span>
+            <span class="pm-tipo"${p.tipo==='regalo'?' style="font-size:40px"':''}>${p.tipo==='porcentaje'&&p.pct_hasta?`<span class="pm-tipo__pre">Hasta</span>`:''}${esc(pmBadgePreview(p.tipo))}${p.tipo==='porcentaje'?`<span class="pm-tipo__dto">OFF</span>`:''}</span>
             ${vigenciaHtmlPreview(p)}
             ${minimoHtmlPreview(p)}
             <button type="button" class="pm-vermas" data-pm-vermas>Ver más ${ic('chevron-right')}</button>
