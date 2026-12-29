@@ -1391,7 +1391,7 @@ async function cargarVentasNegocio(aliadoId) {
     if (promo.tipo === "porcentaje" && promo.precio_normal && promo.ahorro_fijo) badge = Math.round(promo.ahorro_fijo / promo.precio_normal * 100) + "%";
     else if (promo.tipo === "monto_fijo" && promo.ahorro_fijo) badge = "-" + fmtCOP(promo.ahorro_fijo);
     else if (promo.tipo === "precio_especial" && promo.precio_descuento != null) badge = fmtCOP(promo.precio_descuento);
-    else if (promo.tipo === "regalo") badge = "🎁";
+    else if (promo.tipo === "regalo") badge = "Gratis";
     else if (promo.tipo === "2x1") badge = "2×1";
     if (pctEl) pctEl.textContent = badge;
     if (nameEl) nameEl.textContent = promo.descripcion || "Descuento para miembros";
@@ -6372,7 +6372,7 @@ function badgePromoDash(p) {
   if (p.tipo === "2x1") return "2×1";
   if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${COP(p.ahorro_fijo)}` : "Descuento";
   if (p.tipo === "precio_especial") return p.precio_descuento != null ? COP(p.precio_descuento) : "Precio especial";
-  if (p.tipo === "regalo") return "Regalo";
+  if (p.tipo === "regalo") return "Gratis";
   return "Promo";
 }
 

@@ -108,6 +108,73 @@
     .estado-lbl--lim { color: #b45309; }
     .badge--lim { background: #fef3c7; color: #b45309; }
 
+    /* Código del negocio */
+    .neg-lbl { display: block; font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+    .neg-nota { font-size: 15px; line-height: 1.4; color: var(--tinta-40); margin-bottom: 14px; }
+    .campo {
+      width: 100%; min-height: 60px; padding: 12px 14px; margin-bottom: 12px;
+      border: 1.5px solid var(--linea-fuerte, #C6CFC3); border-radius: 16px; background: #fff; color: var(--tinta);
+      font-size: 24px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+    }
+    .campo::placeholder { font-size: 17px; font-weight: 500; color: var(--tinta-40); }
+    .campo:focus { outline: 3px solid var(--verde-claro); border-color: var(--verde); }
+    .btn-v {
+      display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 12px 16px;
+      border: 0; border-radius: 16px; background: var(--verde); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
+    }
+    .btn-v:disabled { opacity: .6; }
+    .btn-v:active { transform: scale(.98); }
+    .btn-v--claro { background: transparent; color: var(--tinta); margin-top: 6px; }
+
+    /* Negocio abierto: el miembro arriba, en una línea, y las promos grandes */
+    .mini { display: flex; align-items: center; gap: 12px; text-align: left; padding-bottom: 18px; border-bottom: 1px solid var(--linea, #E1E6DD); }
+    .mini__ok { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--verde-claro); }
+    .mini__ok--lim { background: #fef3c7; }
+    .mini__nombre { font-family: var(--display); font-size: 20px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+    .mini__txt { font-size: 15px; line-height: 1.35; color: var(--tinta-40); margin-top: 2px; }
+    .mini__txt b { color: var(--verde); }
+    .neg-cab { text-align: left; margin: 20px 0 14px; }
+    .neg-cab h1 { font-family: var(--display); font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; }
+    .neg-cab p { font-size: 15px; color: var(--tinta-40); margin-top: 4px; }
+    .promos { display: grid; gap: 14px; }
+    .promo {
+      display: block; width: 100%; padding: 0; overflow: hidden; text-align: left; color: var(--tinta); cursor: pointer;
+      background: #fff; border: 1.5px solid var(--linea, #E1E6DD); border-radius: 22px;
+    }
+    .promo:active { transform: scale(.985); }
+    .promo__foto { position: relative; display: block; height: 132px; background: var(--verde-claro); }
+    .promo__foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .promo__pct {
+      display: inline-block; padding: 7px 14px; border-radius: 14px; background: #F5C518; color: #1B211E;
+      font-family: var(--display); font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -.03em;
+    }
+    .promo__pct small { font-size: 15px; font-weight: 700; letter-spacing: 0; }
+    .promo__foto .promo__pct { position: absolute; left: 12px; bottom: 12px; }
+    .promo__txt { display: block; padding: 14px 16px 16px; }
+    .promo__txt > .promo__pct { margin-bottom: 10px; }
+    .promo__tit { display: block; font-size: 19px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+    .promo__cond { display: block; font-size: 15px; line-height: 1.35; color: var(--tinta-40); margin-top: 4px; }
+    .promo__ir { display: flex; align-items: center; justify-content: center; min-height: 50px; margin-top: 14px; border-radius: 14px; background: var(--verde); color: #fff; font-size: 17px; font-weight: 700; }
+    .promos-no { margin-top: 22px; text-align: left; }
+    .promos-no h2 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .promos-no li { list-style: none; padding: 10px 0; border-top: 1px solid var(--linea, #E1E6DD); font-size: 15px; line-height: 1.35; color: var(--tinta-40); }
+    .promos-no b { color: var(--tinta); }
+    .cambiar { margin-top: 18px; padding: 12px; min-height: 48px; border: 0; background: none; color: var(--tinta-40); font-size: 15px; text-decoration: underline; cursor: pointer; }
+
+    /* Aplicar una promo */
+    .aplica { text-align: left; }
+    .aplica .promo__pct { font-size: 46px; padding: 10px 18px; }
+    .aplica .promo__pct small { font-size: 18px; }
+    .aplica h1 { font-family: var(--display); font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; margin: 14px 0 6px; overflow-wrap: anywhere; }
+    .aplica .promo__cond { margin: 0 0 18px; }
+    .aplica label { display: block; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .total { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 16px; }
+    .total div { padding: 14px; border-radius: 16px; background: var(--fondo, #F4F6F0); }
+    .total span { display: block; font-size: 15px; color: var(--tinta-40); }
+    .total b { display: block; font-family: var(--display); font-size: 25px; font-weight: 800; letter-spacing: -.03em; }
+    .total .paga { background: var(--verde-claro); }
+    .total .paga b { color: var(--verde); }
+
     /* Loading / Error */
     .loading { font-size: 14px; color: var(--tinta-40); text-align: center; }
     .error-msg { color: var(--rojo); font-size: 14px; font-weight: 600; text-align: center; }
@@ -161,20 +228,18 @@
       const guardado = JSON.parse(localStorage.getItem("ecdlg_aliado_auth") || "null");
       if (guardado?.id && guardado?.codigo) { aliadoId = guardado.id; aliadoCodigo = guardado.codigo; }
     } catch (_) {}
-    const aliadoIdSugerido = params.get("aliado") || "";
 
     const btnStyle = (bg, color="#fff") => `display:block;width:100%;padding:14px;background:${bg};color:${color};border-radius:12px;text-align:center;text-decoration:none;font-family:var(--sans);font-size:14px;font-weight:600;margin-top:8px;letter-spacing:.02em;border:none;cursor:pointer;`;
+
+    // El nombre del miembro y los textos de las promos los escribe otra gente:
+    // siempre escapados antes de ir a innerHTML.
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
     function conTimeout(promesa, ms) {
       return Promise.race([
         promesa,
         new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
       ]);
-    }
-
-    function discountRow(aliadoInfo) {
-      if (!aliadoInfo) return "";
-      return `<div class="detalle"><span class="detalle__lbl">Descuento en ${aliadoInfo.nombre}</span><span class="detalle__val" style="color:var(--verde);font-weight:700">${aliadoInfo.descuento || "—"}</span></div>`;
     }
 
     function sellosRow(aliadoInfo, sellosActuales) {
@@ -185,24 +250,11 @@
         return `
           <div style="background:#fef9e7;border-radius:10px;padding:14px;margin:10px 0;text-align:left">
             <div style="font-weight:700;color:#b45309;margin-bottom:4px">🎉 ¡Completó su tarjeta de sellos!</div>
-            <div style="font-size:12px;color:#888;margin-bottom:10px">Premio: ${premio}</div>
+            <div style="font-size:12px;color:#888;margin-bottom:10px">Premio: ${esc(premio)}</div>
             <button id="btn-confirmar-canje" style="${btnStyle("#095544")}">Confirmar canje</button>
           </div>`;
       }
-      return `<div class="detalle"><span class="detalle__lbl">Sellos en ${aliadoInfo.nombre}</span><span class="detalle__val" style="color:var(--verde);font-weight:700">${sellosActuales}/${meta}</span></div>`;
-    }
-
-    // Misma lógica de "tiene cortesía de cumpleaños en este aliado" que ya
-    // usan avisar-cumpleanos.ts y MisCortesias.html -- acá se muestra para
-    // que el aliado verifique identidad + cumpleaños en un solo paso (antes
-    // el miembro solo se lo decía por WhatsApp, sin ningún control real).
-    function cumpleRow(aliadoInfo) {
-      if (!aliadoInfo?.cortesiaCumple) return "";
-      return `
-        <div style="background:#fef9e7;border-radius:10px;padding:14px;margin:10px 0;text-align:left">
-          <div style="font-weight:700;color:#b45309;margin-bottom:4px">🎂 ¡Hoy es su cumpleaños!</div>
-          <div style="font-size:12px;color:#888">Cortesía: ${aliadoInfo.cortesiaCumple}</div>
-        </div>`;
+      return `<div class="detalle"><span class="detalle__lbl">Sellos</span><span class="detalle__val" style="color:var(--verde);font-weight:700">${sellosActuales}/${meta}</span></div>`;
     }
 
     function bindBtnConfirmarCanje(aliadoInfo) {
@@ -217,75 +269,135 @@
       });
     }
 
-    // Reemplaza el selector libre de "elige tu negocio de una lista" por el
-    // código del negocio (el mismo de 4 dígitos que ya usa Directorio.html) --
-    // así Verificar.html deja de confiar en que quien abre la página de verdad
-    // trabaja en el negocio que dice ser.
-    function selectorAliadoHtml() {
+    /* ---------- Un solo campo de código ----------
+       Negocio: su código (el mismo de Directorio.html) -> abre sus promos.
+       Conductor o profesional del Club: su código es su WhatsApp de 10
+       dígitos -> abre el descuento de viaje o sus servicios. Así la pantalla
+       solo pide una cosa y nadie se queda sin poder aplicar lo suyo. */
+    function campoCodigoHtml(titulo = "Código del negocio", nota = "Escríbelo para ver tus promociones y aplicarlas.", ejemplo = "Escribe el código") {
+      const previo = localStorage.getItem("ecdlg_conductor_wa") || localStorage.getItem("ecdlg_profesional_wa") || "";
       return `
-        <hr class="divider">
-        <p style="font-size:12px;color:#888;margin-bottom:10px;text-align:left">¿Cuál es tu negocio? Escribe su código para ver el % de descuento a aplicar (se guarda en este dispositivo, no hace falta repetirlo).</p>
-        <input id="in-aliado-codigo" type="text" inputmode="numeric" placeholder="Código del negocio" autocomplete="off"
-          style="width:100%;padding:10px 12px;border:1px solid #ebebeb;border-radius:10px;font-size:14px;margin-bottom:8px;text-align:center;letter-spacing:.1em">
-        <p id="aliado-codigo-error" class="error-msg" style="display:none;margin-bottom:8px">Código incorrecto.</p>
-        <button id="btn-guardar-aliado" style="${btnStyle('#095544')}">Guardar</button>
-      `;
+        <form id="form-codigo" novalidate>
+          <label class="neg-lbl" for="in-codigo">${titulo}</label>
+          <p class="neg-nota">${nota}</p>
+          <input class="campo" id="in-codigo" type="text" inputmode="numeric" placeholder="${ejemplo}" autocomplete="off" value="${esc(previo)}">
+          <p id="codigo-error" class="error-msg" role="alert" style="display:none;margin-bottom:12px"></p>
+          <button class="btn-v" id="btn-codigo" type="submit">Continuar</button>
+        </form>`;
     }
 
-    function bindSelectorAliado(recargar) {
-      const input = document.getElementById("in-aliado-codigo");
-      if (aliadoIdSugerido) input?.focus();
-      document.getElementById("btn-guardar-aliado")?.addEventListener("click", async () => {
-        const codigo = (input?.value || "").trim();
-        const err = document.getElementById("aliado-codigo-error");
-        if (!codigo) return;
-        const btn = document.getElementById("btn-guardar-aliado");
-        btn.disabled = true; btn.textContent = "Verificando...";
-        const { data, error } = await supabaseClient.rpc("resolver_aliado_por_codigo", { p_codigo: codigo });
-        const encontrado = Array.isArray(data) ? data[0] : data;
-        if (error || !encontrado?.id) {
-          btn.disabled = false; btn.textContent = "Guardar";
-          if (err) err.style.display = "block";
-          return;
-        }
-        localStorage.setItem("ecdlg_aliado_auth", JSON.stringify({ id: encontrado.id, codigo }));
-        aliadoId = encontrado.id; aliadoCodigo = codigo;
-        recargar();
+    function bindCampoCodigo(p) {
+      const form = document.getElementById("form-codigo");
+      if (!form) return;
+      const input = document.getElementById("in-codigo"), btn = document.getElementById("btn-codigo"), err = document.getElementById("codigo-error");
+      let espera = 0, ocupado = false;
+      const fallo = (msg) => { ocupado = false; btn.disabled = false; btn.textContent = "Continuar"; err.textContent = msg; err.style.display = "block"; };
+      async function entrar() {
+        clearTimeout(espera);
+        const codigo = input.value.trim();
+        if (!codigo || ocupado) return;
+        ocupado = true; err.style.display = "none"; btn.disabled = true; btn.textContent = "Abriendo...";
+        try {
+          let wa = codigo.replace(/\D/g, "");
+          while (wa.length > 10 && wa.startsWith("57")) wa = wa.slice(2);
+          if (wa.length === 10) {
+            if (!await conTimeout(abrirProfesional(wa, p), 12000)) fallo("Ese WhatsApp no está registrado como conductor o profesional del Club.");
+            return;
+          }
+          const { data, error } = await conTimeout(supabaseClient.rpc("resolver_aliado_por_codigo", { p_codigo: codigo }), 12000);
+          if (error) throw error;
+          const encontrado = Array.isArray(data) ? data[0] : data;
+          if (!encontrado?.id) { fallo("Ese código no es de ningún negocio del Club."); return; }
+          localStorage.setItem("ecdlg_aliado_auth", JSON.stringify({ id: encontrado.id, codigo }));
+          aliadoId = encontrado.id; aliadoCodigo = codigo;
+          await cargarYRenderizar();
+        } catch (_) { fallo("No pudimos conectar. Intenta de nuevo."); }
+      }
+      form.addEventListener("submit", (e) => { e.preventDefault(); entrar(); });
+      // Los códigos de negocio son de 4 dígitos: al completarlos se abre solo.
+      // La pausa deja seguir escribiendo a quien está poniendo su WhatsApp.
+      input.addEventListener("input", () => {
+        clearTimeout(espera);
+        err.style.display = "none";
+        if (/^\d{4}$/.test(input.value.trim())) espera = setTimeout(entrar, 800);
       });
+    }
+
+    // Conductor o profesional identificado por su WhatsApp. Devuelve false si
+    // ese número no está registrado.
+    async function abrirProfesional(wa, p) {
+      const { data: prof, error } = await supabaseClient.from("profesionales_publico")
+        .select("id, nombre, es_conductor").eq("whatsapp", wa).limit(1).maybeSingle();
+      if (error) throw error;
+      if (!prof) return false;
+      localStorage.setItem(prof.es_conductor ? "ecdlg_conductor_wa" : "ecdlg_profesional_wa", wa);
+      if (prof.es_conductor) {
+        card.innerHTML = htmlUberTipo();
+        document.querySelectorAll(".uber-tipo-btn").forEach(b => b.addEventListener("click", () => abrirUberMonto(b.dataset.tipo, b.textContent.trim(), wa, p)));
+        return true;
+      }
+      if (!esPremium(p)) {
+        card.innerHTML = `${miniMiembro(p, "Los servicios de profesionales son solo para Premium y Vitalicia", true)}
+          <button class="btn-v" id="btn-volver" style="margin-top:20px">Volver</button>`;
+        document.getElementById("btn-volver").addEventListener("click", () => cargarYRenderizar());
+        return true;
+      }
+      await abrirServiciosProfesional(prof, p);
+      return true;
     }
 
     const PLAN_NOMBRE = { gratis: "Gratis", basica: "Básico", premium: "Premium", vitalicia: "Vitalicia" };
     const LIMITE_DESCUENTOS = { gratis: 0, basica: 5, premium: Infinity, vitalicia: Infinity };
 
+    function miniMiembro(p, txt, limitado) {
+      return `<div class="mini">
+        <span class="mini__ok${limitado ? " mini__ok--lim" : ""}">${limitado ? "⚠" : "✓"}</span>
+        <div><div class="mini__nombre">${esc(p.nombre)}</div><div class="mini__txt">${txt}</div></div>
+      </div>`;
+    }
+
     function renderOk(p, usos, limite, aliadoInfo, sellosActuales) {
-      const rolLabel = { miembro: "Miembro", aliado: "Aliado comercial", profesional: "Profesional" }[p.rol] || "Miembro";
       const planNombre = PLAN_NOMBRE[p.plan] || "Básico";
-      const planLabel = limite === Infinity ? `${planNombre} · Ilimitado` : `${planNombre} · ${aliadoInfo ? `${usos}/${limite} usos este mes en este aliado` : `${limite} descuentos al mes por aliado`}`;
-      const dirUrl = `Directorio.html?miembro=${id}&wa=${encodeURIComponent(p.whatsapp||"")}&plan=${p.plan||"basica"}`;
+      const ilimitado = limite === Infinity;
+
+      // Con el negocio identificado: sus promos, listas para aplicar.
+      if (aliadoInfo) {
+        const plan = ilimitado ? `Plan ${planNombre}` : `Plan ${planNombre} · le quedan ${limite - usos} de ${limite} aquí este mes`;
+        card.innerHTML = `
+          ${miniMiembro(p, `<b>Membresía activa</b> · ${plan}`)}
+          ${promosHtml(p, aliadoInfo)}
+          ${sellosRow(aliadoInfo, sellosActuales)}
+          <button type="button" class="cambiar" id="btn-cambiar">Cambiar de negocio</button>
+        `;
+        bindBtnConfirmarCanje(aliadoInfo);
+        bindPromos(p, aliadoInfo);
+        bindCambiarNegocio();
+        return;
+      }
+
+      const rolLabel = { miembro: "Miembro", aliado: "Aliado comercial", profesional: "Profesional" }[p.rol] || "Miembro";
+      const planLabel = `${planNombre} · ${ilimitado ? "Ilimitado" : `${limite} descuentos al mes por aliado`}`;
       card.innerHTML = `
         <div class="estado-ic estado-ic--ok">✓</div>
         <div class="estado-lbl estado-lbl--ok">Membresía activa</div>
-        <div class="miembro-nombre">${p.nombre}</div>
+        <div class="miembro-nombre">${esc(p.nombre)}</div>
         <div class="miembro-tipo">${rolLabel} · El Club de la Gente</div>
         <hr class="divider">
         <div class="detalle"><span class="detalle__lbl">Estado</span><span class="badge badge--ok"><span class="dot"></span> Activo</span></div>
         <div class="detalle"><span class="detalle__lbl">Plan</span><span class="detalle__val">${planLabel}</span></div>
-        ${discountRow(aliadoInfo)}
-        ${cumpleRow(aliadoInfo)}
-        ${sellosRow(aliadoInfo, sellosActuales)}
         <div class="detalle"><span class="detalle__lbl">Verificado</span><span class="detalle__val">${new Date().toLocaleString("es-CO",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span></div>
         <hr class="divider">
-        ${promosAplicables(aliadoInfo).length ? `<button id="btn-aplicar-aliado" style="${btnStyle("#095544")}">🏷️ Aplicar descuento en ${aliadoInfo.nombre}</button>` : ""}
-        <a href="${dirUrl}" style="${btnStyle(promosAplicables(aliadoInfo).length ? "#EAF3EF" : "#095544", promosAplicables(aliadoInfo).length ? "#021B1A" : "#fff")}">Ver aliados y descuentos &rarr;</a>
-        <button id="btn-uber" style="${btnStyle("#021B1A")}">🚗 Aplicar descuento Uber</button>
-        ${esPremium(p) ? `<button id="btn-prof" style="${btnStyle("#021B1A")}">💼 Aplicar servicio profesional</button>` : ""}
-        ${!aliadoInfo ? selectorAliadoHtml() : ""}
+        ${campoCodigoHtml()}
       `;
-      bindSelectorAliado(() => cargarYRenderizar());
-      bindBtnUber(p);
-      bindBtnProfesional(p);
-      bindBtnConfirmarCanje(aliadoInfo);
-      bindBtnAplicarAliado(p, aliadoInfo);
+      bindCampoCodigo(p);
+    }
+
+    function bindCambiarNegocio() {
+      document.getElementById("btn-cambiar")?.addEventListener("click", () => {
+        localStorage.removeItem("ecdlg_aliado_auth");
+        aliadoId = ""; aliadoCodigo = "";
+        cargarYRenderizar();
+      });
     }
 
     function renderLimite(p, limite, aliadoInfo, sellosActuales, planPremium) {
@@ -315,44 +427,27 @@
       card.innerHTML = `
         <div class="estado-ic estado-ic--lim">⚠</div>
         <div class="estado-lbl estado-lbl--lim">${estadoLbl}</div>
-        <div class="miembro-nombre">${p.nombre}</div>
+        <div class="miembro-nombre">${esc(p.nombre)}</div>
         <div class="miembro-tipo">Membresía ${planNombre} · El Club de la Gente</div>
         <hr class="divider">
         <div class="detalle"><span class="detalle__lbl">Estado</span><span class="badge badge--lim"><span class="dot"></span> ${sinAcceso ? "No incluido" : `Límite ${limite}/${limite}`}</span></div>
         <div class="detalle"><span class="detalle__lbl">Descuentos usados</span><span class="detalle__val">${estadoDetalle}</span></div>
-        ${discountRow(aliadoInfo)}
-        ${cumpleRow(aliadoInfo)}
         ${sellosRow(aliadoInfo, sellosActuales)}
         <hr class="divider">
         <p style="font-size:13px;color:#888;margin-bottom:12px;line-height:1.5">${parrafo}</p>
         <a href="Planes.html" style="${btnStyle("#095544")}">${sinAcceso ? "Ver membresías" : "Actualizar a Premium"} &rarr;</a>
         ${wa ? `<a href="${waUrl}" style="${btnStyle("#fef3c7","#b45309")}">Notificar al miembro por WhatsApp</a>` : ""}
-        <button id="btn-uber" style="${btnStyle("#021B1A")}">🚗 Aplicar descuento Uber</button>
-        ${esPremium(p) ? `<button id="btn-prof" style="${btnStyle("#021B1A")}">💼 Aplicar servicio profesional</button>` : ""}
-        ${!aliadoInfo ? selectorAliadoHtml() : ""}
+        ${aliadoInfo ? `<button type="button" class="cambiar" id="btn-cambiar">Cambiar de negocio</button>`
+          : `<hr class="divider">${campoCodigoHtml("¿Eres conductor del Club?", "Escribe tu WhatsApp registrado para aplicar el descuento del viaje.", "Tu WhatsApp")}`}
       `;
-      bindSelectorAliado(() => cargarYRenderizar());
-      bindBtnUber(p);
-      bindBtnProfesional(p);
+      bindCampoCodigo(p);
       bindBtnConfirmarCanje(aliadoInfo);
+      bindCambiarNegocio();
     }
 
     /* ---------- Descuento Uber (carro/moto/domicilio) ---------- */
     function fmtCOPUber(n) { return "$" + Number(n||0).toLocaleString("es-CO"); }
 
-    function htmlUberIdentidad() {
-      const waGuardado = localStorage.getItem("ecdlg_conductor_wa") || "";
-      return `
-        <div class="estado-ic" style="background:#fef3c7">🚗</div>
-        <div class="estado-lbl" style="color:#b45309">Descuento Uber del Club</div>
-        <div class="miembro-nombre" style="font-size:20px">¿Cuál es tu código?</div>
-        <p style="font-size:12px;color:#888;margin-bottom:16px">Conductor: tu código es tu WhatsApp registrado en el Club. Se guarda en este celular para no pedírtelo cada vez.</p>
-        <input id="uber-wa" type="tel" value="${waGuardado}" placeholder="300 000 0000" style="width:100%;padding:12px 14px;border:1px solid #ebebeb;border-radius:10px;font-size:16px;margin-bottom:10px;text-align:center">
-        <p id="uber-error" class="error-msg" style="display:none;margin-bottom:10px;font-size:13px"></p>
-        <button id="uber-continuar" style="${btnStyle("#021B1A")}">Continuar</button>
-        <button id="uber-cancelar" style="${btnStyle("#EAF3EF","#021B1A")}">Cancelar</button>
-      `;
-    }
     function htmlUberTipo() {
       return `
         <div class="estado-ic" style="background:#fef3c7">🚗</div>
@@ -381,53 +476,6 @@
         <div class="miembro-nombre" style="font-size:24px">${fmtCOPUber(ahorro)}</div>
         <p style="font-size:13px;color:#888;margin-top:10px">Ahorro registrado. Ya queda en tu historial de conductor.</p>
       `;
-    }
-
-    function bindBtnUber(p) {
-      document.getElementById("btn-uber")?.addEventListener("click", () => {
-        card.innerHTML = htmlUberIdentidad();
-        document.getElementById("uber-cancelar")?.addEventListener("click", () => cargarYRenderizar());
-        document.getElementById("uber-continuar")?.addEventListener("click", async () => {
-          const errEl = document.getElementById("uber-error");
-          const btnContinuar = document.getElementById("uber-continuar");
-          if (errEl) errEl.style.display = "none";
-          // Mismo normalizado que usa el resto del sitio (auth.js) -- el
-          // "código" del conductor es su WhatsApp en 10 dígitos, sin el
-          // indicativo 57 aunque venga duplicado.
-          let wa = (document.getElementById("uber-wa")?.value || "").replace(/\D/g, "");
-          while (wa.length > 10 && wa.startsWith("57")) wa = wa.slice(2);
-          if (wa.length < 7) {
-            if (errEl) { errEl.textContent = "Ingresa un código válido."; errEl.style.display = "block"; }
-            return;
-          }
-
-          // Se valida aquí mismo que el código corresponda a un conductor
-          // real del Club -- antes esto solo se descubría hasta el final
-          // (al aplicar el descuento), después de ya haber elegido tipo y
-          // monto. El registro real del viaje lo sigue validando igual
-          // registrar-viaje-conductor del lado del servidor -- esto es solo
-          // para avisar temprano si el código está mal.
-          btnContinuar.disabled = true; btnContinuar.textContent = "Verificando...";
-          const { data: conductor } = await supabaseClient
-            .from("profesionales_publico")
-            .select("id")
-            .eq("es_conductor", true)
-            .eq("whatsapp", wa)
-            .maybeSingle();
-          btnContinuar.disabled = false; btnContinuar.textContent = "Continuar";
-
-          if (!conductor) {
-            if (errEl) { errEl.textContent = "Ese código no corresponde a un conductor registrado del Club."; errEl.style.display = "block"; }
-            return;
-          }
-
-          localStorage.setItem("ecdlg_conductor_wa", wa);
-          card.innerHTML = htmlUberTipo();
-          document.querySelectorAll(".uber-tipo-btn").forEach(btn => {
-            btn.addEventListener("click", () => abrirUberMonto(btn.dataset.tipo, btn.textContent.trim(), wa, p));
-          });
-        });
-      });
     }
 
     async function abrirUberMonto(tipo, tipoLbl, wa, p) {
@@ -485,12 +533,9 @@
       });
     }
 
-    /* ---------- Aplicar descuento del aliado actual (lo hace el aliado,
-       justo después de escanear el QR -- antes solo quedaba un link suelto
-       a todo el Directorio para que el aliado buscara su propia tarjeta
-       entre todos los demás). El código del negocio ya se conoce (quedó
-       guardado en este dispositivo al identificarse), así que no hay que
-       volver a pedirlo. */
+    /* ---------- Promos del negocio identificado ----------
+       El código del negocio ya se conoce (quedó guardado en este
+       dispositivo), así que no se vuelve a pedir al aplicar. */
     function fmtCOPAliado(n) { return "$" + Number(n||0).toLocaleString("es-CO"); }
     function pctDerivadaAliado(p) {
       if (p.tipo !== "porcentaje") return null;
@@ -500,127 +545,176 @@
     }
     function badgePromoAliado(p) {
       const pct = pctDerivadaAliado(p);
-      if (p.tipo === "porcentaje") return pct != null ? `${pct}%` : "% dcto.";
+      if (p.tipo === "porcentaje") return pct != null ? `${pct}%` : "Descuento";
       if (p.tipo === "2x1") return "2×1";
       if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${fmtCOPAliado(p.ahorro_fijo)}` : "Descuento";
       if (p.tipo === "precio_especial") return p.precio_descuento != null ? fmtCOPAliado(p.precio_descuento) : "Precio especial";
-      if (p.tipo === "regalo") return "🎁";
+      if (p.tipo === "regalo") return "Gratis";
       return "Promo";
     }
-    function esPorcentajeUsableAliado(p) { return p.tipo === "porcentaje" && pctDerivadaAliado(p) != null; }
+    const pctHtml = (p) => `<span class="promo__pct">${p.tipo === "porcentaje" && p.pct_hasta ? "<small>Hasta</small> " : ""}${badgePromoAliado(p)}</span>`;
+    // "Hasta X%" o un porcentaje sin número: el % real lo escribe el negocio
+    // en cada venta (en vez de asumir siempre el tope, o registrar $0).
+    function pidePct(p) { return p.tipo === "porcentaje" && (p.pct_hasta || pctDerivadaAliado(p) == null); }
     function necesitaAhorroManualAliado(p) { return p.tipo === "2x1" || p.tipo === "personalizado"; }
+    // Título corto: hay descripciones de varios párrafos.
+    function tituloPromo(p) { return p.titulo || (p.descripcion || "").split("\n")[0].slice(0, 90) || "Promoción"; }
+    const fotoPromo = (p) => [...(Array.isArray(p.fotos_urls) ? p.fotos_urls : []), p.foto_url]
+      .find(u => /^https:/.test(u || "") && !/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u)) || "";
 
-    function promosAplicables(aliadoInfo) { return (aliadoInfo?.promociones || []).filter(x => !x.es_cumpleanos); }
-
-    function htmlAliadoPromoLista(aliadoInfo) {
-      const promos = promosAplicables(aliadoInfo);
-      return `
-        <div class="estado-ic" style="background:var(--verde-claro)">🏷️</div>
-        <div class="miembro-nombre" style="font-size:20px">¿Qué promo aplicas?</div>
-        <p style="font-size:12px;color:#888;margin-bottom:14px">${aliadoInfo.nombre}</p>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${promos.map(p => `<button class="aliado-promo-btn" data-promo="${p.id}" style="${btnStyle("#EAF3EF","#021B1A")}">${badgePromoAliado(p)} · ${p.descripcion}</button>`).join("")}
-        </div>
-        <button id="aliado-promo-cancelar" style="${btnStyle("#f5f4f0","#021B1A")}">Cancelar</button>
-      `;
+    const DIAS_ES = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
+    const DIAS_LEE = { lunes: "lunes", martes: "martes", miercoles: "miércoles", jueves: "jueves", viernes: "viernes", sabado: "sábados", domingo: "domingos" };
+    const fechaLee = (f) => new Date(f + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long" });
+    // Por qué una promo no se puede aplicar ahora (hora Colombia), o "" si sí.
+    function motivoNoAplica(p, miembro) {
+      const co = new Date(Date.now() - 5 * 60 * 60 * 1000);
+      const hoy = co.toISOString().slice(0, 10), hora = co.toISOString().slice(11, 16);
+      if (p.fecha_inicio && p.fecha_inicio > hoy) return `Empieza el ${fechaLee(p.fecha_inicio)}`;
+      if (p.fecha_fin && p.fecha_fin < hoy) return `Venció el ${fechaLee(p.fecha_fin)}`;
+      if (p.dias_aplica?.length && !p.dias_aplica.includes(DIAS_ES[co.getUTCDay()])) return `Solo ${p.dias_aplica.map(d => DIAS_LEE[d] || d).join(", ")}`;
+      const ini = (p.hora_inicio || "").slice(0, 5), fin = (p.hora_fin || "").slice(0, 5);
+      const dentro = ini && fin && ini > fin ? (hora >= ini || hora <= fin) : (!ini || hora >= ini) && (!fin || hora <= fin);
+      if (!dentro) return ini && fin ? `Solo de ${ini} a ${fin}` : ini ? `Desde las ${ini}` : `Hasta las ${fin}`;
+      if (p.solo_premium && !esPremium(miembro)) return "Solo para Premium y Vitalicia";
+      return "";
     }
+    function condicionPromo(p) {
+      const partes = [];
+      if (p.tipo === "precio_especial" && p.precio_normal) partes.push(`Precio normal ${fmtCOPAliado(p.precio_normal)}`);
+      if (p.aplica_a === "producto_especifico" && p.producto_especifico) partes.push(`Solo en ${p.producto_especifico}`);
+      if (p.monto_minimo) partes.push(`Compra mínima ${fmtCOPAliado(p.monto_minimo)}`);
+      return partes.join(" · ");
+    }
+
+    function promosHtml(miembro, aliadoInfo) {
+      // Las de cumpleaños solo salen el día que le corresponde al miembro.
+      const todas = (aliadoInfo.promociones || []).filter(x => !x.es_cumpleanos || aliadoInfo.promoCumple?.id === x.id)
+        .sort((a, b) => !!b.es_cumpleanos - !!a.es_cumpleanos);
+      const hoy = todas.filter(x => x.es_cumpleanos || !motivoNoAplica(x, miembro));
+      const no = todas.filter(x => !hoy.includes(x));
+      const tarjeta = (x) => {
+        const foto = fotoPromo(x), cond = x.es_cumpleanos ? "🎂 Hoy es su cumpleaños" : condicionPromo(x);
+        return `<button type="button" class="promo" data-promo="${esc(x.id)}">
+          ${foto ? `<span class="promo__foto"><img src="${esc(foto)}" alt="" onerror="this.remove()">${pctHtml(x)}</span>` : ""}
+          <span class="promo__txt">${foto ? "" : pctHtml(x)}
+            <span class="promo__tit">${esc(tituloPromo(x))}</span>
+            ${cond ? `<span class="promo__cond">${esc(cond)}</span>` : ""}
+            <span class="promo__ir">Aplicar</span>
+          </span>
+        </button>`;
+      };
+      return `
+        <div class="neg-cab"><h1>${esc(aliadoInfo.nombre)}</h1>
+          <p>${hoy.length ? "Toca la promoción que vas a aplicar." : "Hoy no hay promociones para aplicar."}</p></div>
+        <div class="promos">${hoy.map(tarjeta).join("")}</div>
+        ${no.length ? `<div class="promos-no"><h2>No aplican ahora</h2><ul>${no.map(x =>
+          `<li><b>${badgePromoAliado(x)} · ${esc(tituloPromo(x))}</b><br>${esc(motivoNoAplica(x, miembro))}</li>`).join("")}</ul></div>` : ""}`;
+    }
+
+    function bindPromos(miembro, aliadoInfo) {
+      document.querySelectorAll(".promo[data-promo]").forEach(b => b.addEventListener("click", () => {
+        const promo = aliadoInfo.promociones.find(x => String(x.id) === b.dataset.promo);
+        if (promo) abrirAliadoDetalle(promo, miembro, aliadoInfo);
+      }));
+    }
+
     function htmlAliadoDetalle(p, aliadoInfo) {
-      const usaPorcentaje = esPorcentajeUsableAliado(p);
-      const manual = necesitaAhorroManualAliado(p);
-      return `
-        <div class="estado-ic" style="background:var(--verde-claro)">🏷️</div>
-        <div class="miembro-nombre" style="font-size:20px">${badgePromoAliado(p)} · ${aliadoInfo.nombre}</div>
-        <p style="font-size:12px;color:#888;margin-bottom:14px">${p.descripcion}</p>
-        ${usaPorcentaje ? `
-          <input id="aliado-monto" type="text" inputmode="numeric" placeholder="Valor de la compra" style="width:100%;padding:12px 14px;border:1px solid #ebebeb;border-radius:10px;font-size:16px;margin-bottom:12px;text-align:center">
-          <div class="detalle"><span class="detalle__lbl">Ahorra</span><span class="detalle__val" id="aliado-ahorro-prev" style="color:var(--verde)">$0</span></div>
-        ` : manual ? `
-          <p style="font-size:12px;color:#888;margin-bottom:10px">Escribe cuánto ahorró el miembro con este beneficio, para que quede reflejado en su ahorro total.</p>
-          <input id="aliado-monto" type="text" inputmode="numeric" placeholder="¿Cuánto ahorró?" style="width:100%;padding:12px 14px;border:1px solid #ebebeb;border-radius:10px;font-size:16px;margin-bottom:12px;text-align:center">
-        ` : `
-          <p style="font-size:13px;color:#555;background:#f5f4f0;border-radius:8px;padding:12px 14px;margin-bottom:12px">${p.descripcion}</p>
-        `}
-        <p id="aliado-error" class="error-msg" style="display:none;margin:10px 0;font-size:13px"></p>
-        <button id="aliado-confirmar" style="${btnStyle("#095544")}">Aplicar descuento</button>
-        <button id="aliado-cancelar" style="${btnStyle("#f5f4f0","#021B1A")}">Cancelar</button>
-      `;
+      const porcentaje = p.tipo === "porcentaje", tope = pctDerivadaAliado(p), cond = condicionPromo(p);
+      const precio = porcentaje && !pidePct(p) && p.precio_normal ? Number(p.precio_normal).toLocaleString("es-CO") : "";
+      return `<div class="aplica">
+        ${pctHtml(p)}
+        <h1>${esc(tituloPromo(p))}</h1>
+        <p class="promo__cond">${esc(aliadoInfo.nombre)}${cond ? ` · ${esc(cond)}` : ""}</p>
+        ${porcentaje ? `
+          ${pidePct(p) ? `<label for="aliado-pct">¿Qué % le aplicas?${tope ? ` (hasta ${tope}%)` : ""}</label>
+            <input class="campo" id="aliado-pct" type="text" inputmode="numeric" placeholder="Porcentaje" autocomplete="off">` : ""}
+          <label for="aliado-monto">Valor de la compra</label>
+          <input class="campo" id="aliado-monto" type="text" inputmode="numeric" placeholder="Ej: 50.000" autocomplete="off" value="${precio}">
+          <div class="total"><div><span>Ahorra</span><b id="aliado-ahorra">$0</b></div><div class="paga"><span>Debe pagar</span><b id="aliado-paga">$0</b></div></div>
+        ` : necesitaAhorroManualAliado(p) ? `
+          <label for="aliado-monto">¿Cuánto se ahorró?</label>
+          <input class="campo" id="aliado-monto" type="text" inputmode="numeric" placeholder="Ej: 10.000" autocomplete="off">
+        ` : p.tipo === "precio_especial" && p.precio_descuento != null ? `
+          <div class="total"><div><span>Ahorra</span><b>${fmtCOPAliado(p.ahorro_fijo)}</b></div><div class="paga"><span>Debe pagar</span><b>${fmtCOPAliado(p.precio_descuento)}</b></div></div>
+        ` : ""}
+        <p id="aliado-error" class="error-msg" role="alert" style="display:none;margin-bottom:12px"></p>
+        <button class="btn-v" id="aliado-confirmar">${p.tipo === "regalo" ? "Entregar gratis" : "Aplicar descuento"}</button>
+        <button class="btn-v btn-v--claro" id="aliado-cancelar">Volver a las promociones</button>
+      </div>`;
     }
-    function htmlAliadoExito(ahorro) {
+    function htmlAliadoExito(p, ahorro, avisado) {
       return `
         <div class="estado-ic estado-ic--ok">✓</div>
-        <div class="estado-lbl estado-lbl--ok">¡Descuento aplicado!</div>
-        <div class="miembro-nombre" style="font-size:24px">${ahorro ? fmtCOPAliado(ahorro) : "Registrado"}</div>
-        <p style="font-size:13px;color:#888;margin-top:10px">Se le avisó al miembro por WhatsApp y ya queda en su historial de ahorro.</p>
+        <div class="estado-lbl estado-lbl--ok">${p.tipo === "regalo" ? "¡Beneficio registrado!" : "¡Descuento aplicado!"}</div>
+        <div class="miembro-nombre">${ahorro ? `Ahorró ${fmtCOPAliado(ahorro)}` : p.tipo === "regalo" ? `Gratis: ${esc(tituloPromo(p))}` : esc(tituloPromo(p))}</div>
+        <p style="font-size:13px;color:#888;margin:10px 0 22px">Ya queda en su historial de ahorro${avisado ? " y le avisamos por WhatsApp" : ""}.</p>
+        <button class="btn-v btn-v--claro" id="btn-otra">Aplicar otra promoción</button>
       `;
     }
 
     function abrirAliadoDetalle(p, miembro, aliadoInfo) {
       card.innerHTML = htmlAliadoDetalle(p, aliadoInfo);
-      const usaPorcentaje = esPorcentajeUsableAliado(p);
-      const manual = necesitaAhorroManualAliado(p);
-      const montoInput = document.getElementById("aliado-monto");
-      let monto = 0;
-      montoInput?.addEventListener("input", () => {
-        const digits = montoInput.value.replace(/\D/g, "");
-        montoInput.value = digits ? Number(digits).toLocaleString("es-CO") : "";
-        monto = parseInt(digits) || 0;
-        if (usaPorcentaje) {
-          const pct = pctDerivadaAliado(p) / 100;
-          const el = document.getElementById("aliado-ahorro-prev");
-          if (el) el.textContent = fmtCOPAliado(Math.round(monto * pct));
+      window.scrollTo(0, 0);
+      const porcentaje = p.tipo === "porcentaje", variable = pidePct(p), manual = necesitaAhorroManualAliado(p);
+      const montoInput = document.getElementById("aliado-monto"), pctInput = document.getElementById("aliado-pct");
+      const numero = (el) => parseInt((el?.value || "").replace(/\D/g, ""), 10) || 0;
+      const tope = pctDerivadaAliado(p) || 100;
+      const pct = () => variable ? numero(pctInput) : tope;
+      const calcular = () => {
+        const monto = numero(montoInput);
+        const ahorro = porcentaje ? Math.round(monto * pct() / 100) : manual ? monto : (p.ahorro_fijo || 0);
+        if (porcentaje) {
+          document.getElementById("aliado-ahorra").textContent = fmtCOPAliado(ahorro);
+          document.getElementById("aliado-paga").textContent = fmtCOPAliado(monto - ahorro);
         }
-      });
+        return { monto, ahorro };
+      };
+      montoInput?.addEventListener("input", () => { const n = numero(montoInput); montoInput.value = n ? n.toLocaleString("es-CO") : ""; calcular(); });
+      pctInput?.addEventListener("input", () => { const n = Math.min(numero(pctInput), tope); pctInput.value = n || ""; calcular(); });
+      calcular();
+
       document.getElementById("aliado-cancelar")?.addEventListener("click", () => cargarYRenderizar());
       document.getElementById("aliado-confirmar")?.addEventListener("click", async () => {
         const errEl = document.getElementById("aliado-error");
-        if (errEl) errEl.style.display = "none";
-        if (usaPorcentaje && !monto) { if (errEl) { errEl.textContent = "Ingresa el valor de la compra."; errEl.style.display = "block"; } return; }
-        if (manual && !monto) { if (errEl) { errEl.textContent = "Escribe cuánto ahorró."; errEl.style.display = "block"; } return; }
+        const avisar = (msg, el) => { errEl.textContent = msg; errEl.style.display = "block"; el?.focus(); };
+        errEl.style.display = "none";
+        const { monto, ahorro } = calcular();
+        if (variable && !pct()) return avisar("Escribe el % que le vas a aplicar.", pctInput);
+        if (porcentaje && !monto) return avisar("Escribe el valor de la compra.", montoInput);
+        if (porcentaje && p.monto_minimo && monto < p.monto_minimo) return avisar(`Esta promoción pide una compra mínima de ${fmtCOPAliado(p.monto_minimo)}.`, montoInput);
+        if (manual && !monto) return avisar("Escribe cuánto se ahorró.", montoInput);
 
-        const ahorro = usaPorcentaje ? Math.round(monto * (pctDerivadaAliado(p) / 100)) : manual ? monto : (p.ahorro_fijo || 0);
-
-        const btn = document.getElementById("aliado-confirmar");
+        const btn = document.getElementById("aliado-confirmar"), txtBtn = btn.textContent;
         btn.disabled = true; btn.textContent = "Aplicando...";
 
-        const { data: res, error } = await supabaseClient.rpc("aplicar_descuento_directorio", {
-          p_miembro_id: id, p_aliado_id: aliadoInfo.id, p_codigo: aliadoCodigo,
-          p_categoria: aliadoInfo.categoria, p_descuento_pct: badgePromoAliado(p),
-          p_compra: usaPorcentaje ? monto : null, p_ahorro: ahorro || 0,
-          p_promocion_id: p.id || null,
-        });
-
-        if (error || !res?.ok) {
-          if (errEl) { errEl.textContent = "No se pudo aplicar el descuento. Intenta de nuevo."; errEl.style.display = "block"; }
-          btn.disabled = false; btn.textContent = "Aplicar descuento";
+        let ok = false;
+        try {
+          const { data: res, error } = await supabaseClient.rpc("aplicar_descuento_directorio", {
+            p_miembro_id: id, p_aliado_id: aliadoInfo.id, p_codigo: aliadoCodigo,
+            p_categoria: aliadoInfo.categoria, p_descuento_pct: variable ? `${pct()}%` : badgePromoAliado(p),
+            p_compra: porcentaje ? monto : null, p_ahorro: ahorro || 0,
+            p_promocion_id: p.id || null,
+          });
+          ok = !error && res?.ok;
+        } catch (_) {}
+        if (!ok) {
+          avisar("No se pudo aplicar. Intenta de nuevo.");
+          btn.disabled = false; btn.textContent = txtBtn;
           return;
         }
 
         if (miembro.whatsapp) {
-          const bodyPayload = usaPorcentaje
+          const bodyPayload = porcentaje
             ? { to: miembro.whatsapp, contentSid: CONTENT_SID_DESCUENTO_CONFIRMADO_PCT, contentVariables: { "1": aliadoInfo.nombre, "2": fmtCOPAliado(ahorro), "3": fmtCOPAliado(monto) } }
-            : { to: miembro.whatsapp, contentSid: CONTENT_SID_DESCUENTO_CONFIRMADO_BENEFICIO, contentVariables: { "1": aliadoInfo.nombre, "2": p.descripcion } };
+            : { to: miembro.whatsapp, contentSid: CONTENT_SID_DESCUENTO_CONFIRMADO_BENEFICIO, contentVariables: { "1": aliadoInfo.nombre, "2": p.tipo === "regalo" ? `Gratis: ${tituloPromo(p)}` : tituloPromo(p) } };
           fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3", {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyPayload),
           }).catch(() => {});
         }
 
-        card.innerHTML = htmlAliadoExito(ahorro);
-      });
-    }
-
-    function bindBtnAplicarAliado(miembro, aliadoInfo) {
-      document.getElementById("btn-aplicar-aliado")?.addEventListener("click", () => {
-        const promos = promosAplicables(aliadoInfo);
-        if (!promos.length) return;
-        if (promos.length === 1) { abrirAliadoDetalle(promos[0], miembro, aliadoInfo); return; }
-        card.innerHTML = htmlAliadoPromoLista(aliadoInfo);
-        document.getElementById("aliado-promo-cancelar")?.addEventListener("click", () => cargarYRenderizar());
-        document.querySelectorAll(".aliado-promo-btn").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const promo = promos.find(x => String(x.id) === btn.dataset.promo);
-            if (promo) abrirAliadoDetalle(promo, miembro, aliadoInfo);
-          });
-        });
+        card.innerHTML = htmlAliadoExito(p, ahorro, !!miembro.whatsapp);
+        document.getElementById("btn-otra")?.addEventListener("click", () => cargarYRenderizar());
+        window.scrollTo(0, 0);
       });
     }
 
@@ -628,30 +722,17 @@
     function esPremium(p) { return p.plan === "premium" || p.plan === "vitalicia"; }
     function fmtCOPProf(n) { return "$" + Number(n||0).toLocaleString("es-CO"); }
 
-    function htmlProfIdentidad() {
-      const waGuardado = localStorage.getItem("ecdlg_profesional_wa") || "";
-      return `
-        <div class="estado-ic" style="background:#fef3c7">💼</div>
-        <div class="estado-lbl" style="color:#b45309">Servicio con un profesional del Club</div>
-        <div class="miembro-nombre" style="font-size:20px">¿Cuál es tu WhatsApp?</div>
-        <p style="font-size:12px;color:#888;margin-bottom:16px">Profesional: se guarda en este celular para no pedírtelo cada vez.</p>
-        <input id="prof-wa" type="tel" value="${waGuardado}" placeholder="300 000 0000" style="width:100%;padding:12px 14px;border:1px solid #ebebeb;border-radius:10px;font-size:16px;margin-bottom:10px;text-align:center">
-        <p id="prof-error" class="error-msg" style="display:none;margin-bottom:10px;font-size:13px"></p>
-        <button id="prof-continuar" style="${btnStyle("#021B1A")}">Continuar</button>
-        <button id="prof-cancelar" style="${btnStyle("#EAF3EF","#021B1A")}">Cancelar</button>
-      `;
-    }
     function htmlProfServicios(nombreProf, servicios) {
       const filas = servicios.map(s => {
         const detalle = s.es_cortesia ? "Cortesía gratis" : (s.descuento_pct ? `${s.descuento_pct} de descuento` : "Sin descuento");
         return `<button class="prof-serv-btn" data-id="${s.id}" style="${btnStyle("#EAF3EF","#021B1A")}">
-          <div style="font-weight:700">${s.nombre}</div>
+          <div style="font-weight:700">${esc(s.nombre)}</div>
           <div style="font-size:12px;opacity:.75">${detalle}${s.tarifa ? ` · ${fmtCOPProf(s.tarifa)}` : ""}</div>
         </button>`;
       }).join("");
       return `
         <div class="estado-ic" style="background:#fef3c7">💼</div>
-        <div class="miembro-nombre" style="font-size:20px">${nombreProf}</div>
+        <div class="miembro-nombre" style="font-size:20px">${esc(nombreProf)}</div>
         <p style="font-size:12px;color:#888;margin-bottom:14px">¿Qué servicio se aplicó?</p>
         <div style="display:flex;flex-direction:column;gap:8px">${filas}</div>
       `;
@@ -665,93 +746,64 @@
       `;
     }
 
-    function bindBtnProfesional(p) {
-      document.getElementById("btn-prof")?.addEventListener("click", () => {
-        card.innerHTML = htmlProfIdentidad();
-        document.getElementById("prof-cancelar")?.addEventListener("click", () => cargarYRenderizar());
-        document.getElementById("prof-continuar")?.addEventListener("click", async () => {
-          const errEl = document.getElementById("prof-error");
-          // Mismo match exacto que usan los conductores de Uber (no ilike
-          // difuso -- ese "código" es su identificador real) contra el
-          // WhatsApp ya normalizado, quitando un "57" duplicado al inicio.
-          let wa = (document.getElementById("prof-wa")?.value || "").replace(/\D/g, "");
-          while (wa.length > 10 && wa.startsWith("57")) wa = wa.slice(2);
-          if (wa.length < 7) {
-            if (errEl) { errEl.textContent = "Ingresa un WhatsApp válido."; errEl.style.display = "block"; }
-            return;
-          }
-          localStorage.setItem("ecdlg_profesional_wa", wa);
+    async function abrirServiciosProfesional(profesional, p) {
+      const { data: servicios } = await supabaseClient
+        .from("servicios_profesional")
+        .select("id, nombre, tarifa, descuento_pct, es_cortesia")
+        .eq("profesional_id", profesional.id)
+        .order("orden");
 
-          const { data: profesional } = await supabaseClient
-            .from("profesionales_publico")
-            .select("id, nombre, whatsapp")
-            .eq("whatsapp", wa)
-            .maybeSingle();
+      if (!servicios || !servicios.length) {
+        card.innerHTML = `
+          <div class="estado-ic estado-ic--no">✗</div>
+          <div class="estado-lbl estado-lbl--no">Sin servicios cargados</div>
+          <p class="error-msg" style="margin-top:8px">Este profesional aún no tiene servicios cargados en el Club.</p>
+        `;
+        return;
+      }
 
-          if (!profesional) {
-            if (errEl) { errEl.textContent = "Ese WhatsApp no está registrado como profesional del Club."; errEl.style.display = "block"; }
-            return;
-          }
+      card.innerHTML = htmlProfServicios(profesional.nombre, servicios);
+      document.querySelectorAll(".prof-serv-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const servicio = servicios.find(s => s.id === btn.dataset.id);
+          if (!servicio) return;
+          btn.disabled = true;
 
-          const { data: servicios } = await supabaseClient
-            .from("servicios_profesional")
-            .select("id, nombre, tarifa, descuento_pct, es_cortesia")
-            .eq("profesional_id", profesional.id)
-            .order("orden");
+          const pct = parseInt(servicio.descuento_pct) || 0;
+          const ahorro = servicio.es_cortesia
+            ? (servicio.tarifa || 0)
+            : Math.round((servicio.tarifa || 0) * pct / 100);
 
-          if (!servicios || !servicios.length) {
-            card.innerHTML = `
-              <div class="estado-ic estado-ic--no">✗</div>
-              <div class="estado-lbl estado-lbl--no">Sin servicios cargados</div>
-              <p class="error-msg" style="margin-top:8px">Este profesional aún no tiene servicios cargados en el Club.</p>
-            `;
-            return;
-          }
-
-          card.innerHTML = htmlProfServicios(profesional.nombre, servicios);
-          document.querySelectorAll(".prof-serv-btn").forEach(btn => {
-            btn.addEventListener("click", async () => {
-              const servicio = servicios.find(s => s.id === btn.dataset.id);
-              if (!servicio) return;
-              btn.disabled = true;
-
-              const pct = parseInt(servicio.descuento_pct) || 0;
-              const ahorro = servicio.es_cortesia
-                ? (servicio.tarifa || 0)
-                : Math.round((servicio.tarifa || 0) * pct / 100);
-
-              const { error } = await supabaseClient.from("servicios_aplicados").insert({
-                profesional_id: profesional.id,
-                servicio_id: servicio.id,
-                miembro_id: id,
-                nombre_servicio: servicio.nombre,
-                tarifa: servicio.tarifa,
-                descuento_pct: servicio.descuento_pct,
-                es_cortesia: !!servicio.es_cortesia,
-                ahorro,
-              });
-
-              if (error) {
-                card.innerHTML = htmlProfServicios(profesional.nombre, servicios);
-                document.querySelectorAll(".prof-serv-btn").forEach(b2 => b2.addEventListener("click", () => {}));
-                return;
-              }
-
-              card.innerHTML = htmlProfExito(ahorro);
-
-              if (p.whatsapp) {
-                fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    to: p.whatsapp,
-                    contentSid: CONTENT_SID_DESCUENTO_CONFIRMADO_PROFESIONAL,
-                    contentVariables: { "1": profesional.nombre, "2": servicio.nombre, "3": fmtCOPProf(ahorro) },
-                  }),
-                }).catch(() => {});
-              }
-            });
+          const { error } = await supabaseClient.from("servicios_aplicados").insert({
+            profesional_id: profesional.id,
+            servicio_id: servicio.id,
+            miembro_id: id,
+            nombre_servicio: servicio.nombre,
+            tarifa: servicio.tarifa,
+            descuento_pct: servicio.descuento_pct,
+            es_cortesia: !!servicio.es_cortesia,
+            ahorro,
           });
+
+          if (error) {
+            btn.disabled = false;
+            btn.textContent = "No se pudo registrar. Toca para intentarlo de nuevo.";
+            return;
+          }
+
+          card.innerHTML = htmlProfExito(ahorro);
+
+          if (p.whatsapp) {
+            fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/whatsapp-send-3", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                to: p.whatsapp,
+                contentSid: CONTENT_SID_DESCUENTO_CONFIRMADO_PROFESIONAL,
+                contentVariables: { "1": profesional.nombre, "2": servicio.nombre, "3": fmtCOPProf(ahorro) },
+              }),
+            }).catch(() => {});
+          }
         });
       });
     }
@@ -784,7 +836,7 @@
       // protegida y acá se está consultando la vista pública) -- se trae
       // aparte, igual que ya hace directorio.js.
       const { data: promos } = await supabaseClient
-        .from("promociones").select("id, tipo, descripcion, precio_normal, precio_descuento, ahorro_fijo, descuento_pct, es_cumpleanos, activa")
+        .from("promociones").select("*")
         .eq("aliado_id", aliadoId).eq("activa", true);
       data.promociones = promos || [];
       return data;
@@ -805,7 +857,7 @@
       const coincide = intereses.length === 0 || catsAliado.some(c => intereses.includes(c));
       if (!coincide) return null;
       const promo = (aliadoInfo.promociones || []).find(p => p.es_cumpleanos && p.activa);
-      return promo?.descripcion || null;
+      return promo || null;
     }
 
     async function cargarYRenderizar() {
@@ -823,7 +875,12 @@
           return;
         }
 
-        if (aliadoInfo) aliadoInfo.cortesiaCumple = calcularCortesiaCumple(data, aliadoInfo);
+        if (data.plan === "sin_plan") {
+          renderNo("La membresía de este miembro venció.");
+          return;
+        }
+
+        if (aliadoInfo) aliadoInfo.promoCumple = calcularCortesiaCumple(data, aliadoInfo);
 
         const limite = LIMITE_DESCUENTOS[data.plan] ?? 2;
         let usos = 0, sellosActuales = 0;

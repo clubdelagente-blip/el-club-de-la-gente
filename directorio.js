@@ -478,7 +478,7 @@ function badgePromo(p) {
   if (p.tipo === "2x1") return "2×1";
   if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `-${fmtCOP(p.ahorro_fijo)}` : "Descuento";
   if (p.tipo === "precio_especial") return p.precio_descuento != null ? fmtCOP(p.precio_descuento) : "Precio especial";
-  if (p.tipo === "regalo") return "🎁";
+  if (p.tipo === "regalo") return "Gratis";
   return "Promo";
 }
 function beneficioTexto(p) {
@@ -490,7 +490,7 @@ function beneficioTexto(p) {
   if (p.tipo === "2x1") return "Paga 1 y recibe 2.";
   if (p.tipo === "monto_fijo") return p.ahorro_fijo ? `Ahorras ${fmtCOP(p.ahorro_fijo)} fijo.` : "Descuento de monto fijo.";
   if (p.tipo === "precio_especial") return (p.precio_normal && p.precio_descuento) ? `Precio especial: ${fmtCOP(p.precio_descuento)} en vez de ${fmtCOP(p.precio_normal)}.` : "Precio especial para miembros.";
-  if (p.tipo === "regalo") return "Regalo o beneficio adicional para miembros.";
+  if (p.tipo === "regalo") return p.titulo ? `Gratis para miembros: ${p.titulo}.` : "Gratis para miembros del Club.";
   return "Beneficio especial para miembros del Club.";
 }
 function detallePromo(p) {
@@ -616,7 +616,7 @@ function promoCardHtml(p, al) {
               </div>
             </div>
             <h3 class="pm-titulo">${esc(p.titulo || "Promoción")}</h3>
-            <span class="pm-tipo">${p.tipo === "porcentaje" && p.pct_hasta ? `<span class="pm-tipo__pre">Hasta</span>` : ""}${esc(badgePromo(p))}${p.tipo === "porcentaje" ? `<span class="pm-tipo__dto">OFF</span>` : ""}</span>
+            <span class="pm-tipo"${p.tipo === "regalo" ? ' style="font-size:40px"' : ""}>${p.tipo === "porcentaje" && p.pct_hasta ? `<span class="pm-tipo__pre">Hasta</span>` : ""}${esc(badgePromo(p))}${p.tipo === "porcentaje" ? `<span class="pm-tipo__dto">OFF</span>` : ""}</span>
             ${vigenciaHtml(p)}
             ${minimoHtml(p)}
             <button type="button" class="pm-vermas" data-pm-vermas>Ver más ${ic("chevron-right")}</button>
