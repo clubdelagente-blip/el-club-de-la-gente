@@ -11,7 +11,7 @@ const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + lat * rad / 2)) * R;
 let V;
 
 export async function cargarVista(base) {
-  const r = await fetch(base + "vista.json?v=1");
+  const r = await fetch(base + "vista.json?v=2");
   if (!r.ok) throw new Error("vista " + r.status);
   V = await r.json();
   return V;
@@ -32,6 +32,21 @@ export function enFoto(lng, lat) {
   if (px < V.ancho * .015 || px > V.ancho * .985 || py < V.alto * .05 || py > V.alto * .985) return null;
   return aMapa(px, py);
 }
+/** Al revés: punto de la imagen (coordenada de MapLibre) -> [lng, lat] real, o null si es por fuera. */
+export function desdeFoto(lng, lat) {
+  const px = (lng + 180) / 360 * V.mundo - V.ox, py = (1 - Math.asinh(Math.tan(lat * rad)) / Math.PI) / 2 * V.mundo - V.oy;
+  if (px < 0 || py < 0 || px > V.ancho || py > V.alto) return null;
+  const u = px / V.ancho * 2 - 1, v = 1 - py / V.alto * 2, [A, B, , W] = V.P, k = Math.cos(V.lat0 * rad);
+  const a = [0, 1, 2, 3].map(i => A[i] - u * W[i]), b = [0, 1, 2, 3].map(i => B[i] - v * W[i]), det = a[0] * b[1] - a[1] * b[0];
+  let x = 0, y = 0, z = 0;
+  for (let i = 0; i < 40; i++) {
+    const p = -(a[2] * z + a[3]), q = -(b[2] * z + b[3]);
+    x = (p * b[1] - a[1] * q) / det; y = (a[0] * q - p * b[0]) / det;
+    const n = alto(x, y); if (Math.abs(n - z) < .02) break;
+    z += (n - z) * .7;
+  }
+  return [V.lng0 + x / (rad * R * k), (2 * Math.atan(Math.exp((y / k + mercY(V.lat0)) / R)) - Math.PI / 2) / rad];
+}
 export const bordes = () => { const a = aMapa(0, V.alto), b = aMapa(V.ancho, 0); return [a, b]; };
 export const recuadro = (x0, y0, x1, y1) => [aMapa(V.ancho * x0, V.alto * y1), aMapa(V.ancho * x1, V.alto * y0)];
 /** Zoom con el que la imagen llena la pantalla sin dejar bordes. */
@@ -47,8 +62,8 @@ export function estiloCine(base) {
     version: 8,
     glyphs: base + "letras/{fontstack}/{range}.pbf",
     sources: {
-      cine: { type: "raster", tiles: [base + "cine/{z}/{x}/{y}.webp?v=1"], tileSize: devicePixelRatio > 1.4 ? 128 : 256, minzoom: 2, maxzoom: 6, bounds: bordes().flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Copernicus Sentinel · SRTM. Casas y colores aproximados' },
-      nombres: { type: "geojson", data: base + "nombres.json?v=1" },
+      cine: { type: "raster", tiles: [base + "cine/{z}/{x}/{y}.webp?v=2"], tileSize: devicePixelRatio > 1.4 ? 128 : 256, minzoom: 2, maxzoom: 6, bounds: bordes().flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Copernicus Sentinel · SRTM. Casas y colores aproximados' },
+      nombres: { type: "geojson", data: base + "nombres.json?v=2" },
     },
     layers: [
       { id: "fondo", type: "background", paint: { "background-color": "#0B1410" } },

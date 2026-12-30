@@ -6,7 +6,7 @@
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=2";
+import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=3";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -63,7 +63,7 @@ function pintarLista() {
     const sub = [m != null ? lejos(m) : "", a.hoy ? `${badgePromo(a.hoy)} hoy` : a.cats[0]].filter(Boolean).join(" · ");
     return `<button type="button" class="mp-item" data-a="${esc(a.id)}">${logo(a)}<span><b>${esc(a.nombre)}</b><small class="${a.hoy ? "hoy" : ""}">${esc(sub)}</small></span></button>`;
   };
-  $("#mp-lista").innerHTML = en.map(item).join("") + (lej.length ? `<h2>Fuera del casco urbano</h2><p>No alcanzan a salir en el mapa. Ábrelos para ver cómo llegar.</p>${lej.map(item).join("")}` : "") + (sin.length ? `<h2>Sin punto en el mapa</h2><p>Escríbeles para saber cómo atienden.</p>${sin.map(item).join("")}` : "");
+  $("#mp-lista").innerHTML = en.map(item).join("") + (lej.length ? `<h2>Por fuera de la imagen</h2><p>No alcanzan a salir en el mapa. Ábrelos para ver cómo llegar.</p>${lej.map(item).join("")}` : "") + (sin.length ? `<h2>Sin punto en el mapa</h2><p>Escríbeles para saber cómo atienden.</p>${sin.map(item).join("")}` : "");
   $("#mp-cuenta").textContent = !v.length ? "Ningún aliado con ese filtro" : en.length === v.length ? `${v.length} ${v.length === 1 ? "aliado" : "aliados"}` : `${en.length} en el mapa y ${v.length - en.length} ${lej.length ? "por fuera" : "sin punto"}`;
 }
 function pintarFicha(a) {
@@ -160,7 +160,7 @@ function ajustar() {
 }
 const SIN = { top: 0, bottom: 0, left: 0, right: 0 }, ACERCA = 6.2;
 // La ciudad completa, llenando la pantalla
-const general = () => ({ center: new maplibregl.LngLatBounds(recuadro(...(movil() ? [.38, 0, .92, 1] : [0, 0, 1, 1]))).getCenter(), zoom: zoomLleno(caja.clientWidth, caja.clientHeight) + .02, padding: SIN });
+const general = () => ({ center: new maplibregl.LngLatBounds(recuadro(...(movil() ? [.587, 0, .947, 1] : [.29, 0, 1, 1]))).getCenter(), zoom: zoomLleno(caja.clientWidth, caja.clientHeight) + .02, padding: SIN });
 const todoFusa = (ms = 2000) => mover(general(), ms);
 function encuadrar(l, ms = 1400) {
   l = l.filter(a => a.p);

@@ -289,8 +289,11 @@ w=bpy.data.worlds.new('w');sc.world=w;w.use_nodes=True;bg=w.node_tree.nodes['Bac
 CAM=dict(pos=(-420,-3900,2250),mira=(-420,-330,0),hfov=54,asp=1.5)
 c=bpy.data.cameras.new('c');c.angle=math.radians(CAM['hfov']);c.clip_end=60000;c.clip_start=10;o=bpy.data.objects.new('c',c);o.location=CAM['pos'];o.rotation_euler=(mathutils.Vector(CAM['mira'])-o.location).to_track_quat('-Z','Y').to_euler();col.objects.link(o);sc.camera=o
 sc.render.engine='CYCLES';cy=sc.cycles;cy.device='CPU';cy.samples=MU;cy.use_adaptive_sampling=True;cy.adaptive_threshold=.05;cy.max_bounces=3;cy.diffuse_bounces=2;cy.glossy_bounces=1;cy.transmission_bounces=0;cy.use_denoising=True;cy.denoiser='OPENIMAGEDENOISE';cy.caustics_reflective=False;cy.sample_clamp_indirect=4
-sc.render.resolution_x=AN;sc.render.resolution_y=round(AN/CAM['asp']);sc.render.use_persistent_data=False;sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=.35
+# OESTE=1: misma cámara con medio ancho más hacia el occidente; AN sigue siendo el ancho de la imagen original
+OE=bool(__import__('os').environ.get('OESTE'));AL=round(AN/CAM['asp'])
+if OE:c.angle=2*math.atan(1.5*math.tan(math.radians(CAM['hfov'])/2));AN=round(AN*1.5);c.shift_x=-1/6
+sc.render.resolution_x=AN;sc.render.resolution_y=AL;sc.render.use_persistent_data=False;sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=.35
 if REC:sc.render.use_border=True;sc.render.use_crop_to_border=True;sc.render.border_min_x,sc.render.border_max_x,sc.render.border_min_y,sc.render.border_max_y=REC
-bpy.context.view_layer.update();Pm=o.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(),x=AN,y=round(AN/CAM['asp']))@o.matrix_world.inverted();json.dump({'P':[list(r) for r in Pm],'asp':CAM['asp'],'pos':CAM['pos']},open('cam.json','w'))
+bpy.context.view_layer.update();Pm=o.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(),x=AN,y=AL)@o.matrix_world.inverted();json.dump({'P':[list(r) for r in Pm],'asp':CAM['asp'],'pos':CAM['pos']},open('cam_oeste.json' if OE else 'cam.json','w'))
 sc.view_layers[0].use_pass_z=True;sc.use_nodes=True;tt=sc.node_tree;rl=tt.nodes.new('CompositorNodeRLayers');fo=tt.nodes.new('CompositorNodeOutputFile');fo.base_path=SAL[:-4]+'_z';fo.format.file_format='OPEN_EXR';fo.format.color_depth='32';fo.file_slots[0].path='z';tt.links.new(rl.outputs['Depth'],fo.inputs[0]);cp_=tt.nodes.new('CompositorNodeComposite');tt.links.new(rl.outputs['Image'],cp_.inputs[0])
 sc.render.image_settings.color_depth='16';sc.render.image_settings.file_format='PNG';sc.render.filepath=SAL;bpy.ops.render.render(write_still=True);print('listo',round(time.time()-T0))
