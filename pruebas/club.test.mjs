@@ -372,19 +372,29 @@ test("barra de abajo: el centro abre el mapa y la ClubCard sigue a la mano", asy
   await cerrar(v);
 });
 
+const PLAZA = [27.684, 17.438];
 test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   const v = await abrir({}, (p) => {
     if (p.nombre === "aliados_publico") return [
       { id: "a1", nombre: "Con <b>local", categoria: "Salud", whatsapp: "3110000000" },
       { id: "a2", nombre: "Desde casa", categoria: "Moda" },
+      { id: "a3", nombre: "En la vereda", categoria: "Moda" },
     ];
-    if (p.nombre === "aliados_mapa") return [{ aliado_id: "a1", lat: 4.3414, lng: -74.3621 }];
+    if (p.nombre === "aliados_mapa") return [{ aliado_id: "a1", lat: 4.3414, lng: -74.3621 }, { aliado_id: "a3", lat: 4.26, lng: -74.5 }];
     if (p.nombre === "promociones") return [{ id: "x", aliado_id: "a1", tipo: "porcentaje", descuento_pct: 20, titulo: "Gafas", activa: true }];
   });
   const g = v.pagina;
   await g.goto(U + "Mapa.html");
   await g.waitForSelector(".mp-item");
-  assert.equal(await g.locator("#mp-cuenta").textContent(), "1 en el mapa y 1 sin punto");
+  assert.equal(await g.locator("#mp-cuenta").textContent(), "1 en el mapa y 2 por fuera");
+  await g.waitForSelector(".pin");
+  assert.equal(await g.locator(".pin").count(), 1);
+  // La cuenta de la foto: esquina de la Plaza Mayor, medida en la imagen
+  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=1"); return m.enFoto(-74.36196, 4.34376); });
+  assert.ok(d && Math.abs(d[0] - PLAZA[0]) < .3 && Math.abs(d[1] - PLAZA[1]) < .3, String(d));
+  await g.locator('[data-a="a3"]').dispatchEvent("click");
+  assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.26,-74.5"));
+  await g.locator("#mp-cerrar").click();
   await g.locator('[data-a="a1"]').click();
   assert.equal(await g.locator("#mp-ficha h2").textContent(), "Con <b>local");
   assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.3414,-74.3621"));

@@ -1,17 +1,17 @@
 /* ============================================================
    EL CLUB DE LA GENTE — Mapa de aliados
-   El mapa vive en /mapa (calles de OpenStreetMap y veredas del DANE ya
-   recortadas; se rehace con mapa/fuente/generar.py). No llama a ningún
-   servicio de mapas de afuera.
+   El fondo es una imagen 3D de Fusagasugá (ver mapa-cine.js). No llama a
+   ningún servicio de mapas de afuera.
    Un aliado sale en el mapa solo si en Admin le pusieron el pin. Los demás
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { estilo, MUNICIPIO, ponerTechos } from "./mapa-dibujo.js?v=2";
+import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=1";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MUNICIPIO = [[-74.5486, 4.2267], [-74.2756, 4.4231]];
 const movil = () => innerWidth <= 1000;
 
 let ALIADOS = [], filtro = "", elegido = null, yo = null, map = null, marcas = new Map(), puntoYo = null;
@@ -34,8 +34,11 @@ function preparar({ aliados, promos }) {
     const suyas = promos.filter(p => p.aliado_id === a.id && !promoVencida(p)).sort((x, y) => estadoPromo(y).hoy - estadoPromo(x).hoy);
     return { ...a, promos: suyas, hoy: suyas.find(p => estadoPromo(p).hoy), enMapa: Number.isFinite(a.lat) && Number.isFinite(a.lng), cats: (a.categoria || "").split(",").map(s => s.trim()).filter(Boolean) };
   });
+  ALIADOS.forEach(a => { try { a.p = a.enMapa ? enFoto(a.lng, a.lat) : null; } catch { a.p = null; } });
 }
 const visibles = () => ALIADOS.filter(a => !filtro || (filtro === "hoy" ? a.hoy : a.cats.includes(filtro)));
+
+const enVista = () => visibles().filter(a => a.p);
 
 /* ---------- Distancia ---------- */
 function metros(a) {
@@ -53,15 +56,15 @@ function pintarFiltros() {
   $("#mp-filtros").innerHTML = l.map(([v, t]) => `<button type="button" data-f="${esc(v)}" aria-pressed="${v === filtro}">${esc(t)}</button>`).join("");
 }
 function pintarLista() {
-  const v = visibles(), en = v.filter(a => a.enMapa), sin = v.filter(a => !a.enMapa);
-  if (yo) en.sort((a, b) => metros(a) - metros(b));
+  const v = visibles(), en = v.filter(a => a.p), lej = v.filter(a => a.enMapa && !a.p), sin = v.filter(a => !a.enMapa);
+  if (yo) [en, lej].forEach(l => l.sort((a, b) => metros(a) - metros(b)));
   const item = (a) => {
     const m = metros(a);
     const sub = [m != null ? lejos(m) : "", a.hoy ? `${badgePromo(a.hoy)} hoy` : a.cats[0]].filter(Boolean).join(" · ");
     return `<button type="button" class="mp-item" data-a="${esc(a.id)}">${logo(a)}<span><b>${esc(a.nombre)}</b><small class="${a.hoy ? "hoy" : ""}">${esc(sub)}</small></span></button>`;
   };
-  $("#mp-lista").innerHTML = en.map(item).join("") + (sin.length ? `<h2>Sin punto en el mapa</h2><p>Escríbeles para saber cómo atienden.</p>${sin.map(item).join("")}` : "");
-  $("#mp-cuenta").textContent = !v.length ? "Ningún aliado con ese filtro" : en.length === v.length ? `${v.length} ${v.length === 1 ? "aliado" : "aliados"}` : `${en.length} en el mapa y ${sin.length} sin punto`;
+  $("#mp-lista").innerHTML = en.map(item).join("") + (lej.length ? `<h2>Fuera del casco urbano</h2><p>No alcanzan a salir en el mapa. Ábrelos para ver cómo llegar.</p>${lej.map(item).join("")}` : "") + (sin.length ? `<h2>Sin punto en el mapa</h2><p>Escríbeles para saber cómo atienden.</p>${sin.map(item).join("")}` : "");
+  $("#mp-cuenta").textContent = !v.length ? "Ningún aliado con ese filtro" : en.length === v.length ? `${v.length} ${v.length === 1 ? "aliado" : "aliados"}` : `${en.length} en el mapa y ${v.length - en.length} ${lej.length ? "por fuera" : "sin punto"}`;
 }
 function pintarFicha(a) {
   const f = $("#mp-ficha");
@@ -84,7 +87,7 @@ function pintarFicha(a) {
 function elegir(id, { volar = true } = {}) {
   elegido = ALIADOS.find(a => a.id === id) || null;
   pintarFicha(elegido);
-  if (elegido?.enMapa && map && volar) mover({ center: [elegido.lng, elegido.lat], zoom: Math.max(map.getZoom(), 17), pitch: 62, padding: margen() }, 1500);
+  if (elegido?.p && map && volar) mover({ center: elegido.p, zoom: Math.max(map.getZoom(), 5.2), padding: margen() }, 1500);
   pintarPines();
   if (elegido) $("#mp-cerrar").focus({ preventScroll: true });
 }
@@ -95,14 +98,14 @@ function aviso(t) { const e = $("#mp-aviso"); e.textContent = t; e.classList.add
 // Los que se montarían uno sobre otro se juntan en un círculo con el número.
 function pintarPines() {
   if (!map) return;
-  let grupos = visibles().filter(a => a.enMapa).map(a => ({ ...map.project([a.lng, a.lat]), l: [a] }));
+  let grupos = enVista().map(a => ({ ...map.project(a.p), l: [a] }));
   // Se junta el par más cercano, una y otra vez, hasta que ninguno se tape.
   // De muy cerca ya no se juntan: así se ven los que comparten edificio.
-  while (map.getZoom() < 18.4) {
-    let par = null, min = 62;
+  while (map.getZoom() < ACERCA - .05) {
+    let par = null, min = 76;
     grupos.forEach((g, i) => grupos.slice(i + 1).forEach(h => {
       if (g.l[0] === elegido || h.l[0] === elegido) return;
-      const d = Math.hypot(g.x - h.x, g.y - h.y);
+      const d = Math.hypot((g.x - h.x) / 1.35, g.y - h.y); // más ancho que alto, por los nombres
       if (d < min) { min = d; par = [g, h]; }
     }));
     if (!par) break;
@@ -122,7 +125,7 @@ function pintarPines() {
         b.className = `pin brota${a.hoy ? " hoy" : ""}`;
         b.setAttribute("aria-label", a.nombre + (a.hoy ? `, ${badgePromo(a.hoy)} hoy` : ""));
         const pct = a.hoy && /\d/.test(badgePromo(a.hoy)) ? badgePromo(a.hoy) : "";
-        b.innerHTML = `<i></i><span class="pin__c">${logo(a).replace(' loading="lazy"', "")}</span>${pct ? `<span class="pin__p">${esc(pct)}</span>` : ""}<span class="pin__n">${esc(a.nombre)}</span>`;
+        b.innerHTML = `<i></i><span class="pin__n">${esc(a.nombre)}</span><span class="pin__c">${logo(a).replace(' loading="lazy"', "")}</span>${pct ? `<span class="pin__p">${esc(pct)}</span>` : ""}`;
         b.onclick = (e) => { e.stopPropagation(); elegir(a.id); };
       } else {
         b.className = "grupo brota";
@@ -131,8 +134,8 @@ function pintarPines() {
         b.onclick = (e) => { e.stopPropagation(); encuadrar(g.l); };
       }
       caja.append(b);
-      const c = uno ? [a.lng, a.lat] : [0, 1].map(i => g.l.reduce((s, x) => s + (i ? x.lat : x.lng), 0) / g.l.length);
-      m = new maplibregl.Marker({ element: caja, anchor: "bottom", opacityWhenCovered: "1" }).setLngLat(c).addTo(map);
+      const c = [0, 1].map(i => g.l.reduce((s, x) => s + x.p[i], 0) / g.l.length);
+      m = new maplibregl.Marker({ element: caja, anchor: "bottom" }).setLngLat(c).addTo(map);
       marcas.set(k, m);
     }
     m.getElement().style.zIndex = a === elegido ? 5000 : Math.max(1, Math.round(g.y)); // el de adelante tapa al de atrás
@@ -146,41 +149,41 @@ const margen = () => movil()
   ? { top: 90, bottom: elegido ? Math.min(innerHeight * .55, 400) : 210, left: 10, right: 10 }
   : { top: 80, bottom: 30, left: 400, right: 30 };
 const mover = (o, ms) => QUIETO ? map.jumpTo(o) : map.flyTo({ ...o, duration: ms, essential: true });
-function todoFusa(ms = 2200) {
-  const c = map.cameraForBounds(MUNICIPIO, { padding: { ...margen(), ...(movil() ? { left: 16, right: 16 } : { left: 440, right: 160 }) } });
-  mover({ center: c.center, zoom: c.zoom, pitch: 42, bearing: -8, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
-}
+const SIN = { top: 0, bottom: 0, left: 0, right: 0 }, ACERCA = 6.2;
+// La ciudad completa, llenando la pantalla
+const general = () => ({ center: new maplibregl.LngLatBounds(recuadro(...(movil() ? [.38, 0, .92, 1] : [0, 0, 1, 1]))).getCenter(), zoom: zoomLleno(innerWidth, innerHeight) + .02, padding: SIN });
+const todoFusa = (ms = 2000) => mover(general(), ms);
 function encuadrar(l, ms = 1400) {
+  l = l.filter(a => a.p);
   if (!l.length) return;
-  const b = new maplibregl.LngLatBounds();
-  l.forEach(a => b.extend([a.lng, a.lat]));
-  const p = margen();
-  const c = map.cameraForBounds(b, { padding: { top: p.top + 70, bottom: p.bottom + 20, left: p.left + 40, right: p.right + 40 }, maxZoom: 18.5, bearing: -18 });
-  mover({ center: c.center, zoom: Math.min(c.zoom, 18.5), pitch: 58, bearing: -18, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
+  const b = new maplibregl.LngLatBounds(), p = margen();
+  l.forEach(a => b.extend(a.p));
+  const c = map.cameraForBounds(b, { padding: { top: p.top + 110, bottom: p.bottom + 20, left: p.left + 60, right: p.right + 60 }, maxZoom: l.length > 1 ? ACERCA : 5.2 });
+  mover({ center: c.center, zoom: Math.max(c.zoom, map.getMinZoom()), padding: SIN }, ms);
 }
 
 /* ---------- Dibujo del mapa ---------- */
 function crearMapa() {
   const base = window.MAPA_BASE || new URL("mapa/", location.href).href;
+  const minimo = () => zoomLleno(innerWidth, innerHeight);
   map = new maplibregl.Map({
-    container: "mapa", style: estilo(base), bounds: MUNICIPIO, fitBoundsOptions: { padding: { ...margen(), ...(movil() ? { left: 16, right: 16 } : { left: 440, right: 160 }) } }, pitch: 42, bearing: -8,
-    minZoom: 9.4, maxZoom: 19, maxPitch: 72, maxBounds: [[-74.98, 3.76], [-73.82, 4.89]], attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2),
+    container: "mapa", style: estiloCine(base), ...general(), minZoom: minimo(), maxZoom: ACERCA, maxBounds: bordes(), renderWorldCopies: false,
+    dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2),
     locale: { "AttributionControl.ToggleAttribution": "Mostrar fuentes", "Map.Title": "Mapa" },
   });
+  map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
   map.addControl(new maplibregl.AttributionControl({ compact: true }), movil() ? "top-right" : "bottom-right");
   window.__mapa = map;
-  map.on("style.load", () => ponerTechos(map));
+  map.on("resize", () => map.setMinZoom(minimo()));
   map.on("moveend", pintarPines);
-  // El relieve llega después que los pines: en cada cuadro se vuelven a apoyar en el suelo.
-  map.on("render", () => [...marcas.values(), puntoYo].forEach(m => m && m.setLngLat(m.getLngLat())));
   let toque = false;
   ["mousedown", "touchstart", "wheel"].forEach(e => map.on(e, () => { toque = true; }));
   map.on("click", () => { if (elegido) elegir(null); });
   map.once("load", () => {
     pintarPines();
     document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
-    // La entrada: primero todo el municipio, luego baja hasta los aliados.
-    setTimeout(() => { if (!toque && !elegido) encuadrar(visibles().filter(a => a.enMapa), 3800); }, QUIETO ? 0 : 1300);
+    // La entrada: primero toda la ciudad, luego baja hasta los aliados.
+    setTimeout(() => { if (!toque && !elegido) encuadrar(enVista(), 3600); }, QUIETO ? 0 : 1600);
   });
 }
 
@@ -196,8 +199,9 @@ function cerca() {
     pintarLista();
     if (map) {
       if (!puntoYo) { const e = document.createElement("div"); e.className = "yo"; puntoYo = new maplibregl.Marker({ element: e }); }
-      puntoYo.setLngLat(p).addTo(map);
-      encuadrar([{ lng: p[0], lat: p[1] }, ...visibles().filter(a => a.enMapa).sort((a, b) => metros(a) - metros(b)).slice(0, 3)]);
+      const f = enFoto(...p);
+      if (f) { puntoYo.setLngLat(f).addTo(map); encuadrar([{ p: f }, ...enVista().sort((a, b) => metros(a) - metros(b)).slice(0, 3)]); }
+      else puntoYo.remove();
     }
     $("#mp-lista").scrollTo(0, 0);
     aviso("Listo: primero los que tienes más cerca.");
@@ -210,7 +214,7 @@ $("#mp-filtros").addEventListener("click", (e) => {
   filtro = b.dataset.f;
   document.querySelectorAll("#mp-filtros button").forEach(x => x.setAttribute("aria-pressed", x === b));
   elegir(null); pintarLista();
-  if (map) encuadrar(visibles().filter(a => a.enMapa));
+  if (map) encuadrar(enVista());
 });
 $("#mp-lista").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) elegir(b.dataset.a); });
 $("#mp-ficha").addEventListener("click", (e) => { if (e.target.closest("#mp-cerrar")) elegir(null); });
@@ -219,14 +223,17 @@ $("#mp-todo").addEventListener("click", () => { if (map) { elegir(null); todoFus
 addEventListener("keydown", (e) => { if (e.key === "Escape" && elegido) elegir(null); });
 
 /* ---------- Arranque ---------- */
+const vista = cargarVista(window.MAPA_BASE || new URL("mapa/", location.href).href).catch((e) => { console.error("mapa:", e); return null; });
 try {
-  preparar(await cargar());
+  const datos = await cargar();
+  await vista;
+  preparar(datos);
   pintarFiltros(); pintarLista();
 } catch (e) {
   console.error("mapa:", e);
   $("#mp-cuenta").textContent = "No pudimos cargar los aliados. Revisa tu conexión y vuelve a entrar.";
 }
-try { crearMapa(); } catch (e) {
+try { if (!(await vista)) throw new Error("sin imagen"); crearMapa(); } catch (e) {
   console.error("mapa:", e);
   map = null;
   $(".mp-ctrl").hidden = true;
