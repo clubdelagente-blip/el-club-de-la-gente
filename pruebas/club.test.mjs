@@ -352,3 +352,24 @@ test("las páginas públicas tienen descripción para Google y WhatsApp", async 
     for (const m of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"']) assert.equal(s.split(m).length, 2, `${h}: ${m}`);
   }
 });
+
+test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
+  const v = await abrir({}, (p) => {
+    if (p.nombre === "aliados_publico") return [
+      { id: "a1", nombre: "Con <b>local", categoria: "Salud", whatsapp: "3110000000", lat: 4.3414, lng: -74.3621 },
+      { id: "a2", nombre: "Desde casa", categoria: "Moda", lat: null, lng: null },
+    ];
+    if (p.nombre === "promociones") return [{ id: "x", aliado_id: "a1", tipo: "porcentaje", descuento_pct: 20, titulo: "Gafas", activa: true }];
+  });
+  const g = v.pagina;
+  await g.goto(U + "Mapa.html");
+  await g.waitForSelector(".mp-item");
+  assert.equal(await g.locator("#mp-cuenta").textContent(), "1 en el mapa y 1 sin local");
+  await g.locator('[data-a="a1"]').click();
+  assert.equal(await g.locator("#mp-ficha h2").textContent(), "Con <b>local");
+  assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.3414,-74.3621"));
+  await g.locator("#mp-cerrar").click();
+  await g.locator('[data-a="a2"]').dispatchEvent("click");
+  assert.ok(!(await g.locator("#mp-ficha").innerHTML()).includes("google.com/maps"));
+  await cerrar(v);
+});

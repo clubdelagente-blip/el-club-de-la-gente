@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <script src="https://js.sentry-cdn.com/c008db963bd16390827cbba643292144.min.js" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-K062DHDKP"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-K062DHDKP');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>El Club de la Gente — Mapa de aliados</title>
+  <meta name="description" content="Encuentra en el mapa de Fusagasugá los negocios aliados de El Club de la Gente, mira qué descuento tienen hoy y cómo llegar.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="El Club de la Gente">
+  <meta property="og:title" content="Mapa de aliados en Fusagasugá">
+  <meta property="og:description" content="Encuentra en el mapa de Fusagasugá los negocios aliados de El Club de la Gente, mira qué descuento tienen hoy y cómo llegar.">
+  <meta property="og:image" content="https://elclubdelagente.com/icon-club.png">
+  <meta property="og:locale" content="es_CO">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-club.png?v=2" type="image/png">
+  <link rel="apple-touch-icon" href="icon-club.png?v=2">
+  <meta name="theme-color" content="#0A4F2A">
+  <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="El Club">
+  <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="app-ui.css?v=10">
+  <link rel="stylesheet" href="vendor/maplibre-gl-4.7.1.css">
+  <link rel="stylesheet" href="mapa.css?v=1">
+</head>
+<body class="app con-barra mapa">
+  <div id="mapa" role="region" aria-label="Mapa de Fusagasugá con los aliados del Club"></div>
+
+  <header class="mp-top">
+    <a class="mp-logo" href="Directorio.html" aria-label="Volver a la lista de aliados"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><img src="logo-club-sm.webp" alt="El Club de la Gente"></a>
+    <div class="mp-filtros" id="mp-filtros" role="group" aria-label="Filtrar aliados"></div>
+  </header>
+
+  <div class="mp-ctrl">
+    <button type="button" id="mp-cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 19-9-9 19-2-8-8-2z"/></svg><span>Cerca de mí</span></button>
+    <button type="button" id="mp-todo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.1 5.6 5.6-2.8a.9.9 0 0 1 1.3.8v12.8a1 1 0 0 1-.6.9l-4.5 2.3a2 2 0 0 1-1.8 0l-4.2-2.2a2 2 0 0 0-1.8 0l-3.8 1.8a.9.9 0 0 1-1.3-.8V5.6a1 1 0 0 1 .6-.9l4.5-2.3a2 2 0 0 1 1.8 0zM15 5.8v15M9 3.2v15"/></svg><span>Todo Fusa</span></button>
+  </div>
+
+  <section class="mp-panel" id="mp-panel" aria-label="Aliados">
+    <div class="mp-cab"><h1>Mapa de aliados</h1><p id="mp-cuenta" aria-live="polite">Cargando…</p></div>
+    <div class="mp-lista" id="mp-lista"></div>
+    <article class="mp-ficha" id="mp-ficha" hidden></article>
+  </section>
+  <div class="mp-aviso" id="mp-aviso" role="status"></div>
+
+  <nav class="barra-app" style="--i:1" aria-label="Navegación principal">
+    <a class="barra-app__item" data-pestana="inicio" href="Perfil.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>Inicio</span></a>
+    <a class="barra-app__item is-on" data-pestana="aliados" href="Directorio.html"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-store" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"></path><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"></path><path d="M2 7h20"></path><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"></path></svg><span>Aliados</span></a>
+    <a class="barra-app__item barra-app__card" data-pestana="clubcard" href="Perfil.html?panel=clubcard"><span class="barra-app__sello"></span><span>ClubCard</span></a>
+    <a class="barra-app__item" data-pestana="tienda" href="Perfil.html?panel=tienda"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shopping-bag" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg><span>Tienda</span></a>
+    <a class="barra-app__item" data-pestana="perfil" href="Perfil.html?panel=perfil"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg><span>Perfil</span></a>
+  </nav>
+
+  <script src="vendor/maplibre-gl-4.7.1.js"></script>
+  <script type="module" src="mapa.js?v=1"></script>
+</body>
+</html>
