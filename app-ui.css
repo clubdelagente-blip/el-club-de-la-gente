@@ -551,7 +551,10 @@ html body.app { overflow-x: clip; }
 .app .seg-block.is-active { animation: seg-desliza .5s var(--sale); }
 @keyframes seg-desliza { from { transform: translateX(70px); opacity: 0; } }
 .app .seg-block__title { font-size: 15px; letter-spacing: 0; text-transform: none; }
-.app .seg-q__label { font: 700 24px/1.2 var(--display); letter-spacing: -.02em; }
+.app .seg-q__label { font: 700 20px/1.3 var(--display); letter-spacing: -.01em; }
+/* La autorización de datos es un texto legal largo: se lee como párrafo */
+.app .seg-q[data-autorizacion] .seg-q__label { font: 500 15px/1.55 var(--cuerpo); letter-spacing: 0; }
+.app .seg-q[data-autorizacion] .seg-q__hint { display: block; margin: 8px 0 0; font-size: 14px; }
 .app .seg-q__hint { font: 500 15px var(--cuerpo); color: var(--tinta-60); letter-spacing: 0; }
 .app .seg-opt { font-size: 16px; font-weight: 600; padding: 14px 18px; border-radius: 16px; background: #fff; border-color: transparent; box-shadow: 0 1px 2px rgba(27, 33, 30, .07); }
 .app .seg-opt.is-on { background: var(--verde); transform: none; }
