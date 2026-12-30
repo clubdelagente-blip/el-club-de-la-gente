@@ -352,3 +352,59 @@ test("las páginas públicas tienen descripción para Google y WhatsApp", async 
     for (const m of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"']) assert.equal(s.split(m).length, 2, `${h}: ${m}`);
   }
 });
+
+test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
+  const v = await abrir({}, (p) => {
+    if (p.nombre === "aliados_publico") return [
+      { id: "a1", nombre: "Con <b>local", categoria: "Salud", whatsapp: "3110000000" },
+      { id: "a2", nombre: "Desde casa", categoria: "Moda" },
+    ];
+    if (p.nombre === "aliados_mapa") return [{ aliado_id: "a1", lat: 4.3414, lng: -74.3621 }];
+    if (p.nombre === "promociones") return [{ id: "x", aliado_id: "a1", tipo: "porcentaje", descuento_pct: 20, titulo: "Gafas", activa: true }];
+  });
+  const g = v.pagina;
+  await g.goto(U + "Mapa.html");
+  await g.waitForSelector(".mp-item");
+  assert.equal(await g.locator("#mp-cuenta").textContent(), "1 en el mapa y 1 sin punto");
+  await g.locator('[data-a="a1"]').click();
+  assert.equal(await g.locator("#mp-ficha h2").textContent(), "Con <b>local");
+  assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.3414,-74.3621"));
+  await g.locator("#mp-cerrar").click();
+  await g.locator('[data-a="a2"]').dispatchEvent("click");
+  assert.ok(!(await g.locator("#mp-ficha").innerHTML()).includes("google.com/maps"));
+  await cerrar(v);
+});
+
+test("Admin: ubicar aliados guarda el punto, pasa al siguiente y marca los que no tienen local", async () => {
+  const v = await abrir({ entrarComo: MIEMBRO }, (p) => {
+    if (p.nombre === "perfiles") return [{ ...perfil, rol: "admin" }];
+    if (p.nombre === "aliados") return [
+      { id: "a1", nombre: "Alfa <i>", activo: true, direccion: "Cra 7" }, { id: "a2", nombre: "Beta", activo: true },
+      { id: "a3", nombre: "Apagado", activo: false }, { id: "a4", nombre: "Otro negocio", activo: true, contaclub_standalone: true },
+    ];
+  });
+  const g = v.pagina;
+  await g.goto(U + "Admin.html");
+  await g.waitForTimeout(1200);
+  await g.locator('.ad-link[data-panel="aliados"]').first().dispatchEvent("click");
+  await g.locator('#p-aliados .ad-toolbar [data-ubicar]').click();
+  await g.waitForFunction(() => window.__ubMapa);
+  assert.equal(await g.locator("#ub-lista button").count(), 2);
+  assert.ok((await g.locator("#ub-cuenta").textContent()).includes("Faltan 2 de 2"));
+  await g.locator("#ub-ok").click();
+  assert.match(await g.locator("#ub-msg").textContent(), /Acércate/);
+  await g.locator("#ub-txt").fill("https://www.google.com/maps/place/X/@4.30,-74.30,17z/data=!3d4.341493!4d-74.362178");
+  await g.locator("#ub-ir").click();
+  if (process.env.CAPTURA) { await g.waitForTimeout(2500); await g.screenshot({ path: process.env.CAPTURA + "ub.png" }); await g.setViewportSize({ width: 1280, height: 800 }); await g.waitForTimeout(1500); await g.screenshot({ path: process.env.CAPTURA + "ub2.png" }); }
+  await g.locator("#ub-ok").click();
+  const guardados = () => v.pedidos.filter((p) => p.nombre === "aliados_ubicacion");
+  await esperar(() => guardados().length === 1, "guardar el punto");
+  const u1 = guardados()[0];
+  assert.deepEqual([u1.datos.aliado_id, u1.datos.lat, u1.datos.lng, u1.datos.sin_local], ["a1", 4.341493, -74.362178, false]);
+  await g.waitForFunction(() => /Falta 1/.test(document.querySelector("#ub-cuenta").textContent));
+  await g.locator("#ub-sin").click();
+  await esperar(() => guardados().length === 2, "marcar sin local");
+  const u2 = guardados()[1];
+  assert.deepEqual([u2.datos.aliado_id, u2.datos.lat, u2.datos.sin_local], ["a2", null, true]);
+  await cerrar(v);
+});

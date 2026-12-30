@@ -10,7 +10,7 @@
   <link rel="preload" href="fuentes/bricolage-club.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fuentes/figtree-club.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=146">
-  <link rel="stylesheet" href="admin.css?v=24">
+  <link rel="stylesheet" href="admin.css?v=25">
   <link rel="stylesheet" href="promo-tarjeta.css?v=1">
   <link rel="stylesheet" href="vendor/cropper-1.6.2.min.css">
   <script src="vendor/cropper-1.6.2.min.js"></script>
@@ -1500,6 +1500,7 @@ function abrirMenuAliado(btn){
   const m=document.createElement('div');m.id='menu-fila';m.className='menu-fila';
   m.innerHTML=`
     <button data-tog-aliado="${a.id}" data-activo="${a.activo}">${ic(a.activo?'eye-off':'eye')} ${a.activo?'Desactivar en el Directorio':'Activar en el Directorio'}</button>
+    <button data-ubicar="${a.id}">${ic('map-pin')} Ubicar en el mapa</button>
     <button data-dest-aliado="${a.id}" data-dest="${a.destacado}">${ic('star')} ${a.destacado?'Quitar de la portada':'Mostrar en la portada'}</button>
     ${wa?`<button data-ir-agente="${wa}">${ic('message-circle')} Escribir al ${esc(a.whatsapp)}</button>`:''}
     <button data-ver-aliado="${a.id}" ${a.user_id?'':'disabled'}>${ic('monitor')} ${a.user_id?'Ver su panel':'Sin cuenta de acceso (créala en Editar)'}</button>
@@ -1517,6 +1518,8 @@ document.addEventListener('click',(e)=>{
   const b=e.target.closest('[data-menu-aliado]'),abierto=document.getElementById('menu-fila');
   if(b){const mismo=abierto?.dataset.de===b.dataset.menuAliado;abrirMenuAliado(b);const m=document.getElementById('menu-fila');if(mismo)cerrarMenuFila();else if(m)m.dataset.de=b.dataset.menuAliado;return;}
   if(abierto&&!e.target.closest('#menu-fila [disabled]'))setTimeout(cerrarMenuFila);
+  const u=e.target.closest('[data-ubicar]');
+  if(u)import('./ubicar-aliados.js?v=1').then(m=>m.abrirUbicador(supabase,_aliados,u.dataset.ubicar)).catch(err=>{console.error('ubicar:',err);toast('No se pudo abrir el mapa. Inténtalo de nuevo.');});
   const f=e.target.closest('[data-al-filtro]');if(f){_alFiltro=f.dataset.alFiltro;renderTablaAliados();}
 });
 document.addEventListener('keydown',(e)=>{if(e.key==='Escape')cerrarMenuFila();});
@@ -3098,7 +3101,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   /* ---- FIN AUTENTICACIÓN ---- */
 
   window.renderAliados=function(){
-    $("#p-aliados").innerHTML=`<div class="ad-toolbar"><div class="ad-search-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="a-search" placeholder="Buscar aliado…" autocomplete="off"></div><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="a-add"><i data-lucide="plus"></i> Agregar aliado</button></div><div class="ad-tabs" id="a-tabs" style="margin-bottom:16px;width:fit-content"></div><div class="ad-table-wrap"><ul class="filas" id="a-body"><li class="fila-nada"><span class="brand-loader"><img src="icon-club.png" alt=""></span></li></ul></div>`;
+    $("#p-aliados").innerHTML=`<div class="ad-toolbar"><div class="ad-search-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="a-search" placeholder="Buscar aliado…" autocomplete="off"></div><div class="ad-spacer"></div><button class="ad-btn" data-ubicar="">${ic('map-pin')} Ubicar en el mapa</button><button class="ad-btn ad-btn--verde" id="a-add"><i data-lucide="plus"></i> Agregar aliado</button></div><div class="ad-tabs" id="a-tabs" style="margin-bottom:16px;width:fit-content"></div><div class="ad-table-wrap"><ul class="filas" id="a-body"><li class="fila-nada"><span class="brand-loader"><img src="icon-club.png" alt=""></span></li></ul></div>`;
     cargarAliados();cargarPostulaciones();cargarVacantesPendientes();
   };
   window.abrirAgregarAliado=function(){abrirModal('Agregar aliado','Se publicará en el directorio',htmlFormAliado());bindFormAliado();};
