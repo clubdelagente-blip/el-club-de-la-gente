@@ -82,7 +82,7 @@
 
   <p class="footer-note" id="footer-note"></p>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="vendor/supabase-2.121.0.umd.js"></script>
   <script>
     const { createClient } = supabase;
     const _supabase = createClient(
@@ -167,9 +167,11 @@
     async function confirmar() {
       const btn = document.getElementById("btn-confirmar");
       btn.disabled = true; btn.textContent = "Confirmando…";
-      const { error } = await _supabase.from("confirmaciones_evento").insert({ evento_id: eventoId, miembro_id: miembroId });
-      if (error && error.code !== "23505") {
-        renderError("No pudimos registrar tu confirmación. Intenta de nuevo o escríbenos por WhatsApp.");
+      const { data: estado, error } = await _supabase.rpc("confirmar_taller", { p_evento_id: eventoId, p_miembro_id: miembroId });
+      if (error || estado !== "ok") {
+        renderError(estado === "lleno" ? "Este taller ya no tiene cupos. Escríbenos por WhatsApp por si alguien cancela."
+          : estado === "pasado" ? "Este taller ya pasó. Mira los próximos en la página del Club."
+          : "No pudimos registrar tu confirmación. Intenta de nuevo o escríbenos por WhatsApp.");
         return;
       }
       renderExito();

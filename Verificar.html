@@ -199,7 +199,7 @@
     Esta verificación es en tiempo real. Si el estado es <strong>Activo</strong>, el miembro tiene derecho al descuento correspondiente.
   </p>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="vendor/supabase-2.121.0.umd.js"></script>
   <script>
     const { createClient } = supabase;
     const _supabase = createClient(
@@ -516,14 +516,14 @@
           const r = await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/registrar-viaje-conductor", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ whatsapp: wa, miembro_id: id, tipo, monto }),
+            body: JSON.stringify({ whatsapp: wa, miembro_id: id, codigo: codigoMiembro, tipo, monto }),
           });
           resultado = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(resultado?.error || "Error");
+          if (!r.ok) throw Object.assign(new Error(resultado?.error || ""), { propio: !!resultado?.error, vencido: !!resultado?.codigo_vencido });
         } catch (e) {
-          errEl.textContent = e.message === "Ese WhatsApp no está registrado como conductor del Club"
-            ? e.message
-            : "No se pudo aplicar el descuento. Intenta de nuevo.";
+          // El código del miembro dura 5 minutos: si venció, se pide otro.
+          if (e.vencido) { renderCodigoGate(e.message); return; }
+          errEl.textContent = e.propio ? e.message : "No se pudo aplicar el descuento. Intenta de nuevo.";
           errEl.style.display = "block";
           btn.disabled = false; btn.textContent = "Aplicar descuento";
           return;
@@ -863,12 +863,13 @@
     // WhatsApp y cumpleaños solo los entrega la base con el código correcto.
     // Se guardan en esta página porque el código vence a los 5 minutos y el
     // negocio puede aplicar varios descuentos seguidos.
-    let datosVerificados = null;
+    let datosVerificados = null, codigoMiembro = "";
     async function comprobarCodigo(codigo) {
       const res = await conTimeout(
         supabaseClient.rpc("verificar_codigo_miembro", { p_miembro_id: id, p_codigo: codigo }), 10000
       );
       if (res.data === "ok") {
+        codigoMiembro = codigo;
         const { data } = await conTimeout(
           supabaseClient.rpc("perfil_verificado", { p_miembro_id: id, p_codigo: codigo }), 10000
         );

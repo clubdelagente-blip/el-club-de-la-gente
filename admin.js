@@ -354,6 +354,14 @@ function renderConfig() {
         </div>`).join("")}
     </div>
     <div class="ad-toolbar"><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="cfg-save">${ic("check")} Guardar cambios</button></div>
+    <div style="font-size:17px;font-weight:700;color:var(--txt);margin:28px 0 10px">Archivos privados</div>
+    <div class="ad-set">
+      <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
+        <span style="font-size:15px;color:var(--txt)">Los comprobantes, facturas, contratos y documentos nuevos ya se guardan en privado. Este botón pasa también los antiguos.</span>
+        <span id="cfg-privado-estado" role="status" style="font-size:14px;color:var(--txt-40)">Puedes tocarlo varias veces: solo mueve lo que falte.</span>
+        <button class="ad-btn ad-btn--verde" id="cfg-privado" style="align-self:flex-start">${ic("lock")} Pasar los antiguos a privado</button>
+      </div>
+    </div>
     <div style="font-size:17px;font-weight:700;color:var(--txt);margin:28px 0 10px">Cuenta de Admin</div>
     <div class="ad-set">
       <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">

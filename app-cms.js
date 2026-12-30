@@ -2,7 +2,7 @@
    EL CLUB DE LA GENTE — CMS público
    Carga aliados, programas y anuncios desde Supabase
    ============================================================ */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.121.0.esm.js';
 
 const supabase = createClient(
   "https://egwaedadpqfwnbfosiao.supabase.co",

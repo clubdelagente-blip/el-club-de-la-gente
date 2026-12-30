@@ -446,13 +446,13 @@
        SCRIPTS
        ============================================================ -->
   <!-- landing.js primero: la escena del inicio no espera a nadie. Los íconos
-       (unpkg) cargan aparte y se pintan cuando lleguen. -->
+       cargan aparte y se pintan cuando lleguen. -->
   <script defer src="landing.js?v=2"></script>
   <script defer src="gesto-volver.js?v=1"></script>
   <script defer src="carrusel-auto.js?v=8"></script>
   <script defer src="app.js?v=35"></script>
-  <script async src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" onload="lucide.createIcons()"></script>
-  <script type="module" src="app-cms.js?v=90"></script>
+  <script async src="vendor/lucide-0.460.0.min.js" onload="lucide.createIcons()"></script>
+  <script type="module" src="app-cms.js?v=91"></script>
 
   <!-- ============================================================
        TWEAKS PANEL — solo para edición de diseño, nunca para visitantes.

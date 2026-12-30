@@ -6,9 +6,10 @@
    comprobante: es independiente de Mi Tienda (esa es solo para miembros del
    Club, con comprobante y verificación IA).
    ============================================================ */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
+import { subirPrivado } from './privado.js?v=1';
 
 // Esta carta es pública, sin login -- a propósito NO usa el cliente
 // compartido de supabase.js (ese guarda sesión en localStorage/cookies para
@@ -1809,11 +1810,7 @@ async function iniciar() {
     if (metodoPago === "transferencia" && comprobanteFile) {
       try {
         const file = await comprimirImagen(comprobanteFile);
-        const ext = file.name.split(".").pop();
-        const path = `comprobante-carta-${aliadoId}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
-        if (upErr) throw upErr;
-        comprobanteUrl = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+        comprobanteUrl = await subirPrivado(supabase, `carta/${aliadoId}`, file);
       } catch {
         _cartaEnviando = false; btn.disabled = false; btn.textContent = "Ya pagué";
         alert("No pudimos subir el comprobante. Intenta de nuevo.");
@@ -1872,11 +1869,7 @@ async function iniciar() {
     if (!sinPagoPropio && metodoPago === "transferencia" && comprobanteFile) {
       try {
         const file = await comprimirImagen(comprobanteFile);
-        const ext = file.name.split(".").pop();
-        const path = `comprobante-carta-${aliadoId}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
-        if (upErr) throw upErr;
-        comprobanteUrl = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+        comprobanteUrl = await subirPrivado(supabase, `carta/${aliadoId}`, file);
       } catch {
         _cartaEnviando = false; btn.disabled = false; btn.textContent = "Ya pagué";
         alert("No pudimos subir el comprobante. Intenta de nuevo.");

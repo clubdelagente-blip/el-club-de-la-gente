@@ -1,7 +1,7 @@
 /* ============================================================
    EL CLUB DE LA GENTE — Supabase client
    ============================================================ */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.121.0.esm.js';
 
 /* ContaClub tiene su propio proyecto de Supabase, separado del Club --
    dashboard.js/carta.js/cliente.js se cargan cruzados desde contaclub.online

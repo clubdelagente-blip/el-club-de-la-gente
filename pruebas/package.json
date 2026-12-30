@@ -1,0 +1,7 @@
+{
+  "name": "pruebas-el-club",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test club.test.mjs" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
