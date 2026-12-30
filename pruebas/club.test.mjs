@@ -353,6 +353,25 @@ test("las páginas públicas tienen descripción para Google y WhatsApp", async 
   }
 });
 
+test("barra de abajo: el centro abre el mapa y la ClubCard sigue a la mano", async () => {
+  const v = await abrir({ entrarComo: MIEMBRO }, (p) => (p.nombre === "perfiles" ? [{ ...perfil, respuestas_segmentacion: { ocupacion: "x" } }] : undefined));
+  const g = v.pagina;
+  await g.setViewportSize({ width: 390, height: 844 });
+  await g.goto(U + "Perfil.html");
+  await g.waitForSelector("#cc-flip-inicio", { state: "visible" });
+  await g.waitForSelector(".intro-app", { state: "detached" });
+  await g.locator('.barra-app [data-ir="perfil"]').click();
+  if (process.env.CAPTURA) { await g.waitForTimeout(1200); await g.screenshot({ path: process.env.CAPTURA + "perfil.png" }); }
+  await g.locator('.menu-app .fila[data-ir="clubcard"]').click();
+  await g.waitForSelector('.panel-view[data-panel="clubcard"].is-active');
+  if (process.env.CAPTURA) { await g.waitForTimeout(1200); await g.screenshot({ path: process.env.CAPTURA + "card.png" }); }
+  await g.locator(".barra-app__card").click();
+  await g.waitForURL(/Mapa\.html/);
+  assert.equal(await g.locator(".barra-app .is-on").textContent(), "Mapa");
+  if (process.env.CAPTURA) { await g.waitForTimeout(5000); await g.screenshot({ path: process.env.CAPTURA + "mapa.png" }); }
+  await cerrar(v);
+});
+
 test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   const v = await abrir({}, (p) => {
     if (p.nombre === "aliados_publico") return [

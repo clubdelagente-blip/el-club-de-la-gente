@@ -46,7 +46,7 @@
      Pestañas: se deslizan hacia el lado donde está la otra en la barra.
      Secciones internas: entran por la derecha y al volver salen por ahí.
      ClubCard: sube desde abajo, como sacarla del bolsillo. */
-  var PESTANAS = ["inicio", "aliados", "clubcard", "tienda", "perfil"];
+  var PESTANAS = ["inicio", "aliados", "mapa", "tienda", "perfil"];
   function sentido(de, a, volver) {
     if (a === "clubcard") return "sube";
     if (de === "clubcard") return "baja";
@@ -59,12 +59,17 @@
     try {
       var u = new URL(url, location.href), p = decodeURIComponent(u.pathname);
       if (/Directorio/.test(p)) return "aliados";
+      if (/Mapa/.test(p)) return "mapa";
       if (/Perfil/.test(p)) return (esOrigen ? sessionStorage.getItem("ecdlg_panel_app") : history.state && history.state.panel) || u.searchParams.get("panel") || "inicio";
       return p;
     } catch (e) { return ""; }
   }
 
   // Entre páginas (Perfil <-> Directorio <-> Planes...)
+  addEventListener("pageswap", function (e) {
+    var t = e.viewTransition;
+    if (t) [t.ready, t.finished].forEach(function (p) { if (p) p.catch(function () {}); }); // si la otra página no la usa, no es un error
+  });
   addEventListener("pagereveal", function (e) {
     if (!e.viewTransition) return;
     e.viewTransition.ready.catch(function () {}); // saltarla no es un error
@@ -75,7 +80,7 @@
       volver = act.navigationType === "traverse" && act.entry.index < act.from.index;
     }
     raiz.dataset.nav = sentido(lugar(de, true), lugar(location.href), volver);
-    e.viewTransition.finished.finally(function () { delete raiz.dataset.nav; });
+    e.viewTransition.finished.catch(function () {}).finally(function () { delete raiz.dataset.nav; });
   });
 
   // La ClubCard siempre se encuentra de frente: al cambiar de pantalla, al volver
@@ -212,7 +217,7 @@
     var barra = document.querySelector(".barra-app"); if (!barra) return;
     var i = PESTANAS.indexOf(p);
     barra.style.setProperty("--i", i);
-    barra.classList.toggle("en-card", p === "clubcard");
+    barra.classList.toggle("en-card", i < 0 || p === "mapa");
     barra.querySelectorAll("[data-pestana]").forEach(function (b) {
       var on = b.dataset.pestana === p;
       b.classList.toggle("is-on", on);

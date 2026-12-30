@@ -147,7 +147,7 @@ const margen = () => movil()
   : { top: 80, bottom: 30, left: 400, right: 30 };
 const mover = (o, ms) => QUIETO ? map.jumpTo(o) : map.flyTo({ ...o, duration: ms, essential: true });
 function todoFusa(ms = 2200) {
-  const c = map.cameraForBounds(MUNICIPIO, { padding: { ...margen(), ...(movil() ? { left: 16, right: 16 } : { right: 160 }) } });
+  const c = map.cameraForBounds(MUNICIPIO, { padding: { ...margen(), ...(movil() ? { left: 16, right: 16 } : { left: 440, right: 160 }) } });
   mover({ center: c.center, zoom: c.zoom, pitch: 42, bearing: -8, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
 }
 function encuadrar(l, ms = 1400) {
@@ -163,14 +163,16 @@ function encuadrar(l, ms = 1400) {
 function crearMapa() {
   const base = window.MAPA_BASE || new URL("mapa/", location.href).href;
   map = new maplibregl.Map({
-    container: "mapa", style: estilo(base), bounds: MUNICIPIO, fitBoundsOptions: { padding: { ...margen(), ...(movil() ? {} : { right: 160 }) } }, pitch: 42, bearing: -8,
-    minZoom: 9.4, maxZoom: 19, maxPitch: 72, maxBounds: [[-74.66, 4.12], [-74.16, 4.53]], attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2),
+    container: "mapa", style: estilo(base), bounds: MUNICIPIO, fitBoundsOptions: { padding: { ...margen(), ...(movil() ? { left: 16, right: 16 } : { left: 440, right: 160 }) } }, pitch: 42, bearing: -8,
+    minZoom: 9.4, maxZoom: 19, maxPitch: 72, maxBounds: [[-74.98, 3.76], [-73.82, 4.89]], attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2),
     locale: { "AttributionControl.ToggleAttribution": "Mostrar fuentes", "Map.Title": "Mapa" },
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), movil() ? "top-right" : "bottom-right");
   window.__mapa = map;
   map.on("style.load", () => ponerTechos(map));
   map.on("moveend", pintarPines);
+  // El relieve llega después que los pines: en cada cuadro se vuelven a apoyar en el suelo.
+  map.on("render", () => [...marcas.values(), puntoYo].forEach(m => m && m.setLngLat(m.getLngLat())));
   let toque = false;
   ["mousedown", "touchstart", "wheel"].forEach(e => map.on(e, () => { toque = true; }));
   map.on("click", () => { if (elegido) elegir(null); });

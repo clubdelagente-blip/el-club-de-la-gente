@@ -170,6 +170,7 @@ html.con-intro body { overflow: hidden; }
   .barra-app__card { align-content: end; padding-bottom: 9px; }
   .barra-app__sello { position: absolute; left: 50%; top: -22px; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%; background: var(--bosque); display: grid; place-items: center; box-shadow: 0 0 0 5px #fff, 0 12px 22px -8px rgba(10, 79, 42, .75); transition: transform .45s var(--sale), background .3s; }
   .barra-app__sello::before { content: ""; width: 34px; height: 28px; background: #fff; -webkit-mask: url("iso.svg") center / contain no-repeat; mask: url("iso.svg") center / contain no-repeat; transition: background .3s; }
+  .barra-app__sello--mapa::before { width: 30px; height: 32px; -webkit-mask-image: url("pin-mapa.svg"); mask-image: url("pin-mapa.svg"); }
   .barra-app__card:active .barra-app__sello { transform: scale(.9); }
   .barra-app__card.is-on .barra-app__sello { background: var(--amarillo); transform: translateY(-3px); }
   .barra-app__card.is-on .barra-app__sello::before { background: var(--bosque); }
@@ -210,7 +211,7 @@ html body.app { overflow-x: clip; }
   .app[data-panel="inicio"] .topbar .icon-btn, .app[data-panel="inicio"] .topbar__avatar { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
   .app[data-panel="clubcard"] .topbar { background: var(--bosque); border-color: transparent; }
   .app[data-panel="clubcard"] .topbar .icon-btn, .app[data-panel="clubcard"] .topbar__avatar { background: rgba(255, 255, 255, .14); color: #fff; box-shadow: none; }
-  .app[data-panel="clubcard"] .topbar__title b { color: #fff; }
+  .app[data-panel="clubcard"] .topbar__title b, .app[data-panel="clubcard"] .topbar__atras { color: #fff; }
   .app[data-panel="clubcard"] .topbar-notif-badge { border-color: var(--bosque); }
 }
 

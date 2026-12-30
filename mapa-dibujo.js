@@ -6,6 +6,7 @@
    ============================================================ */
 export const MUNICIPIO = [[-74.5486, 4.2267], [-74.2756, 4.4231]];
 const FOTO = [-74.66, 4.12, -74.16, 4.53];
+const LEJOS = [-75.05, 3.70, -73.75, 4.95];
 const VECINOS = [["Silvania", -74.3875, 4.4036], ["Arbeláez", -74.4156, 4.2725], ["Pasca", -74.3011, 4.3081], ["Tibacuy", -74.4528, 4.3483], ["Pandi", -74.4861, 4.1906], ["Granada", -74.3508, 4.5189]];
 const z = (...p) => ["interpolate", ["linear"], ["zoom"], ...p];
 const via = (...c) => ["in", ["get", "class"], ["literal", c]];
@@ -41,15 +42,17 @@ export function estilo(base, { plano = false } = {}) {
     sky: { "sky-color": "#6FA8D6", "horizon-color": "#DDE8EA", "fog-color": "#CBD9D8", "sky-horizon-blend": .7, "horizon-fog-blend": .75, "fog-ground-blend": .55, "atmosphere-blend": 0 },
     ...(plano ? {} : { terrain: { source: "relieve", exaggeration: 1.25 } }),
     sources: {
-      foto: { type: "raster", tiles: [base + "s/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 9, maxzoom: 14, bounds: FOTO, attribution: "Foto: Copernicus Sentinel" },
-      relieve: { type: "raster-dem", tiles: [base + "r/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 9, maxzoom: 11, bounds: FOTO, encoding: "terrarium", attribution: "Relieve: SRTM" },
-      luz: { type: "raster-dem", tiles: [base + "r/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 9, maxzoom: 11, bounds: FOTO, encoding: "terrarium" },
-      fusa: { type: "vector", tiles: [base + "{z}/{x}/{y}.pbf"], minzoom: 10, maxzoom: 14, bounds: MUNICIPIO.flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · Veredas: DANE' },
-      ver: { type: "geojson", data: base + "fusagasuga.json", tolerance: .2 },
+      lejos: { type: "raster", tiles: [base + "l/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 8, maxzoom: 10, bounds: LEJOS },
+      foto: { type: "raster", tiles: [base + "s/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 11, maxzoom: 14, bounds: FOTO, attribution: "Foto: Copernicus Sentinel" },
+      relieve: { type: "raster-dem", tiles: [base + "r/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 9, maxzoom: 11, bounds: LEJOS, encoding: "terrarium", attribution: "Relieve: SRTM" },
+      luz: { type: "raster-dem", tiles: [base + "r/{z}/{x}/{y}.webp"], tileSize: 256, minzoom: 9, maxzoom: 11, bounds: LEJOS, encoding: "terrarium" },
+      fusa: { type: "vector", tiles: [base + "{z}/{x}/{y}.pbf?v=2"], minzoom: 10, maxzoom: 14, bounds: MUNICIPIO.flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · Veredas: DANE' },
+      ver: { type: "geojson", data: base + "fusagasuga.json?v=2", tolerance: .2 },
       vecinos: { type: "geojson", data: { type: "FeatureCollection", features: VECINOS.map(([n, x, y]) => ({ type: "Feature", properties: { n }, geometry: { type: "Point", coordinates: [x, y] } })) } },
     },
     layers: [
       { id: "fondo", type: "background", paint: { "background-color": "#4B5B3C" } },
+      { id: "lejos", type: "raster", source: "lejos", paint: { "raster-fade-duration": 200, "raster-saturation": z(14, .05, 17, -.15), "raster-contrast": .06, "raster-brightness-min": z(9, .07, 14, .03) } },
       { id: "foto", type: "raster", source: "foto", paint: { "raster-fade-duration": 200, "raster-saturation": z(14, .05, 17, -.15), "raster-contrast": .06, "raster-brightness-min": z(9, .07, 14, .03) } },
       ...(plano ? [] : [{ id: "luz", type: "hillshade", source: "luz", paint: { "hillshade-illumination-direction": 315, "hillshade-exaggeration": z(9, .3, 13, .24, 15, 0), "hillshade-shadow-color": "#0B1A10", "hillshade-highlight-color": "#FFF3D6", "hillshade-accent-color": "#1B2A18" } }]),
       g("fuera", "fuera", "fill", { "fill-color": "#07140C", "fill-opacity": z(11, .36, 13.5, 0) }, { maxzoom: 13.5 }),

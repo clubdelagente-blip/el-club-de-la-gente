@@ -189,6 +189,16 @@
     actualizar();
   }
 
+  /* ---------- Video del mapa: se descarga solo al acercarse y para si no se ve ---------- */
+  const vuelo = porId("mapa-video");
+  if (vuelo && !reducido.matches && !navigator.connection?.saveData && "IntersectionObserver" in window) {
+    new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return vuelo.pause();
+      if (!vuelo.src) vuelo.src = vuelo.dataset.src;
+      vuelo.play().catch(() => {});
+    }, { rootMargin: "150px" }).observe(vuelo);
+  }
+
   /* ---------- "Hazte miembro" dentro del modal: lo cierra y baja a planes ---------- */
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-cerrar-pm]")) porId("pm-modal-ov")?.classList.remove("is-open");
