@@ -148,7 +148,7 @@ function pintarPines() {
 /* ---------- Cámara ---------- */
 const margen = () => movil()
   ? { top: elegido ? 90 : 140, bottom: 10, left: 10, right: 10 }
-  : { top: 80, bottom: 30, left: 400, right: 30 };
+  : { top: 80, bottom: 30, left: 400, right: 150 };
 const mover = (o, ms) => QUIETO ? map.jumpTo(o) : map.flyTo({ ...o, duration: ms, essential: true });
 // En el celular el mapa termina donde empieza el panel: así nada queda tapado.
 const caja = $("#mapa");
@@ -162,12 +162,22 @@ const SIN = { top: 0, bottom: 0, left: 0, right: 0 }, ACERCA = 6.2;
 // La ciudad completa, llenando la pantalla
 const general = () => ({ center: new maplibregl.LngLatBounds(recuadro(...(movil() ? [.587, 0, .947, 1] : [.29, 0, 1, 1]))).getCenter(), zoom: zoomLleno(caja.clientWidth, caja.clientHeight) + .02, padding: SIN });
 const todoFusa = (ms = 2000) => mover(general(), ms);
-function encuadrar(l, ms = 1400) {
+// Si no caben todos, se queda con el grupo más junto (o con los más cercanos a "desde").
+function encuadrar(l, ms = 1400, desde = null) {
   l = l.filter(a => a.p);
   if (!l.length) return;
-  const b = new maplibregl.LngLatBounds(), p = margen();
-  l.forEach(a => b.extend(a.p));
-  const c = map.cameraForBounds(b, { padding: { top: p.top + 110, bottom: p.bottom + 20, left: p.left + 60, right: p.right + 60 }, maxZoom: l.length > 1 ? ACERCA : 5.2 });
+  const p = margen(), padding = { top: p.top + 110, bottom: p.bottom + 20, left: p.left + 60, right: p.right + 60 };
+  const medio = (i) => l.map(a => a.p[i]).sort((a, b) => a - b)[l.length >> 1];
+  const o = desde || [medio(0), medio(1)], lejos = (a) => Math.hypot(a.p[0] - o[0], a.p[1] - o[1]);
+  l = l.slice().sort((a, b) => lejos(a) - lejos(b));
+  let c;
+  for (;;) {
+    const b = new maplibregl.LngLatBounds();
+    l.forEach(a => b.extend(a.p));
+    c = map.cameraForBounds(b, { padding, maxZoom: l.length > 1 ? ACERCA : 5.2 });
+    if (l.length < 2 || (c && c.zoom >= map.getMinZoom())) break;
+    l.pop();
+  }
   mover({ center: c.center, zoom: Math.max(c.zoom, map.getMinZoom()), padding: SIN }, ms);
 }
 
@@ -210,7 +220,7 @@ function cerca() {
     if (map) {
       if (!puntoYo) { const e = document.createElement("div"); e.className = "yo"; puntoYo = new maplibregl.Marker({ element: e }); }
       const f = enFoto(...p);
-      if (f) { puntoYo.setLngLat(f).addTo(map); encuadrar([{ p: f }, ...enVista().sort((a, b) => metros(a) - metros(b)).slice(0, 3)]); }
+      if (f) { puntoYo.setLngLat(f).addTo(map); encuadrar([{ p: f }, ...enVista().sort((a, b) => metros(a) - metros(b)).slice(0, 3)], 1400, f); }
       else puntoYo.remove();
     }
     $("#mp-lista").scrollTo(0, 0);
