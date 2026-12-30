@@ -6,7 +6,7 @@
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=1";
+import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=2";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,6 +87,7 @@ function pintarFicha(a) {
 function elegir(id, { volar = true } = {}) {
   elegido = ALIADOS.find(a => a.id === id) || null;
   pintarFicha(elegido);
+  ajustar();
   if (elegido?.p && map && volar) mover({ center: elegido.p, zoom: Math.max(map.getZoom(), 5.2), padding: margen() }, 1500);
   pintarPines();
   if (elegido) $("#mp-cerrar").focus({ preventScroll: true });
@@ -146,12 +147,20 @@ function pintarPines() {
 
 /* ---------- Cámara ---------- */
 const margen = () => movil()
-  ? { top: 90, bottom: elegido ? Math.min(innerHeight * .55, 400) : 210, left: 10, right: 10 }
+  ? { top: elegido ? 90 : 140, bottom: 10, left: 10, right: 10 }
   : { top: 80, bottom: 30, left: 400, right: 30 };
 const mover = (o, ms) => QUIETO ? map.jumpTo(o) : map.flyTo({ ...o, duration: ms, essential: true });
+// En el celular el mapa termina donde empieza el panel: así nada queda tapado.
+const caja = $("#mapa");
+function ajustar() {
+  const b = movil() ? Math.max(0, Math.round(innerHeight - $(".mp-panel").getBoundingClientRect().top - 22)) + "px" : "";
+  if (caja.style.bottom === b) return;
+  caja.style.bottom = b;
+  if (map) { map.resize(); map.setMinZoom(zoomLleno(caja.clientWidth, caja.clientHeight)); }
+}
 const SIN = { top: 0, bottom: 0, left: 0, right: 0 }, ACERCA = 6.2;
 // La ciudad completa, llenando la pantalla
-const general = () => ({ center: new maplibregl.LngLatBounds(recuadro(...(movil() ? [.38, 0, .92, 1] : [0, 0, 1, 1]))).getCenter(), zoom: zoomLleno(innerWidth, innerHeight) + .02, padding: SIN });
+const general = () => ({ center: new maplibregl.LngLatBounds(recuadro(...(movil() ? [.38, 0, .92, 1] : [0, 0, 1, 1]))).getCenter(), zoom: zoomLleno(caja.clientWidth, caja.clientHeight) + .02, padding: SIN });
 const todoFusa = (ms = 2000) => mover(general(), ms);
 function encuadrar(l, ms = 1400) {
   l = l.filter(a => a.p);
@@ -165,7 +174,8 @@ function encuadrar(l, ms = 1400) {
 /* ---------- Dibujo del mapa ---------- */
 function crearMapa() {
   const base = window.MAPA_BASE || new URL("mapa/", location.href).href;
-  const minimo = () => zoomLleno(innerWidth, innerHeight);
+  ajustar();
+  const minimo = () => zoomLleno(caja.clientWidth, caja.clientHeight);
   map = new maplibregl.Map({
     container: "mapa", style: estiloCine(base), ...general(), minZoom: minimo(), maxZoom: ACERCA, maxBounds: bordes(), renderWorldCopies: false,
     dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2),
@@ -174,7 +184,7 @@ function crearMapa() {
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
   map.addControl(new maplibregl.AttributionControl({ compact: true }), movil() ? "top-right" : "bottom-right");
   window.__mapa = map;
-  map.on("resize", () => map.setMinZoom(minimo()));
+  addEventListener("resize", () => { ajustar(); map.setMinZoom(minimo()); });
   map.on("moveend", pintarPines);
   let toque = false;
   ["mousedown", "touchstart", "wheel"].forEach(e => map.on(e, () => { toque = true; }));

@@ -390,7 +390,7 @@ test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   await g.waitForSelector(".pin");
   assert.equal(await g.locator(".pin").count(), 1);
   // La cuenta de la foto: esquina de la Plaza Mayor, medida en la imagen
-  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=1"); return m.enFoto(-74.36196, 4.34376); });
+  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=2"); return m.enFoto(-74.36196, 4.34376); });
   assert.ok(d && Math.abs(d[0] - PLAZA[0]) < .3 && Math.abs(d[1] - PLAZA[1]) < .3, String(d));
   await g.locator('[data-a="a3"]').dispatchEvent("click");
   assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.26,-74.5"));
