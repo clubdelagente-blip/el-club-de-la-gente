@@ -3,7 +3,7 @@
    El pin está fijo en el centro y se mueve el mapa por debajo: con el
    dedo es más exacto que arrastrar un pin. Guarda en aliados_ubicacion.
    ============================================================ */
-import { estilo, MUNICIPIO } from "./mapa-dibujo.js?v=1";
+import { estilo, MUNICIPIO } from "./mapa-dibujo.js?v=3";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CENTRO = [-74.3645, 4.3405];

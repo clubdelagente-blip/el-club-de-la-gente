@@ -1519,7 +1519,7 @@ document.addEventListener('click',(e)=>{
   if(b){const mismo=abierto?.dataset.de===b.dataset.menuAliado;abrirMenuAliado(b);const m=document.getElementById('menu-fila');if(mismo)cerrarMenuFila();else if(m)m.dataset.de=b.dataset.menuAliado;return;}
   if(abierto&&!e.target.closest('#menu-fila [disabled]'))setTimeout(cerrarMenuFila);
   const u=e.target.closest('[data-ubicar]');
-  if(u)import('./ubicar-aliados.js?v=1').then(m=>m.abrirUbicador(supabase,_aliados,u.dataset.ubicar)).catch(err=>{console.error('ubicar:',err);toast('No se pudo abrir el mapa. Inténtalo de nuevo.');});
+  if(u)import('./ubicar-aliados.js?v=3').then(m=>m.abrirUbicador(supabase,_aliados,u.dataset.ubicar)).catch(err=>{console.error('ubicar:',err);toast('No se pudo abrir el mapa. Inténtalo de nuevo.');});
   const f=e.target.closest('[data-al-filtro]');if(f){_alFiltro=f.dataset.alFiltro;renderTablaAliados();}
 });
 document.addEventListener('keydown',(e)=>{if(e.key==='Escape')cerrarMenuFila();});

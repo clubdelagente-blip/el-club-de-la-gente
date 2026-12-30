@@ -26,8 +26,6 @@ borde = unary_union([g.buffer(0.00025) for g in geo]).buffer(-0.00025)
 if isinstance(borde, MultiPolygon): partes = [Polygon(p.exterior) for p in borde.geoms if p.area > 1e-6]
 else: partes = [Polygon(borde.exterior)]
 isla = unary_union(partes)
-casco = isla.difference(unary_union([g.buffer(0.00012) for g in geo]))
-if isinstance(casco, MultiPolygon): casco = max(casco.geoms, key=lambda p: p.area)
 
 # Un color distinto para cada vecina
 vec = {i: [j for j in range(len(geo)) if j != i and geo[i].buffer(0.0003).intersects(geo[j])] for i in range(len(geo))}
@@ -42,7 +40,8 @@ def red(g):
     return {"type": m["type"], "coordinates": r(m["coordinates"])}
 def feat(g, **p): return {"type": "Feature", "properties": p, "geometry": red(g)}
 F = [feat(geo[i], t="vereda", c=col[i]) for i in range(len(geo))]
-F += [feat(isla, t="isla"), feat(casco, t="casco")]
+F += [feat(isla, t="isla")]
+F.append({"type": "Feature", "properties": {"t": "fuera"}, "geometry": {"type": "Polygon", "coordinates": [[[-76, 3], [-73, 3], [-73, 6], [-76, 6], [-76, 3]], F[-1]["geometry"]["coordinates"][0][::-1]]}})  # oscurece los vecinos
 for i, g in enumerate(geo):
     g = max(g.geoms, key=lambda p: p.area) if isinstance(g, MultiPolygon) else g
     F.append({"type": "Feature", "properties": {"t": "nombre", "n": nombre(nom[i]), "a": round(g.area * 1e6)}, "geometry": red(g.representative_point() if not g.contains(g.centroid) else g.centroid)})
@@ -85,4 +84,4 @@ for z in range(10, 15):
             os.makedirs(f"{AQUI}/{z}/{x}", exist_ok=True)
             d = mvt.encode(capas, default_options={"y_coord_down": True, "extents": R})
             open(f"{AQUI}/{z}/{x}/{y}.pbf", "wb").write(d); total += len(d)
-print("isla", isla.geom_type, isla.bounds, "| casco", casco.bounds, "| colores", len(set(col.values())), "| bytes", total)
+print("isla", isla.geom_type, isla.bounds, "| colores", len(set(col.values())), "| bytes", total)

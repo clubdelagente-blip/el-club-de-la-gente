@@ -84,7 +84,7 @@
   </script>
   <!-- Todo el diseño propio de la portada vive en landing.css (acotado a
        body.landing) y su movimiento en landing.js: no afecta otras páginas. -->
-  <link rel="stylesheet" href="landing.css?v=2">
+  <link rel="stylesheet" href="landing.css?v=3">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body class="landing">
@@ -114,6 +114,7 @@
         <img src="logo-club-sm.webp" alt="El Club de la Gente" width="79" height="44">
       </a>
       <div class="nav__links">
+        <a href="Mapa.html">Mapa</a>
         <a href="#aliados">Promociones</a>
         <a href="#programas">Programas sociales</a>
         <a href="#membresias">Membresías</a>
@@ -132,6 +133,7 @@
   <!-- Fuera de <nav>: el backdrop-filter del nav puede "filtrarse" a hijos
        fijos en Safari/iOS, así que este panel vive como hermano. -->
   <div class="nav__mobile" id="nav-mobile">
+    <a href="Mapa.html">Mapa de aliados</a>
     <a href="#aliados">Promociones</a>
     <a href="#programas">Programas sociales</a>
     <a href="#membresias">Membresías</a>
@@ -199,6 +201,21 @@
     <div class="marcas-carrusel" id="marcas-carrusel-landing">
       <div class="marcas-carrusel__track" id="marcas-track-landing"></div>
     </div>
+  </section>
+
+  <!-- ============================================================
+       MAPA DE ALIADOS (video corto; el mapa de verdad está en Mapa.html)
+       ============================================================ -->
+  <section class="mapa-l" id="mapa" data-screen-label="Mapa" aria-labelledby="mapa-l-t">
+    <a class="mapa-l__caja" href="Mapa.html">
+      <video id="mapa-video" poster="mapa/vuelo.webp?v=2" data-src="mapa/vuelo.mp4?v=2" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      <span class="mapa-l__txt">
+        <h2 class="display" id="mapa-l-t">Tus descuentos, en el mapa de Fusagasugá.</h2>
+        <span class="mapa-l__sub">Recorre la ciudad en 3D, encuentra a los aliados y mira cómo llegar.</span>
+        <span class="btn btn--amarillo">Abrir el mapa <i data-lucide="arrow-right"></i></span>
+      </span>
+      <small class="mapa-l__cred">© OpenStreetMap · Copernicus Sentinel · Casas aproximadas</small>
+    </a>
   </section>
 
   <!-- ============================================================
@@ -447,7 +464,7 @@
        ============================================================ -->
   <!-- landing.js primero: la escena del inicio no espera a nadie. Los íconos
        cargan aparte y se pintan cuando lleguen. -->
-  <script defer src="landing.js?v=2"></script>
+  <script defer src="landing.js?v=3"></script>
   <script defer src="gesto-volver.js?v=1"></script>
   <script defer src="carrusel-auto.js?v=8"></script>
   <script defer src="app.js?v=35"></script>
