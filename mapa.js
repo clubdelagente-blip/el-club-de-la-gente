@@ -7,7 +7,7 @@
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { estilo, MUNICIPIO } from "./mapa-dibujo.js?v=1";
+import { estilo, MUNICIPIO, ponerTechos } from "./mapa-dibujo.js?v=2";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -84,7 +84,7 @@ function pintarFicha(a) {
 function elegir(id, { volar = true } = {}) {
   elegido = ALIADOS.find(a => a.id === id) || null;
   pintarFicha(elegido);
-  if (elegido?.enMapa && map && volar) mover({ center: [elegido.lng, elegido.lat], zoom: Math.max(map.getZoom(), 17), pitch: 58, padding: margen() }, 1500);
+  if (elegido?.enMapa && map && volar) mover({ center: [elegido.lng, elegido.lat], zoom: Math.max(map.getZoom(), 17), pitch: 62, padding: margen() }, 1500);
   pintarPines();
   if (elegido) $("#mp-cerrar").focus({ preventScroll: true });
 }
@@ -132,7 +132,7 @@ function pintarPines() {
       }
       caja.append(b);
       const c = uno ? [a.lng, a.lat] : [0, 1].map(i => g.l.reduce((s, x) => s + (i ? x.lat : x.lng), 0) / g.l.length);
-      m = new maplibregl.Marker({ element: caja, anchor: "bottom" }).setLngLat(c).addTo(map);
+      m = new maplibregl.Marker({ element: caja, anchor: "bottom", opacityWhenCovered: "1" }).setLngLat(c).addTo(map);
       marcas.set(k, m);
     }
     m.getElement().style.zIndex = a === elegido ? 5000 : Math.max(1, Math.round(g.y)); // el de adelante tapa al de atrás
@@ -148,7 +148,7 @@ const margen = () => movil()
 const mover = (o, ms) => QUIETO ? map.jumpTo(o) : map.flyTo({ ...o, duration: ms, essential: true });
 function todoFusa(ms = 2200) {
   const c = map.cameraForBounds(MUNICIPIO, { padding: { ...margen(), ...(movil() ? { left: 16, right: 16 } : { right: 160 }) } });
-  mover({ center: c.center, zoom: c.zoom, pitch: 30, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
+  mover({ center: c.center, zoom: c.zoom, pitch: 42, bearing: -8, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
 }
 function encuadrar(l, ms = 1400) {
   if (!l.length) return;
@@ -156,19 +156,20 @@ function encuadrar(l, ms = 1400) {
   l.forEach(a => b.extend([a.lng, a.lat]));
   const p = margen();
   const c = map.cameraForBounds(b, { padding: { top: p.top + 70, bottom: p.bottom + 20, left: p.left + 40, right: p.right + 40 }, maxZoom: 18.5, bearing: -18 });
-  mover({ center: c.center, zoom: Math.min(c.zoom, 18.5), pitch: 52, bearing: -18, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
+  mover({ center: c.center, zoom: Math.min(c.zoom, 18.5), pitch: 58, bearing: -18, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, ms);
 }
 
 /* ---------- Dibujo del mapa ---------- */
 function crearMapa() {
   const base = window.MAPA_BASE || new URL("mapa/", location.href).href;
   map = new maplibregl.Map({
-    container: "mapa", style: estilo(base), bounds: MUNICIPIO, fitBoundsOptions: { padding: { ...margen(), ...(movil() ? {} : { right: 160 }) } }, pitch: 30,
-    minZoom: 9.4, maxZoom: 19, maxPitch: 65, maxBounds: [[-74.95, 3.95], [-73.95, 4.72]], attributionControl: false,
+    container: "mapa", style: estilo(base), bounds: MUNICIPIO, fitBoundsOptions: { padding: { ...margen(), ...(movil() ? {} : { right: 160 }) } }, pitch: 42, bearing: -8,
+    minZoom: 9.4, maxZoom: 19, maxPitch: 72, maxBounds: [[-74.66, 4.12], [-74.16, 4.53]], attributionControl: false, pixelRatio: Math.min(devicePixelRatio || 1, 2),
     locale: { "AttributionControl.ToggleAttribution": "Mostrar fuentes", "Map.Title": "Mapa" },
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), movil() ? "top-right" : "bottom-right");
   window.__mapa = map;
+  map.on("style.load", () => ponerTechos(map));
   map.on("moveend", pintarPines);
   let toque = false;
   ["mousedown", "touchstart", "wheel"].forEach(e => map.on(e, () => { toque = true; }));
