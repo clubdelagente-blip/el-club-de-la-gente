@@ -130,6 +130,7 @@ function tarjetaHtml(p) {
 // al hacer clic en la tarjeta (ver wireTarjetas), en vez de desplegarse
 // adentro de ella.
 let duracionPlanActivo = null;
+let duracionMiembroId = null; // viene en el enlace de renovación
 function duracionOpcionHtml(d) {
   return `
     <button type="button" class="duracion-opcion${d.recomendado ? " es-recomendada" : ""}" data-meses="${d.meses}" data-precio="${d.precio}">
@@ -138,11 +139,12 @@ function duracionOpcionHtml(d) {
       ${d.ahorra_texto ? `<span class="duracion-opcion__ahorra">${d.ahorra_texto}</span>` : ""}
     </button>`;
 }
-function abrirSelectorDuracion(plan) {
+function abrirSelectorDuracion(plan, miembroId = null) {
   const p = PLANES[plan];
   const lista = DURACIONES[plan] || [];
   if (!lista.length) return;
   duracionPlanActivo = plan;
+  duracionMiembroId = miembroId;
   $("#duracion-titulo").textContent = `¿Por cuánto tiempo quieres tu plan ${(p?.tag || p?.nombre || "").replace(/^plan /i, "")}?`;
   $("#duracion-grid").innerHTML = lista.map(duracionOpcionHtml).join("");
   mostrar("view-duracion", 2);
@@ -239,7 +241,7 @@ function wireDuracion() {
     const btn = e.target.closest(".duracion-opcion");
     if (!btn || !duracionPlanActivo) return;
     btn.disabled = true;
-    await abrirPagoManual(duracionPlanActivo, null, null, Number(btn.dataset.meses), Number(btn.dataset.precio));
+    await abrirPagoManual(duracionPlanActivo, null, duracionMiembroId, Number(btn.dataset.meses), Number(btn.dataset.precio));
     btn.disabled = false;
   });
   $("#duracion-volver")?.addEventListener("click", () => mostrar("view-plan", 2));
@@ -361,12 +363,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   wirePago();
 
   // Link directo de renovación (desde el recordatorio de WhatsApp): salta
-  // la pantalla de elegir plan y va directo a la pantalla de pago con el
-  // mismo plan que ya tenía -- solo funciona si llega con sesión activa,
+  // la pantalla de elegir plan y, con el mismo plan que ya tenía, pregunta
+  // por cuánto tiempo renueva (1, 3, 6 o 12 meses) -- solo funciona si llega con sesión activa,
   // igual que cualquier otro pago (abrirPagoManual ya lo exige).
   const renovarPlan = new URLSearchParams(location.search).get("renovar");
   if (renovarPlan && PLANES[renovarPlan]) {
     const card = document.querySelector(`.plan-pick[data-plan="${renovarPlan}"]`);
-    if (card) abrirPagoManual(renovarPlan, card.querySelector(".plan-pick__state"), urlId || null);
+    if (DURACIONES[renovarPlan]?.length) abrirSelectorDuracion(renovarPlan, urlId || null);
+    else if (card) abrirPagoManual(renovarPlan, card.querySelector(".plan-pick__state"), urlId || null);
   }
 });
