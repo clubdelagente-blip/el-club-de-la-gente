@@ -1,6 +1,6 @@
 /* Nombres de miembros por id (autores de reseñas, quién refirió). La vista
    "perfiles_publico" dejaba listar a todos los miembros sin cuenta; queda solo
-   de respaldo mientras exista (ver banco-mensajes/proteger-datos.sql). */
+   de respaldo mientras exista. */
 import { supabase } from './supabase.js';
 
 export async function nombresMiembros(ids) {
