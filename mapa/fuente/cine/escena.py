@@ -3,7 +3,7 @@ import bpy,json,math,sys,random,time,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 T0=time.time();AN=int(sys.argv[1]);MU=int(sys.argv[2]);SAL=sys.argv[3];REC=[float(v) for v in sys.argv[4:8]]
-P='/home/user/el-club-de-la-gente/mapa/';D=json.load(open('d2.json'));rnd=random.Random(7);rs=np.random.RandomState(7)
+P='/tmp/claude-0/s/982362538703/scratchpad/cine/insumos/mapa/';D=json.load(open('d2.json'));rnd=random.Random(7);rs=np.random.RandomState(7)
 bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;col=sc.collection
 O=(-74.3650,4.3385);R=6378137;K=math.cos(math.radians(O[1]));mx=lambda lo:math.radians(lo)*R;my=lambda la:math.log(math.tan(math.pi/4+math.radians(la)/2))*R
 ox,oy=mx(O[0]),my(O[1])
@@ -15,7 +15,9 @@ def mosaico(c,z,ext):
             try:A[i*256:i*256+256,j*256:j*256+256]=np.array(Image.open(f'{P}{c}/{z}/{x}/{y}.webp').convert('RGB'))
             except FileNotFoundError:pass
     return A,(-math.pi*R+xs[0]*t-ox)*K,(math.pi*R-ys[0]*t-oy)*K,t/256*K
-dem,dx,dy,dr=mosaico('r',11,0);H=nd.gaussian_filter(dem[...,0].astype('f')*256+dem[...,1]-32768,1.0)*1.15
+dem,dx,dy,dr=mosaico('r',11,0)
+assert dem.reshape(-1,3).any(1).mean()>.98,'falta relieve en '+P+'r'
+H=nd.gaussian_filter(dem[...,0].astype('f')*256+dem[...,1]-32768,1.0)*1.15
 fot,fx,fy,fr=mosaico('s',14,0)
 def alt(x,y):return nd.map_coordinates(H,[(dy-np.asarray(y,'f'))/dr-.5,(np.asarray(x,'f')-dx)/dr-.5],order=1,mode='nearest')
 json.dump([fx,fy,fr],open('foto.json','w'));F=fot.astype('f')/255;verde=nd.gaussian_filter(F[...,1]-(F[...,0]+F[...,2])/2,.8);lum=F.mean(2)

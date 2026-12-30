@@ -8,8 +8,10 @@ Los programas usan rutas de la máquina donde se hicieron: ajústalas antes de c
    Las teselas con casas solo se usan aquí; a la página se suben sin ellas.
 2. `datos.py`: pasa todo a metros. `sitios.json` trae los edificios y canchas con nombre (OpenStreetMap).
 3. `relleno.py`: completa las manzanas donde la foto muestra construcciones.
-4. `partes.sh`: llama a `escena.py` 12 veces (unos 45 minutos con 4 núcleos).
-5. `unir.py`, `acabado.py`, `vista.py` y `vuelo.py`: une, da la luz, corta los cuadritos y hace el video.
+4. El relieve (`mapa/r`) ya no está en la página: se saca del historial con
+   `git archive 3f00277 mapa/r mapa/s`.
+5. `partes.sh`: llama a `escena.py` 12 veces (unos 45 minutos con 4 núcleos).
+6. `unir.py`, `acabado.py`, `vista.py` y `vuelo.py`: une, da la luz, corta los cuadritos y hace el video.
 
 Si cambia la cámara de `escena.py`, hay que volver a correr `vista.py`: de ahí sale dónde cae cada pin.
 Las formas de calles, manzanas y edificios con nombre son reales; las casas, alturas, colores,
