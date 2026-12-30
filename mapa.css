@@ -98,7 +98,8 @@ body.mapa { margin: 0; height: 100dvh; overflow: hidden; background: #0B1410; --
   .mapa .mp-item { width: 232px; flex: none; scroll-snap-align: start; background: rgba(255, 255, 255, .09); }
   .mp-lista h2, .mp-lista h2 + p { display: none; }
   .mp-ficha { padding: 18px 18px 26px; }
-  .mp-ctrl { bottom: calc(var(--barra-h) + var(--seguro-abajo) + 170px); }
+  .mp-ctrl { bottom: auto; right: auto; left: 14px; top: calc(82px + var(--seguro-arriba)); display: flex; gap: 8px; }
+  .mapa .mp-ctrl button { height: 44px; padding: 0 15px; }
   .con-ficha .mp-ctrl { display: none; }
   .mp-rosa { width: 50px; height: 50px; right: 14px; top: calc(112px + var(--seguro-arriba)); }
   .mapa .maplibregl-ctrl-top-right { top: calc(74px + var(--seguro-arriba)); }

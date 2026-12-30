@@ -42,11 +42,12 @@ export function estiloCine(base) {
   const luz = (c, w = 1.6) => ({ "text-color": c, "text-halo-color": "rgba(6,14,11,.88)", "text-halo-width": w, "text-halo-blur": .5 });
   const de = (t) => ["==", ["get", "t"], t];
   const letra = (talla, extra = {}) => ({ "text-field": ["get", "n"], "text-font": ["figtree"], "text-size": talla, ...extra });
+  // En pantallas finas (celulares) se piden cuadritos más detallados.
   return {
     version: 8,
     glyphs: base + "letras/{fontstack}/{range}.pbf",
     sources: {
-      cine: { type: "raster", tiles: [base + "cine/{z}/{x}/{y}.webp?v=1"], tileSize: 256, minzoom: 2, maxzoom: 6, bounds: bordes().flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Copernicus Sentinel · SRTM. Casas y colores aproximados' },
+      cine: { type: "raster", tiles: [base + "cine/{z}/{x}/{y}.webp?v=1"], tileSize: devicePixelRatio > 1.4 ? 128 : 256, minzoom: 2, maxzoom: 6, bounds: bordes().flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Copernicus Sentinel · SRTM. Casas y colores aproximados' },
       nombres: { type: "geojson", data: base + "nombres.json?v=1" },
     },
     layers: [
