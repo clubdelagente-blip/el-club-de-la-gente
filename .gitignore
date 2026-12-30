@@ -7,3 +7,5 @@ migracion-contaclub/config.js
 # públicos en el historial del repo.
 contaclub-corregir-correo-goofres.sql
 migracion-contaclub/corregir-email.js
+pruebas/node_modules/
+pruebas/package-lock.json

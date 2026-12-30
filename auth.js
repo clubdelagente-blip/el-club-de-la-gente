@@ -4,6 +4,7 @@
 import { supabase } from './supabase.js';
 import { nombresMiembros } from './nombres.js';
 import { comprimirImagen } from './imagen.js';
+import { subirPrivado } from './privado.js?v=1';
 
 const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
@@ -955,11 +956,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (pagoPendiente) {
       try {
         const fileComprimido = await comprimirImagen(pagoPendiente.file);
-        const ext = fileComprimido.name.split(".").pop();
-        const path = `comprobante-membresia-${data.user.id}-${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("contenido").upload(path, fileComprimido, { upsert: true });
-        if (upErr) throw upErr;
-        const comprobante_url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+        const comprobante_url = await subirPrivado(supabase, `membresia/${data.user.id}`, fileComprimido);
         const nuevaSolicitudId = crypto.randomUUID();
         const { error: solErr } = await supabase.from("solicitudes_membresia").insert({
           id: nuevaSolicitudId,
@@ -1140,11 +1137,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         const documentos = [];
         for (let i = 0; i < profDocs.length; i++) {
           const file = await comprimirImagen(profDocs[i]);
-          const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-          const path = `profesional-doc-${data.user.id}-${Date.now()}-${i}.${ext}`;
-          const { error: upErr } = await supabase.storage.from("contenido").upload(path, file);
-          if (upErr) console.error("Error subiendo documento:", upErr);
-          else documentos.push(supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl);
+          try { documentos.push(await subirPrivado(supabase, `profesional/${data.user.id}`, file)); }
+          catch (upErr) { console.error("Error subiendo documento:", upErr); }
         }
 
         const { error: insErr } = await supabase.from("profesionales").insert({
@@ -1162,14 +1156,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           profGuardado = true;
           // Los profesionales (incluidos los conductores Uber) hacen parte
           // del Club como aliados/socios, no como miembros que pagan una
-          // membresía -- quedan con acceso Premium mientras dure su
-          // vinculación, no bloqueados pidiéndoles que paguen.
+          // membresía. Mientras se revisa su solicitud entran con plan Gratis;
+          // al activarlos, Admin les da la Vitalicia.
           await supabase.from("perfiles").upsert({
             id: data.user.id,
             nombre,
             whatsapp: wa,
             rol: "profesional",
-            plan: "premium",
+            plan: "gratis",
           });
         }
       }

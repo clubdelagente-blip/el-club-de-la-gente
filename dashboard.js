@@ -8,7 +8,9 @@ import { comprimirImagen } from './imagen.js';
 // iOS (localStorage todavía vacío, solo la cookie tenía la sesión) este
 // cliente nunca encontraba nada por más que se reintentara.
 import { supabase } from './supabase.js';
+import { subirPrivado, abrirPrivados } from './privado.js?v=1';
 import { nombresMiembros } from './nombres.js';
+abrirPrivados(supabase);
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
 // Llave pública VAPID de notificaciones push -- no es secreta, viaja al
 // navegador a propósito (la privada vive solo en los Secrets de Supabase,
@@ -3182,11 +3184,7 @@ function abrirFormGastoNegocio(g = {}) {
     if (facturaFile) {
       try {
         const file = await comprimirImagen(facturaFile);
-        const ext = file.name.split(".").pop();
-        const path = `factura-negocio-${_contaNegocioId}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
-        if (upErr) throw upErr;
-        facturaUrl = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+        facturaUrl = await subirPrivado(supabase, `factura/${_contaNegocioId}`, file);
       } catch { toast("Error subiendo la factura"); resetBtn(); return; }
     }
     const recurrente = $("#cg-recurrente")?.checked || false;
@@ -5109,11 +5107,9 @@ async function abrirReintentarComprobante() {
     if (!file) { toast("Sube el comprobante de pago"); return; }
     btn.disabled = true; btn.textContent = "Enviando…";
     file = await comprimirImagen(file);
-    const ext = file.name.split(".").pop();
-    const path = `comprobante-membresia-${_miembroId}-${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
-    if (upErr) { toast("Error subiendo el comprobante"); btn.disabled = false; btn.textContent = "Enviar comprobante"; return; }
-    const comprobante_url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+    let comprobante_url;
+    try { comprobante_url = await subirPrivado(supabase, `membresia/${_miembroId}`, file); }
+    catch { toast("Error subiendo el comprobante"); btn.disabled = false; btn.textContent = "Enviar comprobante"; return; }
 
     const { error } = await supabase.from("solicitudes_membresia").update({
       estado: "pendiente",
@@ -5408,9 +5404,9 @@ async function cargarEducacion() {
   grid.querySelectorAll('[data-confirmar-evento]').forEach(btn => btn.addEventListener('click', async () => {
     const eventoId = btn.dataset.confirmarEvento;
     btn.disabled = true; btn.textContent = 'Confirmando…';
-    const { error } = await supabase.from('confirmaciones_evento').insert({ evento_id: eventoId, miembro_id: _miembroId });
-    if (error && error.code !== '23505') {
-      toast('Error: ' + error.message);
+    const { data: estado, error } = await supabase.rpc('confirmar_taller', { p_evento_id: eventoId, p_miembro_id: _miembroId });
+    if (error || estado !== 'ok') {
+      toast(estado === 'lleno' ? 'Este taller ya no tiene cupos' : estado === 'pasado' ? 'Este taller ya pasó' : 'No pudimos confirmar. Intenta de nuevo.');
       btn.disabled = false; btn.textContent = 'Confirmar asistencia';
       return;
     }
@@ -5982,11 +5978,9 @@ async function abrirCheckoutClub(p) {
     if (!miembroId) { toast("Debes iniciar sesión"); btn.disabled = false; return; }
 
     file = await comprimirImagen(file);
-    const ext = file.name.split(".").pop();
-    const path = `comprobante-club-${miembroId}-${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
-    if (upErr) { toast("Error subiendo el comprobante"); btn.disabled = false; btn.textContent = "Confirmar pedido"; return; }
-    const comprobante_url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+    let comprobante_url;
+    try { comprobante_url = await subirPrivado(supabase, `club/${miembroId}`, file); }
+    catch { toast("Error subiendo el comprobante"); btn.disabled = false; btn.textContent = "Confirmar pedido"; return; }
 
     // Id generado en el navegador para disparar la verificación con IA justo
     // después de guardar, sin depender de un SELECT post-insert.
@@ -6191,11 +6185,9 @@ function abrirCheckoutProducto(p) {
 
     btn.disabled = true; btn.textContent = "Enviando…";
     file = await comprimirImagen(file);
-    const ext = file.name.split(".").pop();
-    const path = `comprobante-${_miembroId}-${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
-    if (upErr) { toast("Error subiendo el comprobante"); btn.disabled = false; btn.textContent = "Confirmar pedido"; return; }
-    const comprobante_url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+    let comprobante_url;
+    try { comprobante_url = await subirPrivado(supabase, `pedido/${p.aliado_id}/${_miembroId}`, file); }
+    catch { toast("Error subiendo el comprobante"); btn.disabled = false; btn.textContent = "Confirmar pedido"; return; }
 
     // Id generado en el navegador para disparar la verificación con IA justo
     // después de guardar, sin depender de un SELECT post-insert.

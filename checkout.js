@@ -3,6 +3,7 @@
    ============================================================ */
 import { supabase } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
+import { subirPrivado } from './privado.js?v=1';
 
 const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
@@ -264,11 +265,9 @@ function wirePago() {
     btn.disabled = true; btn.textContent = "Enviando…";
 
     const fileComprimido = await comprimirImagen(file);
-    const ext = fileComprimido.name.split(".").pop();
-    const path = `comprobante-membresia-${estadoPago.miembroId}-${Date.now()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("contenido").upload(path, fileComprimido, { upsert: true });
-    if (upErr) { toast("No se pudo subir el comprobante. Revisa tu conexión e intenta de nuevo."); btn.disabled = false; btn.textContent = "Confirmar pago"; return; }
-    const comprobante_url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+    let comprobante_url;
+    try { comprobante_url = await subirPrivado(supabase, `membresia/${estadoPago.miembroId}`, fileComprimido); }
+    catch { toast("No se pudo subir el comprobante. Revisa tu conexión e intenta de nuevo."); btn.disabled = false; btn.textContent = "Confirmar pago"; return; }
 
     // Id generado en el navegador (no depende de que el SELECT post-insert
     // tenga permiso de RLS para devolverlo -- evita el mismo bug de "no se

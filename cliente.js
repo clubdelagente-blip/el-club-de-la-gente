@@ -11,7 +11,7 @@
    mesa quedan identificados igual, y "Nuevo pedido" en el mostrador
    (dashboard.js) puede usar ese mismo WhatsApp para sumarle el sello.
    ============================================================ */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

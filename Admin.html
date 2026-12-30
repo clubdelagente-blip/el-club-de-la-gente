@@ -12,8 +12,8 @@
   <link rel="stylesheet" href="styles.css?v=146">
   <link rel="stylesheet" href="admin.css?v=24">
   <link rel="stylesheet" href="promo-tarjeta.css?v=1">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <link rel="stylesheet" href="vendor/cropper-1.6.2.min.css">
+  <script src="vendor/cropper-1.6.2.min.js"></script>
 </head>
 <body>
   <div class="page-loader" id="page-loader"><img src="icon-club-isotipo.png" alt=""></div>
@@ -152,20 +152,22 @@
   <!-- ============================================================
        SCRIPTS
        ============================================================ -->
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/opus-recorder@8.0.5/dist/recorder.min.js"></script>
+  <script src="vendor/lucide-0.460.0.min.js"></script>
+  <script src="vendor/opus-recorder-8.0.5.min.js"></script>
   <script src="admin-data.js?v=7"></script>
-  <script src="admin.js?v=43"></script>
+  <script src="admin.js?v=44"></script>
   <script type="module">
 /* ---- ADMIN CMS — inline para evitar caché ---- */
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { comprimirImagen } from './imagen.js';
+import { subirPrivado, abrirPrivados } from './privado.js?v=1';
 import { tarjetaPromo, promoVencida } from './promo-tarjeta.js?v=1';
 
 const supabase = createClient(
   "https://egwaedadpqfwnbfosiao.supabase.co",
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnd2FlZGFkcHFmd25iZm9zaWFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3Njc2ODcsImV4cCI6MjA5NjM0MzY4N30.NrBPX8HhTcs_y-QG3o_GoEAednFc0TqUunkQe1dblT4"
 );
+abrirPrivados(supabase);
 const $ = (s) => document.querySelector(s);
 const ic = (n) => `<i data-lucide="${n}"></i>`;
 // Escapa texto de usuarios (postulaciones publicas, formularios de aliados/profesionales)
@@ -513,6 +515,63 @@ function formatearInputMoneda(input){
 }
 function valorMoneda(input){return parseInt((input?.value||'').replace(/\D/g,''))||0;}
 function abrirModal(t,s,b){$("#modal-title").textContent=t;$("#modal-sub").textContent=s;$("#modal-body").innerHTML=b;$("#ad-modal-ov").classList.add("is-open");window.bloquearScroll?.();if(window.lucide)lucide.createIcons();}
+// Pasa a la carpeta privada los archivos que quedaron en la pública. Cada uno
+// se copia, se cambia su dirección en la base y solo entonces se borra el viejo:
+// si algo falla a mitad de camino, el archivo sigue donde estaba.
+const ARCHIVOS_PRIVADOS=[
+  ['solicitudes_membresia','comprobante_url',f=>`membresia/${f.miembro_id}`,'miembro_id'],
+  ['pedidos_club','comprobante_url',f=>`club/${f.miembro_id}`,'miembro_id'],
+  ['pedidos','comprobante_url',f=>`pedido/${f.aliado_id}/${f.miembro_id}`,'aliado_id,miembro_id'],
+  ['negocio_carta_pedidos','comprobante_url',f=>`carta/${f.negocio_id}`,'negocio_id'],
+  ['negocio_gastos','factura_url',f=>`factura/${f.negocio_id}`,'negocio_id'],
+  ['gastos','factura_url',()=>'club-factura',''],
+  ['aliados','contrato_url',()=>'contrato',''],
+  ['profesionales','contrato_url',()=>'contrato',''],
+  ['profesionales','documentos',f=>`profesional/${f.user_id||f.id}`,'user_id'],
+];
+const PUBLICA='/storage/v1/object/public/contenido/';
+async function pasarAPrivado(avisar){
+  const nuevas=new Map();let hechos=0,fallas=0;
+  const mover=async(url,carpeta)=>{
+    if(!String(url||'').includes(PUBLICA))return url;
+    if(!nuevas.has(url)){
+      const ruta=decodeURIComponent(url.split(PUBLICA)[1].split('?')[0]);
+      const{data,error}=await supabase.storage.from('contenido').download(ruta);
+      if(error)throw error;
+      nuevas.set(url,await subirPrivado(supabase,carpeta,new File([data],ruta.split('/').pop(),{type:data.type})));
+    }
+    return nuevas.get(url);
+  };
+  for(const[tabla,campo,carpeta,extra]of ARCHIVOS_PRIVADOS){
+    let desde=null;
+    for(;;){
+      let q=supabase.from(tabla).select(['id',campo,extra].filter(Boolean).join(',')).not(campo,'is',null).order('id').limit(500);
+      if(desde!==null)q=q.gt('id',desde);
+      const{data,error}=await q;
+      if(error){fallas++;console.error(tabla,campo,error);break;}
+      if(!data.length)break;
+      desde=data[data.length-1].id;
+      for(const f of data){
+        const lista=[].concat(f[campo]);
+        if(!lista.some(u=>String(u||'').includes(PUBLICA)))continue;
+        try{
+          const nueva=[];for(const u of lista)nueva.push(await mover(u,carpeta(f)));
+          const{data:ok,error:e}=await supabase.from(tabla).update({[campo]:Array.isArray(f[campo])?nueva:nueva[0]}).eq('id',f.id).select('id');
+          if(e||!ok?.length)throw e||new Error('sin permiso');
+          // Lo borra solo cuando ninguna otra fila de esta tabla lo usa.
+          for(const u of lista.filter(u=>String(u||'').includes(PUBLICA))){
+            if(!Array.isArray(f[campo])){const{count}=await supabase.from(tabla).select('id',{count:'exact',head:true}).eq(campo,u);if(count!==0)continue;}
+            const{data:borrado,error:eb}=await supabase.storage.from('contenido').remove([decodeURIComponent(u.split(PUBLICA)[1].split('?')[0])]);
+            if(eb||!borrado?.length)throw eb||new Error('no se borró el público');
+          }
+          hechos++;
+        }catch(err){fallas++;console.error('No se pudo pasar a privado',tabla,f.id,err);}
+        avisar(hechos,fallas);
+      }
+    }
+  }
+  return{hechos,fallas};
+}
 async function subirImagen(file){file=await comprimirImagen(file);const ext=file.name.split('.').pop();const path=`${Date.now()}-${Math.random().toString(36).substr(2,5)}.${ext}`;const{error}=await supabase.storage.from('contenido').upload(path,file);if(error)throw error;return supabase.storage.from('contenido').getPublicUrl(path).data.publicUrl;}
 
 // Mismo mapeo de colores por categoría que app-cms.js/directorio.js, usado
@@ -1859,7 +1918,7 @@ function bindFormAliado(){
       if(file)try{imagen_url=await subirImagen(file);}catch(_){toast('Error al subir imagen');}
       let contrato_url=$("#fa-contrato-url")?.value||null;
       const contratoFile=$("#fa-contrato")?.files?.[0];
-      if(contratoFile)try{contrato_url=await subirImagen(contratoFile);}catch(_){toast('Error al subir el contrato');}
+      if(contratoFile)try{contrato_url=await subirPrivado(supabase,'contrato',await comprimirImagen(contratoFile));}catch(_){toast('Error al subir el contrato');}
       const planesSel=$("#fa-planes")?.value.split(',').map(s=>s.trim()).filter(Boolean);
       const subcategorias=($("#fa-subcat")?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
       let waAliado=($("#fa-wa")?.value||'').replace(/\D/g,'');
@@ -2505,12 +2564,14 @@ function bindFormProf(p={}){setTimeout(()=>{
     const file=$("#pf-img")?.files?.[0];if(file)try{imagen_url=await subirImagen(file);}catch(_){}
     let contrato_url=$("#pf-contrato-url")?.value||null;
     const contratoFile=$("#pf-contrato")?.files?.[0];
-    if(contratoFile)try{contrato_url=await subirImagen(contratoFile);}catch(_){toast('Error al subir el contrato');}
+    if(contratoFile)try{contrato_url=await subirPrivado(supabase,'contrato',await comprimirImagen(contratoFile));}catch(_){toast('Error al subir el contrato');}
     let waProf=($("#pf-wa")?.value||"").replace(/\D/g,"");
     while(waProf.length>10&&waProf.startsWith("57"))waProf=waProf.slice(2);
     const payload={nombre,area:$("#pf-area")?.value.trim()||null,whatsapp:waProf||null,es_conductor:!!$("#pf-es-conductor")?.checked,mostrar_landing:!!$("#pf-mostrar-landing")?.checked,mostrar_premium:!!$("#pf-mostrar-premium")?.checked,descripcion:$("#pf-desc")?.value.trim()||null,imagen_url,fecha_inicio:$("#pf-fecha-inicio")?.value||null,fecha_fin:pfFechaFin,contrato_url,activo:true};
     const id=btn.dataset.id;
     id?await supabase.from('profesionales').update(payload).eq('id',id):await supabase.from('profesionales').insert(payload);
+    // Guardar también lo activa: recibe la misma Vitalicia que con "Activar".
+    const antes=_profesionales.find(x=>x.id===id);if(antes?.user_id&&!antes.activo)await supabase.from('perfiles').update({plan:'vitalicia'}).eq('id',antes.user_id);
     window.cerrarModal?.();cargarProfesionales();toast(id?'Profesional actualizado ✓':'Profesional agregado ✓');
   });
   if(p.id){
@@ -3237,7 +3298,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         let facturaUrl=$("#gf-factura-url")?.value||null;
         const facturaFile=$("#gf-factura")?.files?.[0];
         if(facturaFile){
-          try{facturaUrl=await subirImagen(facturaFile);}
+          try{facturaUrl=await subirPrivado(supabase,'club-factura',await comprimirImagen(facturaFile));}
           catch(_){toast('Error subiendo la factura');resetBtn();return;}
         }
         const payload={categoria_id:categoriaId||null,proveedor:proveedor||null,monto,fecha,nota,factura_url:facturaUrl};
@@ -3955,6 +4016,14 @@ document.addEventListener('DOMContentLoaded',async()=>{
       toast('Número guardado ✓');
       return;
     }
+    if(e.target.closest('#cfg-privado')){
+      const btn=e.target.closest('#cfg-privado'),est=$("#cfg-privado-estado");
+      btn.disabled=true;est.textContent='Moviendo archivos… no cierres esta página.';
+      const r=await pasarAPrivado((h,f)=>{est.textContent=`Moviendo archivos… ${h} listos${f?`, ${f} con problema`:''}. No cierres esta página.`;}).catch(()=>null);
+      btn.disabled=false;
+      est.textContent=!r?'Se cortó a mitad de camino. Tócalo otra vez para seguir.':r.fallas?`${r.hechos} listos y ${r.fallas} no se pudieron mover. Tócalo otra vez para intentarlo.`:r.hechos?`Listo: ${r.hechos} archivos pasados a privado.`:'Todo está en privado: no quedaba nada por mover.';
+      return;
+    }
     if(e.target.closest('#cfg-grupo-save')){
       const btn=e.target.closest('#cfg-grupo-save');
       const moto=$("#cfg-grupo-moto")?.value.trim()||null;
@@ -4113,7 +4182,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
       btn.disabled=true;btn.textContent='Creando…';
       try{
         let comprobante_url=null;
-        if(comprobanteFile)comprobante_url=await subirImagen(comprobanteFile);
+        if(comprobanteFile)comprobante_url=await subirPrivado(supabase,'club-venta',await comprimirImagen(comprobanteFile));
         const{data:sesion}=await supabase.auth.getSession();
         const r=await fetch('https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/vender-membresia-manual',{
           method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(sesion?.session?.access_token||'')},
