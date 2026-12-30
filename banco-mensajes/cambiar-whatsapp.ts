@@ -90,20 +90,15 @@ Deno.serve(async (req: Request) => {
 
     // ── ENVIAR OTP AL NÚMERO NUEVO ───────────────────────────────────────────
     if (action === "send") {
-      const { data: reciente } = await supabase
-        .from("otp_tokens").select("created_at").eq("phone", digits).eq("used", false)
-        .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (reciente) {
-        const segs = (Date.now() - new Date(reciente.created_at).getTime()) / 1000;
-        if (segs < 60) return json({ error: "Espera un momento antes de solicitar otro código." }, 429);
-      }
-
-      await supabase.from("otp_tokens").delete().eq("phone", digits);
-      const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+      // Topes de envío: los pone la base de datos (trg_limitar_codigos).
+      const otpCode = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
       const codeHash = await hashCode(otpCode);
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const { error: insertErr } = await supabase.from("otp_tokens").insert({ phone: digits, code_hash: codeHash, expires_at: expiresAt });
+      if (insertErr?.message?.includes("otp_limite")) return json({ error: "Pediste varios códigos seguidos. Espera unos minutos e intenta de nuevo." }, 429);
       if (insertErr) { console.error("[send] Error guardando OTP:", insertErr); return json({ error: "Error interno. Intenta de nuevo." }, 500); }
+      // Los códigos anteriores de este número dejan de servir.
+      await supabase.from("otp_tokens").update({ used: true }).eq("phone", digits).eq("used", false).neq("code_hash", codeHash);
 
       const to = `+57${digits}`;
       const body = `Tu código para confirmar tu nuevo WhatsApp en *El Club de la Gente* es:\n\n*${otpCode}*\n\nVálido por 10 minutos. No lo compartas con nadie.`;
@@ -136,9 +131,17 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Demasiados intentos. Solicita un código nuevo." }, 429);
       }
 
+      // El intento se cuenta ANTES de comparar, y solo si nadie lo contó a la vez:
+      // así no sirve mandar muchos códigos en paralelo para saltarse el límite.
+      const contar = supabase.from("otp_tokens")
+        .update({ intentos: (token.intentos ?? 0) + 1 }).eq("id", token.id).eq("used", false);
+      const { data: contado } = await (token.intentos == null
+        ? contar.is("intentos", null)
+        : contar.eq("intentos", token.intentos)).select("id");
+      if (!contado?.length) return json({ error: "Espera un momento e intenta de nuevo." }, 429);
+
       const codeHash = await hashCode(otp);
       if (token.code_hash !== codeHash) {
-        await supabase.from("otp_tokens").update({ intentos: (token.intentos ?? 0) + 1 }).eq("id", token.id);
         return json({ error: "Código incorrecto o vencido. Solicita uno nuevo." }, 401);
       }
       await supabase.from("otp_tokens").update({ used: true }).eq("id", token.id);

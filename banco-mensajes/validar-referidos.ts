@@ -1,5 +1,10 @@
 // validar-referidos — El Club de la Gente
 // Supabase Edge Function · JWT: OFF
+//
+// La llaman verificar-comprobante y aprobar-membresias sin sesión. No importa
+// quién la llame: solo premia si el invitado tiene un pago registrado, y una
+// sola vez por invitado.
+//
 // Después de cada pago aprobado, revisa si el nuevo miembro tiene referidor
 // y le da sus premios reales:
 //
@@ -26,7 +31,7 @@ const SUPABASE_SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  const { miembro_id } = await req.json();
+  const { miembro_id } = await req.json().catch(() => ({}));
   if (!miembro_id) return new Response("miembro_id requerido", { status: 400 });
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
@@ -45,6 +50,20 @@ Deno.serve(async (req: Request) => {
 
   const referidorId = miembro.referido_por;
 
+  // Sin un pago real del invitado no hay premio.
+  const { data: pago, error: errPago } = await supabase
+    .from("pagos")
+    .select("miembro_id")
+    .eq("miembro_id", miembro_id)
+    .gt("monto", 0)
+    .limit(1)
+    .maybeSingle();
+  if (errPago) {
+    console.error("Error buscando el pago del invitado:", errPago);
+    return new Response("Error", { status: 500 });
+  }
+  if (!pago) return new Response("El invitado todavía no ha pagado", { status: 200 });
+
   const { data: referidor, error: errRef } = await supabase
     .from("perfiles")
     .select("plan, vitalicia_pendiente, fecha_vencimiento")
@@ -54,7 +73,20 @@ Deno.serve(async (req: Request) => {
   if (errRef || !referidor) return new Response("Referidor no encontrado", { status: 200 });
 
   // ---- 1. Mes gratis por ESTE referido (una sola vez por referido) ----
+  // Se aparta el premio antes de entregarlo: si llegan dos llamadas a la vez,
+  // solo una lo consigue.
+  let premioApartado = false;
   if (!miembro.referido_bonus_otorgado && referidor.plan !== "vitalicia") {
+    const { data: apartado, error: errApartar } = await supabase
+      .from("perfiles")
+      .update({ referido_bonus_otorgado: true })
+      .eq("id", miembro_id)
+      .not("referido_bonus_otorgado", "is", true)
+      .select("id");
+    if (errApartar) console.error("Error apartando el premio:", errApartar);
+    premioApartado = !errApartar && (apartado?.length ?? 0) > 0;
+  }
+  if (premioApartado) {
     const hoy = new Date();
     const vencActual = referidor.fecha_vencimiento ? new Date(referidor.fecha_vencimiento + "T00:00:00") : null;
     const tienePlanPagoActivo = ["basica", "premium"].includes(referidor.plan as string) && vencActual !== null && vencActual > hoy;
@@ -86,17 +118,13 @@ Deno.serve(async (req: Request) => {
 
     if (errBono) {
       console.error("Error dando el mes gratis por referido:", errBono);
+      await supabase.from("perfiles").update({ referido_bonus_otorgado: false }).eq("id", miembro_id);
     } else if (!actualizado) {
       // Se volvió Vitalicia justo en este instante (ver nota arriba) -- no
       // se le pisa nada, y como ya tiene lo mejor posible, el referido
       // igual se marca como "ya premiado" para no reintentar el mes gratis
       // después.
       referidor.plan = "vitalicia";
-      const { error: errMarcaVit } = await supabase
-        .from("perfiles")
-        .update({ referido_bonus_otorgado: true })
-        .eq("id", miembro_id);
-      if (errMarcaVit) console.error("Error marcando referido_bonus_otorgado (ya era vitalicia):", errMarcaVit);
       console.log(`Referidor ${referidorId} ya era vitalicia al momento de dar el mes gratis -- no se tocó el plan.`);
     } else {
       // Reflejar el cambio en la variable local -- el chequeo de vitalicia
@@ -104,12 +132,6 @@ Deno.serve(async (req: Request) => {
       // fecha ya actualizados, no los de antes del mes gratis.
       referidor.plan = actualizado.plan;
       referidor.fecha_vencimiento = actualizado.fecha_vencimiento;
-
-      const { error: errMarca } = await supabase
-        .from("perfiles")
-        .update({ referido_bonus_otorgado: true })
-        .eq("id", miembro_id);
-      if (errMarca) console.error("Error marcando referido_bonus_otorgado:", errMarca);
 
       const fechaFmtBono = new Date(nuevaFechaStr + "T00:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" });
       const { error: notifBono } = await supabase.from("notificaciones_miembro").insert({

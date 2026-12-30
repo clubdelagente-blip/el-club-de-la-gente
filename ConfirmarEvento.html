@@ -138,16 +138,17 @@
 
     const fechaFmt = new Date(evento.fecha + "T00:00:00").toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     function renderInvitacion() {
       card.innerHTML = `
-        ${evento.imagen_url ? `<img src="${evento.imagen_url}" alt="${evento.titulo}" class="flyer">` : ""}
+        ${evento.imagen_url ? `<img src="${esc(evento.imagen_url)}" alt="${esc(evento.titulo)}" class="flyer">` : ""}
         <div class="estado-lbl estado-lbl--ok">Taller de El Club de la Gente</div>
-        <div class="evento-titulo">${evento.titulo}</div>
-        ${evento.descripcion ? `<p class="evento-desc">${evento.descripcion}</p>` : ""}
+        <div class="evento-titulo">${esc(evento.titulo)}</div>
+        ${evento.descripcion ? `<p class="evento-desc">${esc(evento.descripcion)}</p>` : ""}
         <hr class="divider">
         <div class="detalle"><span class="detalle__lbl">Fecha</span><span class="detalle__val">${fechaFmt}</span></div>
-        ${evento.lugar ? `<div class="detalle"><span class="detalle__lbl">Lugar</span><span class="detalle__val">${evento.lugar}</span></div>` : ""}
-        ${evento.facilitadores_educacion?.nombre ? `<div class="detalle"><span class="detalle__lbl">Dicta</span><span class="detalle__val">${evento.facilitadores_educacion.nombre}</span></div>` : ""}
+        ${evento.lugar ? `<div class="detalle"><span class="detalle__lbl">Lugar</span><span class="detalle__val">${esc(evento.lugar)}</span></div>` : ""}
+        ${evento.facilitadores_educacion?.nombre ? `<div class="detalle"><span class="detalle__lbl">Dicta</span><span class="detalle__val">${esc(evento.facilitadores_educacion.nombre)}</span></div>` : ""}
         <hr class="divider">
         <button id="btn-confirmar" class="btn-confirmar">Confirmo que voy</button>
       `;
@@ -158,8 +159,8 @@
       card.innerHTML = `
         <div class="estado-ic estado-ic--ok">✓</div>
         <div class="estado-lbl estado-lbl--ok">Asistencia confirmada</div>
-        <div class="evento-titulo" style="font-size:22px">${miembro.nombre}, te esperamos</div>
-        <p class="evento-desc">${evento.titulo} — ${fechaFmt}${evento.lugar ? " en " + evento.lugar : ""}.</p>
+        <div class="evento-titulo" style="font-size:22px">${esc(miembro.nombre)}, te esperamos</div>
+        <p class="evento-desc">${esc(evento.titulo)} — ${fechaFmt}${evento.lugar ? " en " + esc(evento.lugar) : ""}.</p>
       `;
     }
 

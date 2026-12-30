@@ -210,9 +210,9 @@ async function cargarAliados() {
 // círculo de color + texto debajo.
 function renderFiltros() {
   $("#dir-filtros").innerHTML = GRUPOS.map(g => `
-    <button class="dir-chip${g === filtroActivo ? " is-on" : ""}" data-grupo="${g}" style="${g === "Todos" ? "" : ccVars(g)}">
+    <button class="dir-chip${g === filtroActivo ? " is-on" : ""}" data-grupo="${esc(g)}" style="${g === "Todos" ? "" : ccVars(g)}">
       <span class="dir-chip__circle">${ic(g === "Todos" ? "layout-grid" : iconoCategoria(g))}</span>
-      <span class="dir-chip__lbl">${g}</span>
+      <span class="dir-chip__lbl">${esc(g)}</span>
     </button>`
   ).join("");
   if (window.lucide) lucide.createIcons();
@@ -231,7 +231,7 @@ function aliadosFiltrados() {
 function renderGrid() {
   const list = aliadosFiltrados();
   const cont = $("#dir-grid");
-  $("#dir-count").innerHTML = `<b>${list.length}</b> ${list.length === 1 ? "aliado" : "aliados"}${filtroActivo !== "Todos" ? " · " + filtroActivo : ""}`;
+  $("#dir-count").innerHTML = `<b>${list.length}</b> ${list.length === 1 ? "aliado" : "aliados"}${filtroActivo !== "Todos" ? " · " + esc(filtroActivo) : ""}`;
 
   if (!list.length) {
     if (ERROR_CARGA) {
@@ -260,12 +260,12 @@ function renderGrid() {
     <article class="dir-card" data-aliado="${a.id}" tabindex="0" style="${ccVars(a.categoria)};animation-delay:${Math.min(i * 45, 400)}ms">
       <div class="dir-card__logo">
         ${a.imagen_url
-          ? `<img src="${a.imagen_url}" alt="">`
+          ? `<img src="${esc(a.imagen_url)}" alt="">`
           : `<span class="dir-card__logo-ic">${ic(iconoCategoria(a.categoria))}</span>`}
       </div>
-      <div class="dir-card__nombre">${a.nombre}</div>
-      <div class="dir-card__cat">${a.categoria || "Aliado del Club"}</div>
-      <div class="dir-card__badge">${ic("flame")}<span>${a.descuento || "Beneficio especial"}</span></div>
+      <div class="dir-card__nombre">${esc(a.nombre)}</div>
+      <div class="dir-card__cat">${esc(a.categoria || "Aliado del Club")}</div>
+      <div class="dir-card__badge">${ic("flame")}<span>${esc(a.descuento || "Beneficio especial")}</span></div>
     </article>`).join("") + proximoCard;
   if (window.lucide) lucide.createIcons();
 }
@@ -557,11 +557,11 @@ function sheetAliado(a) {
     <div style="background:linear-gradient(135deg, var(--cc-soft), transparent 70%);border-radius:18px;padding:16px;margin:-6px -6px 14px">
       <div style="display:flex;align-items:center;gap:14px">
         <div style="width:60px;height:60px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 4px #fff, 0 6px 18px -8px var(--cc-glow)">
-          ${a.imagen_url ? `<img src="${a.imagen_url}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span style="color:${cc}">${ic(iconoCategoria(a.categoria))}</span>`}
+          ${a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : `<span style="color:${cc}">${ic(iconoCategoria(a.categoria))}</span>`}
         </div>
         <div style="min-width:0;flex:1">
-          <div class="sheet__cat" style="color:${cc}">${a.categoria || "Aliado del Club"}</div>
-          <h2 class="sheet__nombre" style="margin-top:2px">${a.nombre}</h2>
+          <div class="sheet__cat" style="color:${cc}">${esc(a.categoria || "Aliado del Club")}</div>
+          <h2 class="sheet__nombre" style="margin-top:2px">${esc(a.nombre)}</h2>
         </div>
       </div>
       <div class="ali-pie">
@@ -592,7 +592,7 @@ function sheetAliado(a) {
       if (!fotos.length) return '';
       return `
         <div class="aliado-carrusel-wrap">
-          <div class="aliado-carrusel">${fotos.map(url => esVideo(url) ? `<video src="${url}" muted autoplay loop playsinline></video>` : `<img src="${url}" alt="${a.nombre}">`).join("")}</div>
+          <div class="aliado-carrusel">${fotos.map(url => esVideo(url) ? `<video src="${esc(url)}" muted autoplay loop playsinline></video>` : `<img src="${esc(url)}" alt="${esc(a.nombre)}">`).join("")}</div>
           ${fotos.length > 1 ? `<div class="aliado-carrusel-dots">${fotos.map((_, i) => `<span class="aliado-carrusel-dot${i === 0 ? " is-on" : ""}" data-dot="${i}" style="--cc:${cc}"></span>`).join("")}</div>` : ""}
         </div>`;
     })()}
@@ -604,8 +604,8 @@ function sheetAliado(a) {
     ${(a.direccion || a.maps_url) ? `
     <div class="sheet__sub">Cómo llegar</div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--cc-soft);border-radius:12px;padding:14px 16px;margin-bottom:4px">
-      ${a.direccion ? `<span style="font-size:13.5px;color:var(--tinta);display:flex;align-items:center;gap:7px;font-weight:600">${ic("map-pin")}${a.direccion}</span>` : '<span></span>'}
-      ${a.maps_url ? `<a href="${a.maps_url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:8px 14px;background:${cc};color:#fff;border-radius:99px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap">${ic("navigation")}Ver en mapa</a>` : ''}
+      ${a.direccion ? `<span style="font-size:13.5px;color:var(--tinta);display:flex;align-items:center;gap:7px;font-weight:600">${ic("map-pin")}${esc(a.direccion)}</span>` : '<span></span>'}
+      ${/^https?:\/\//i.test(a.maps_url || "") ? `<a href="${esc(a.maps_url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:8px 14px;background:${cc};color:#fff;border-radius:99px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap">${ic("navigation")}Ver en mapa</a>` : ''}
     </div>` : ''}
 
     <div class="sheet__sub" style="margin-top:34px">Reseñas${resenas.length ? ` · ${avgResena.toFixed(1)} (${resenas.length})` : ''}</div>

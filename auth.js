@@ -387,6 +387,7 @@ function elegirRol(rol) {
   $("#reg-title").textContent   = title[rol]   || title.miembro;
 
   $("#form-registro").hidden    = rol !== "miembro";
+  $("#reg-paso-otp").hidden     = true;
   $("#form-aliado").hidden      = rol !== "aliado";
   $("#form-profesional").hidden = rol !== "profesional";
   if (rol === "profesional") { profDocs = []; renderProfDocsGrid(); }
@@ -779,7 +780,29 @@ document.addEventListener("DOMContentLoaded", async () => {
     location.href = "Perfil.html";
   });
 
-  // ---------- REGISTRO MIEMBRO ----------
+  // ---------- REGISTRO MIEMBRO (2 pasos: datos → código de WhatsApp) ----------
+  let _registro = null;
+
+  async function llamarOtp(cuerpo) {
+    try {
+      const res = await fetch("https://egwaedadpqfwnbfosiao.supabase.co/functions/v1/auth-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cuerpo),
+      });
+      const j = await res.json();
+      return res.ok || j?.error ? j : { error: "No pudimos conectar. Intenta de nuevo." };
+    } catch (_) {
+      return { error: "Error de conexión. Intenta de nuevo." };
+    }
+  }
+
+  function cerrarPasoCodigo() {
+    _registro = null;
+    $("#reg-paso-otp").hidden = true;
+    $("#form-registro").hidden = false;
+  }
+
   $("#form-registro")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector("button[type=submit]");
@@ -787,9 +810,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const fechaISO = $("#campo-fecha").value;
     const whatsapp = $("#campo-wa").value.trim();
     const waDigits = normalizarWhatsapp(whatsapp);
-    const email = waDigits + "@clubdelagente.app";   // siempre solo dígitos
 
     if (!nombre || !waDigits) { mostrarError("Completa todos los campos."); return; }
+    if (!/^3\d{9}$/.test(waDigits)) { mostrarError("Escribe un WhatsApp colombiano de 10 dígitos, que empiece en 3."); return; }
 
     // Validación propia de la fecha -- el navegador ya bloquea con min/max
     // (Registro.html:170) pero con su propio mensaje, en otro idioma o estilo
@@ -801,29 +824,68 @@ document.addEventListener("DOMContentLoaded", async () => {
       mostrarError("Ingresa una fecha de nacimiento válida (entre 1920 y 2012)."); return;
     }
 
+    // Primero se comprueba que el WhatsApp es de quien se registra; la cuenta
+    // la crea auth-otp recién con el código correcto.
     setLoading(btn, true, "Crear mi cuenta →");
+    const envio = await llamarOtp({ action: "send", phone: waDigits });
+    setLoading(btn, false, "Crear mi cuenta →");
+    if (envio.error) { mostrarError(envio.error); return; }
+    _registro = { nombre, fechaISO, waDigits };
+    $("#reg-otp-msg").textContent = `Enviamos un código de 6 dígitos al WhatsApp ${waDigits.replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3")}. Escríbelo aquí para crear tu cuenta.`;
+    $("#reg-otp").value = "";
+    $("#form-registro").hidden = true;
+    $("#reg-paso-otp").hidden = false;
+    setTimeout(() => $("#reg-otp")?.focus(), 50);
+  });
 
-    const rnd = new Uint8Array(32);
-    crypto.getRandomValues(rnd);
-    const password = Array.from(rnd).map(b => b.toString(16).padStart(2, "0")).join("");
+  $("#reg-otp-volver")?.addEventListener("click", cerrarPasoCodigo);
+  $("#reg-otp-reenviar")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget;
+    if (!_registro) return;
+    b.disabled = true; b.textContent = "Enviando…";
+    const envio = await llamarOtp({ action: "send", phone: _registro.waDigits });
+    b.textContent = envio.error ? "Reenviar código" : "Código reenviado ✓";
+    if (envio.error) mostrarError(envio.error);
+    setTimeout(() => { b.disabled = false; b.textContent = "Reenviar código"; }, envio.error ? 5000 : 30000);
+  });
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        // Siempre el número ya normalizado (sin "57" duplicado) -- este es el
-        // valor que se guarda en "perfiles" y el que recibe cada WhatsApp que
-        // le mandemos, así que tiene que quedar limpio desde aquí.
-        data: { nombre, whatsapp: waDigits, fecha_nacimiento: fechaISO, rol: "miembro" }
-      }
-    });
+  $("#reg-paso-otp")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!_registro) return;
+    const btn = e.target.querySelector("button[type=submit]");
+    const TXT_BTN = "Confirmar y crear mi cuenta →";
+    let { nombre, fechaISO } = _registro;
+    const { waDigits } = _registro;
+    const code = $("#reg-otp").value.replace(/\s/g, "");
+    if (!/^\d{6}$/.test(code)) { mostrarError("El código debe tener 6 dígitos."); return; }
 
-    if (error) {
-      setLoading(btn, false, "Crear mi cuenta →");
-      mostrarError(error.message === "User already registered"
-        ? "Este WhatsApp ya tiene una cuenta. Inicia sesión."
-        : "Error al crear la cuenta. Intenta de nuevo.");
+    setLoading(btn, true, TXT_BTN);
+    const verif = await llamarOtp({ action: "verify", phone: waDigits, code, registro: { nombre, fecha_nacimiento: fechaISO } });
+    if (verif.error) { setLoading(btn, false, TXT_BTN); mostrarError(verif.error); return; }
+    const { data, error } = await supabase.auth.verifyOtp({ token_hash: verif.hashed_token, type: "email" });
+    if (error || !data?.user) {
+      setLoading(btn, false, TXT_BTN);
+      mostrarError("No pudimos abrir tu cuenta. Pide un código nuevo e intenta otra vez.");
       return;
+    }
+
+    // Ese WhatsApp ya tenía cuenta: se entra a la suya, sin pisarle el perfil.
+    // Excepción: una cuenta gratis que nadie había confirmado se completa con
+    // los datos de quien sí demostró ser el dueño del número.
+    let yaTeniaCuenta = false;
+    if (verif.existente) {
+      const { data: previo } = await supabase.from("perfiles").select("nombre, rol, plan, fecha_nacimiento").eq("id", data.user.id).maybeSingle();
+      const sinPlan = !previo?.plan || ["gratis", "sin_plan"].includes(previo.plan);
+      yaTeniaCuenta = !!previo?.nombre && !(verif.recuperada && sinPlan);
+      if (yaTeniaCuenta) {
+        nombre = previo.nombre;
+        fechaISO = previo.fecha_nacimiento || fechaISO;
+        if (!pendingPago) {
+          localStorage.setItem("ecdlg_perfil", JSON.stringify({ nombre, primerNombre: nombre.split(" ")[0], rol: previo.rol || "miembro" }));
+          location.href = "Perfil.html";
+          return;
+        }
+      }
     }
 
     const mision = calcularMision(fechaISO);
@@ -837,9 +899,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Guardar el perfil en Supabase — si esto falla, la cuenta de Auth existe
     // pero la persona queda sin fila en "perfiles" (sin plan, sin nada), un
     // estado roto que antes pasaba desapercibido. Ahora se revisa el error.
-    let perfilGuardado = false;
+    let perfilGuardado = yaTeniaCuenta;
     try {
-      if (data.user) {
+      if (data.user && !yaTeniaCuenta) {
         // El referido guardado en localStorage puede quedar viejo (el
         // referidor borró su cuenta, o se limpió la base) -- si ya no existe,
         // se registra sin referidor en vez de romper todo el registro por
@@ -876,7 +938,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       console.error("Error en registro:", e);
     }
 
-    setLoading(btn, false, "Crear mi cuenta →");
+    setLoading(btn, false, TXT_BTN);
 
     if (!perfilGuardado) {
       mostrarError("Tu cuenta se creó, pero hubo un error guardando tu perfil. Escríbenos por WhatsApp para completarlo.");

@@ -180,6 +180,18 @@
               <button type="submit" class="btn btn--primario btn--bloque">Crear mi cuenta <span class="ar">&rarr;</span></button>
             </form>
 
+            <!-- MIEMBRO, paso 2: código de WhatsApp -->
+            <form class="auth-form" id="reg-paso-otp" hidden novalidate>
+              <p class="auth-desc" id="reg-otp-msg" style="margin-bottom:16px"></p>
+              <div class="campo">
+                <label for="reg-otp">Código de WhatsApp</label>
+                <input type="text" id="reg-otp" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" style="letter-spacing:.3em">
+              </div>
+              <button type="submit" class="btn btn--primario btn--bloque">Confirmar y crear mi cuenta <span class="ar">&rarr;</span></button>
+              <div class="auth-switch">¿No te llegó? <button type="button" id="reg-otp-reenviar">Reenviar código</button></div>
+              <div class="auth-switch" style="margin-top:8px"><button type="button" id="reg-otp-volver">Cambiar mis datos</button></div>
+            </form>
+
             <!-- Formulario ALIADO -->
             <form class="auth-form" id="form-aliado" hidden>
               <div class="campo">
@@ -444,7 +456,7 @@
 
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="gesto-volver.js?v=1"></script>
-  <script type="module" src="auth.js?v=84"></script>
+  <script type="module" src="auth.js?v=85"></script>
 
   <template id="__bundler_thumbnail">
     <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
