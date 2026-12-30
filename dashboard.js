@@ -7137,7 +7137,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }).catch(() => {});
       }
 
-      if (categoriasParaEspejar) renderChipsInteres(categoriasParaEspejar, [], session.user.id);
+      if (categoriasParaEspejar) renderChipsInteres(categoriasParaEspejar, [], _miembroId);
 
       mostrarSegInterstitial("seg-final-gracias");
       lanzarConfetiSeg();
