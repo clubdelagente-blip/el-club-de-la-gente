@@ -314,3 +314,41 @@ test("todas las páginas abren sin errores y sin librerías de afuera", async ()
     await v.contexto.close();
   }
 });
+
+test("Admin: Suscripciones muestra quién vence y prepara el mensaje", async () => {
+  const dia = (n) => new Date(Date.now() - 5 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+  const v = await abrir({ entrarComo: MIEMBRO, movil: false }, (p) => {
+    if (p.nombre !== "perfiles") return;
+    if (p.metodo === "HEAD") return { __estado: 200, cuerpo: [], cabeceras: { "content-range": "*/12" } };
+    if (p.url.search.includes("fecha_vencimiento=gte")) return [
+      { id: "v1", nombre: "Beto Díaz", whatsapp: "3110000001", plan: "sin_plan", fecha_vencimiento: dia(-3) },
+      { id: "p1", nombre: "Ana <b>Paz", whatsapp: "3110000000", plan: "basica", fecha_vencimiento: dia(2), numero_miembro: 7 },
+      { id: "p2", nombre: "Leo Ruiz", whatsapp: null, plan: "premium", fecha_vencimiento: dia(20) },
+    ];
+    return [{ ...perfil, rol: "admin" }];
+  });
+  const g = v.pagina;
+  await g.goto(U + "Admin.html");
+  await g.waitForTimeout(1200);
+  await g.locator('.ad-link[data-panel="suscripciones"]').first().dispatchEvent("click");
+  await g.waitForSelector("#p-suscripciones table");
+  assert.deepEqual(await g.locator("#p-suscripciones .ad-metric__num").allTextContents(), ["12", "1", "1"]);
+  const enlaces = await g.locator("#p-suscripciones a.ad-btn--wa").evaluateAll((l) => l.map((a) => decodeURIComponent(a.href)));
+  assert.equal(enlaces.length, 2);
+  assert.ok(enlaces[0].startsWith("https://wa.me/573110000000") && enlaces[0].includes("renovar=basica&id=p1"), enlaces[0]);
+  assert.ok(enlaces[1].includes("venció") && enlaces[1].includes("Planes.html?id=v1"), enlaces[1]);
+  if (process.env.CAPTURA) {
+    await g.screenshot({ path: process.env.CAPTURA + "1.png" });
+    await g.setViewportSize({ width: 390, height: 844 });
+    await g.waitForTimeout(400);
+    await g.screenshot({ path: process.env.CAPTURA + "2.png" });
+  }
+  await cerrar(v);
+});
+
+test("las páginas públicas tienen descripción para Google y WhatsApp", async () => {
+  for (const h of ["index", "Planes", "Directorio", "Registro", "Login", "Terminos", "Privacidad", "Carta", "Cliente", "Invitacion", "ConfirmarEvento"]) {
+    const s = await readFile(join(RAIZ, h + ".html"), "utf8");
+    for (const m of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"']) assert.equal(s.split(m).length, 2, `${h}: ${m}`);
+  }
+});

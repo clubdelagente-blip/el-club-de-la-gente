@@ -56,7 +56,7 @@ const PANELES = {
   educacion:    { t: "Educación", s: "Talleres presenciales gratuitos para todos los miembros" },
   sorteos:      { t: "Sorteos", s: "Registra ganadores y valida la entrega de los premios" },
   ventas:       { t: "Ventas", s: "Pagos por aprobar e ingresos" },
-  suscripciones:{ t: "Suscripciones", s: "Renovaciones y cobros automáticos" },
+  suscripciones:{ t: "Suscripciones", s: "Quién vence pronto y a quién escribirle" },
   contabilidad: { t: "Contabilidad", s: "Ingresos, gastos y balance del Club" },
   agente:       { t: "WhatsApp", s: "Bandeja de conversaciones y difusión masiva" },
   preguntas:    { t: "Formulario de bienvenida", s: "Preguntas que se le hacen al miembro nuevo tras pagar" },
@@ -275,32 +275,9 @@ function renderVentas() {
 /* ============================================================
    RENDER: SUSCRIPCIONES
    ============================================================ */
-const COBRO = { auto: { c: "activo", t: "Automático" }, pend: { c: "pend", t: "Pendiente" }, fallido: { c: "fallido", t: "Fallido" } };
 function renderSuscripciones() {
-  const s = ADM_SUSC_METRICAS;
-  $("#p-suscripciones").innerHTML = `
-    <div class="ad-metrics">
-      ${metric("badge-check", nf.format(s.activas), "Suscripciones activas", "", "", "up").replace(/<span class="ad-metric__chip up">.*?<\/span>/, "")}
-      ${metric("clock", s.vencen, "Vencen esta semana", "requieren recordatorio", "", "up").replace(/<span class="ad-metric__chip up">.*?<\/span>/, "")}
-      ${metric("x-circle", s.canceladas, "Canceladas", "este mes", "", "up").replace(/<span class="ad-metric__chip up">.*?<\/span>/, "")}
-      ${metric("repeat", s.renovacion, "Tasa de renovación", "", "", "up").replace(/<span class="ad-metric__chip up">.*?<\/span>/, "")}
-    </div>
-    <div class="ad-toolbar"><div class="ad-card__title">Próximas renovaciones</div><div class="ad-spacer"></div><button class="ad-btn ad-btn--wa" id="s-rem">${ic("bell")} Enviar recordatorios</button></div>
-    <div class="ad-table-wrap">
-      <table class="ad-table">
-        <thead><tr><th>Miembro</th><th>Plan</th><th>Renueva</th><th style="text-align:right">Cobro automático</th></tr></thead>
-        <tbody>
-          ${ADM_RENOVACIONES.length ? ADM_RENOVACIONES.map(r => `
-            <tr>
-              <td><div class="ad-cell-user"><span class="ad-av">${ini(r.nombre)}</span><div><div class="ad-cell-user__name">${r.nombre}</div><div class="ad-table__num">#${r.num}</div></div></div></td>
-              <td><span class="ad-pill ${r.plan}"><span class="d"></span>${planLbl(r.plan)}</span></td>
-              <td><span class="ad-table__num">${r.fecha}</span></td>
-              <td style="text-align:right"><span class="ad-pill ${COBRO[r.cobro].c}"><span class="d"></span>${COBRO[r.cobro].t}</span></td>
-            </tr>`).join("") : `<tr><td colspan="4" style="text-align:center;padding:30px;color:var(--txt-40)">Este panel todavía no está conectado a datos reales</td></tr>`}
-        </tbody>
-      </table>
-    </div>`;
-  if (window.lucide) lucide.createIcons();
+  $("#p-suscripciones").innerHTML = `<div style="text-align:center;padding:60px 20px"><span class="brand-loader"><img src="icon-club.png" alt=""></span></div>`;
+  window.cargarSuscripcionesReal?.();
 }
 
 /* ============================================================
@@ -308,11 +285,9 @@ function renderSuscripciones() {
    ============================================================ */
 function renderConfig() {
   const items = [
-    { n: "Pagos por transferencia manual (Bre-B)", d: "El miembro sube su comprobante y el admin lo aprueba en Ventas", on: true },
-    { n: "Mensajes de WhatsApp automáticos", d: "Bienvenida, resumen mensual y recordatorios de renovación", on: true },
-    { n: "Sincronización con la web pública", d: "Los cambios en aliados y programas se reflejan en tiempo real", on: true },
-    { n: "Notificaciones al panel", d: "Avisos de nuevos miembros, pagos y descuentos aplicados", on: true },
-    { n: "Modo mantenimiento de la web", d: "Muestra una página de 'volvemos pronto' a los visitantes", on: false },
+    { n: "Pagos por transferencia (Bre-B)", d: "El miembro sube su comprobante. La IA lo revisa y, si no está segura, lo apruebas tú en Pendientes." },
+    { n: "Recordatorios de renovación", d: "Salen por WhatsApp 3 días antes, el día antes y el mismo día del vencimiento." },
+    { n: "Cambios en la página", d: "Lo que guardas en aliados, promociones y programas se ve de una vez en la web." },
   ];
   $("#p-config").innerHTML = `
     <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Notificaciones del equipo</div>
@@ -346,14 +321,13 @@ function renderConfig() {
         <button class="ad-btn ad-btn--verde" id="cfg-grupo-save" style="align-self:flex-start">${ic("check")} Guardar cambios</button>
       </div>
     </div>
+    <div style="font-size:17px;font-weight:700;color:var(--txt);margin-bottom:10px">Lo que funciona solo</div>
     <div class="ad-set">
-      ${items.map((it, i) => `
+      ${items.map(it => `
         <div class="ad-set__row">
           <div><div class="ad-set__name">${it.n}</div><div class="ad-set__desc">${it.d}</div></div>
-          <div class="ad-toggle ${it.on ? "is-on" : ""}" data-toggle="${i}"></div>
         </div>`).join("")}
     </div>
-    <div class="ad-toolbar"><div class="ad-spacer"></div><button class="ad-btn ad-btn--verde" id="cfg-save">${ic("check")} Guardar cambios</button></div>
     <div style="font-size:17px;font-weight:700;color:var(--txt);margin:28px 0 10px">Archivos privados</div>
     <div class="ad-set">
       <div class="ad-set__row" style="flex-direction:column;align-items:stretch;gap:10px">
@@ -543,11 +517,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.closest("#v-csv")) { toast("Exportando CSV…"); return; }
     if (e.target.closest("#m-wa")) { window.abrirDifusionReal?.(); return; }
     if (e.target.closest("#m-intereses")) { window.abrirIntereses?.(); return; }
-    if (e.target.closest("#s-rem")) { toast("Recordatorios enviados a los que vencen pronto"); return; }
-    if (e.target.closest("#cfg-save")) { toast("Configuración guardada"); return; }
-
-    const tog = e.target.closest("[data-toggle]");
-    if (tog) { tog.classList.toggle("is-on"); return; }
 
     const del = e.target.closest("[data-del]");
     if (del) { del.closest(".ad-asset").remove(); toast("Contenido eliminado"); return; }
