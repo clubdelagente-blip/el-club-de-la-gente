@@ -154,8 +154,8 @@
        ============================================================ -->
   <script src="vendor/lucide-0.460.0.min.js"></script>
   <script src="vendor/opus-recorder-8.0.5.min.js"></script>
-  <script src="admin-data.js?v=7"></script>
-  <script src="admin.js?v=44"></script>
+  <script src="admin-data.js?v=8"></script>
+  <script src="admin.js?v=45"></script>
   <script type="module">
 /* ---- ADMIN CMS — inline para evitar caché ---- */
 import { createClient } from './vendor/supabase-2.121.0.esm.js';
@@ -515,6 +515,50 @@ function formatearInputMoneda(input){
 }
 function valorMoneda(input){return parseInt((input?.value||'').replace(/\D/g,''))||0;}
 function abrirModal(t,s,b){$("#modal-title").textContent=t;$("#modal-sub").textContent=s;$("#modal-body").innerHTML=b;$("#ad-modal-ov").classList.add("is-open");window.bloquearScroll?.();if(window.lucide)lucide.createIcons();}
+// Suscripciones: quién vence en los próximos 30 días y quién venció en los
+// últimos 30. Los avisos salen solos (revisar-membresias); el botón abre el
+// WhatsApp del administrador con el mensaje escrito, para insistir en persona.
+async function cargarSuscripcionesReal(){
+  const panel=$("#p-suscripciones");if(!panel)return;
+  const co=new Date(Date.now()-5*36e5),dia=n=>new Date(co.getTime()+n*864e5).toISOString().slice(0,10);
+  const hoy=dia(0),en7=dia(7),en30=dia(30),hace30=dia(-30);
+  const[act,rango]=await Promise.all([
+    supabase.from('perfiles').select('id',{count:'exact',head:true}).in('plan',['basica','premium']).gt('fecha_vencimiento',hoy),
+    supabase.from('perfiles').select('id,nombre,whatsapp,plan,fecha_vencimiento,numero_miembro').in('plan',['basica','premium','sin_plan']).gte('fecha_vencimiento',hace30).lte('fecha_vencimiento',en30).order('fecha_vencimiento'),
+  ]);
+  if(act.error||rango.error){
+    panel.innerHTML=`<div class="ad-card" style="text-align:center;padding:40px 20px"><p style="margin-bottom:14px">No pudimos cargar las suscripciones.</p><button class="ad-btn" id="susc-reintentar">Intentar de nuevo</button></div>`;
+    $("#susc-reintentar").addEventListener('click',cargarSuscripcionesReal);return;
+  }
+  const filas=rango.data||[],vencida=p=>p.plan==='sin_plan'||p.fecha_vencimiento<=hoy;
+  const pronto=filas.filter(p=>!vencida(p)),vencidas=filas.filter(vencida).reverse();
+  const fecha=f=>new Date(f+'T12:00:00').toLocaleDateString('es-CO',{day:'numeric',month:'long'});
+  const dias=f=>Math.round((new Date(f)-new Date(hoy))/864e5);
+  const cuando=p=>{const d=dias(p.fecha_vencimiento);return d===0?'Hoy':d===1?'Mañana':d===-1?'Ayer':d>0?`En ${d} días`:`Hace ${-d} días`;};
+  const escribir=p=>{
+    let wa=(p.whatsapp||'').replace(/\D/g,'');if(wa.length===10)wa='57'+wa;
+    if(wa.length<11)return '<span style="font-size:14px;color:var(--txt-40)">Sin WhatsApp</span>';
+    const v=vencida(p),link=`https://elclubdelagente.com/Planes.html?${v?'':`renovar=${p.plan}&`}id=${p.id}`;
+    const nom=(p.nombre||'').trim().split(' ')[0];
+    const txt=`¡Hola${nom?' '+nom:''}! 💚 Te escribo de El Club de la Gente. Tu membresía ${v?'venció':'vence'} el ${fecha(p.fecha_vencimiento)}. ${v?'Puedes volver a activarla':'Puedes renovarla'} aquí: ${link}`;
+    return `<a class="ad-btn ad-btn--wa" href="https://wa.me/${wa}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${ic('message-circle')} Escribirle</a>`;
+  };
+  const tabla=(tit,lista,vacio)=>`<div class="ad-toolbar"><h2 class="ini-tit" style="margin:0">${tit}</h2></div>
+    ${lista.length?`<div class="ad-table-wrap" style="margin-bottom:26px"><table class="ad-table"><thead><tr><th>Miembro</th><th>Plan</th><th>Vence</th><th></th></tr></thead><tbody>
+    ${lista.map(p=>`<tr><td><b>${esc(p.nombre)||'Sin nombre'}</b>${p.numero_miembro?`<div class="ad-table__num">#${esc(p.numero_miembro)}</div>`:''}</td>
+      <td>${p.plan==='sin_plan'?'Vencida':p.plan==='premium'?'Premium':'Básico'}</td>
+      <td>${cuando(p)}<div class="ad-table__num">${fecha(p.fecha_vencimiento)}</div></td>
+      <td style="text-align:right">${escribir(p)}</td></tr>`).join('')}</tbody></table></div>`
+    :`<div class="ad-card" style="margin-bottom:26px;color:var(--txt-40)">${vacio}</div>`}`;
+  const cifra=(n,t)=>`<div class="ad-metric"><div class="ad-metric__num">${n}</div><div class="ad-metric__lbl">${t}</div></div>`;
+  panel.innerHTML=`<div class="ad-metrics" style="grid-template-columns:repeat(3,1fr)!important">
+      ${cifra(act.count||0,'Pagas y activas')}${cifra(pronto.filter(p=>p.fecha_vencimiento<=en7).length,'Vencen en 7 días')}${cifra(vencidas.length,'Vencieron en 30 días')}</div>
+    <p style="font-size:15px;color:var(--txt-40);margin-bottom:22px">El recordatorio sale solo por WhatsApp 3 días antes, el día antes y el mismo día. Usa “Escribirle” para insistir desde tu propio WhatsApp.</p>
+    ${tabla('Vencen en los próximos 30 días',pronto,'Nadie vence en los próximos 30 días.')}
+    ${tabla('Vencieron en los últimos 30 días',vencidas,'Ninguna membresía venció en los últimos 30 días.')}`;
+  if(window.lucide)lucide.createIcons();
+}
+window.cargarSuscripcionesReal=cargarSuscripcionesReal;
 // Pasa a la carpeta privada los archivos que quedaron en la pública. Cada uno
 // se copia, se cambia su dirección en la base y solo entonces se borra el viejo:
 // si algo falla a mitad de camino, el archivo sigue donde estaba.

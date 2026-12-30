@@ -66,12 +66,6 @@ const ADM_CONTENIDO = [
 ];
 
 
-/* ---------- SUSCRIPCIONES (sin conectar a datos reales todavia) ---------- */
-const ADM_SUSC_METRICAS = {
-  activas: 0, vencen: 0, canceladas: 0, renovacion: "0%",
-};
-const ADM_RENOVACIONES = [];
-
 /* ---------- ARQUETIPOS (para el modal de miembro) ---------- */
 const ADM_ARQUETIPOS = {
   1: "El Líder", 2: "El Diplomático", 3: "El Creativo", 4: "El Constructor", 5: "El Aventurero",
