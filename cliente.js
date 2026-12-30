@@ -22,7 +22,7 @@ const $ = (s) => document.querySelector(s);
 const aliadoId = new URLSearchParams(location.search).get('aliado');
 
 // Los datos de los clientes solo se tocan por funciones de la base.
-// La tabla directa queda de respaldo hasta correr banco-mensajes/proteger-datos.sql.
+// La tabla directa queda de respaldo.
 async function registrarCliente(whatsapp, nombre) {
   const { error } = await supabase.rpc("registrar_cliente_carta", { p_negocio_id: aliadoId, p_whatsapp: whatsapp, p_nombre: nombre });
   if (error?.code !== "PGRST202") return { error };
