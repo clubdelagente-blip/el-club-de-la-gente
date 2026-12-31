@@ -6,8 +6,8 @@
    ella se ubica en el mapa plano. Entiende direcciones (direcciones.js).
    ============================================================ */
 import { estilo } from "./mapa-dibujo.js?v=3";
-import { cargarVista, enFoto, desdeFoto, estiloCine } from "./mapa-cine.js?v=3";
-import { usarCalles, buscarDireccion, leerDireccion } from "./direcciones.js?v=1";
+import { cargarVista, enFoto, desdeFoto, estiloCine } from "./mapa-cine.js?v=4";
+import { usarCalles, usarSitios, buscarSitio, buscarDireccion, leerDireccion } from "./direcciones.js?v=2";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CENTRO = [-74.3645, 4.3405];
@@ -37,7 +37,7 @@ export async function abrirUbicador(supabase, aliados, primero) {
       <button type="button" class="ad-btn" id="ub-gps">Estoy en el local</button></div></div>
     <div class="ub-pie">
       <p id="ub-msg" role="status"></p>
-      <div class="ub-pegar"><input id="ub-txt" type="text" autocomplete="off" aria-label="Dirección, coordenadas o link de Google Maps" placeholder="Dirección o coordenadas"><button type="button" class="ad-btn" id="ub-ir">Buscar</button></div>
+      <div class="ub-pegar"><input id="ub-txt" type="text" autocomplete="off" aria-label="Dirección, nombre del lugar, coordenadas o link de Google Maps" placeholder="Dirección o lugar"><button type="button" class="ad-btn" id="ub-ir">Buscar</button></div>
       <div class="ub-acc"><button type="button" class="ad-btn" id="ub-sin">No tiene local</button><button type="button" class="ad-btn ad-btn--verde" id="ub-ok">Guardar aquí</button></div>
     </div>`;
   document.body.append(ov);
@@ -133,12 +133,16 @@ export async function abrirUbicador(supabase, aliados, primero) {
     if (!t) return msg("Escribe la dirección, por ejemplo: Calle 7 #6-24.", true);
     if (p) return irA(p.lat, p.lng);
     if (/goo\.gl/.test(t)) return msg("Ese link corto no trae el punto. En Google Maps, deja el dedo sobre el local y copia los números que salen arriba.", true);
-    if (!leerDireccion(t)) return msg("No entendí esa dirección. Escríbela así: Calle 7 #6-24. También sirven las coordenadas de Google Maps.", true);
+    await sitios;
+    const s = buscarSitio(t);
+    if (s) return irA(s.lat, s.lng, `${s.dicho}. Mueve el mapa hasta la puerta del local y guarda.`);
+    if (!leerDireccion(t)) return msg("No encontré ese lugar. Escribe la dirección así: Calle 7 #6-24. También sirven las coordenadas de Google Maps.", true);
     if (!await calles) return msg("No se pudieron cargar las calles. Revisa tu conexión.", true);
     const d = buscarDireccion(t);
     if (!d) return msg("Esa calle no está en el mapa. Busca el local en Google Maps y pega aquí sus coordenadas.", true);
     irA(d.lat, d.lng, d.exacto ? `${d.dicho}. Es aproximado: mueve el mapa hasta la puerta del local y guarda.` : `No encontré ese cruce exacto; te dejé cerca (${d.dicho}). Mueve el mapa hasta el local antes de guardar.`);
   };
+  const sitios = fetch(base + "sitios.json?v=1").then(r => r.ok ? r.json() : []).then(usarSitios).catch(e => console.error("sitios:", e));
   const calles = fetch(base + "calles.json?v=1").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => { usarCalles(d); return true; }).catch(e => { console.error("calles:", e); return false; });
   ov.querySelector(".ub-vista").onclick = (e) => {
     const m = e.target.closest("[data-v]")?.dataset.v; if (!m || m === modo || !listo()) return;

@@ -106,3 +106,5 @@ body.mapa { margin: 0; height: 100dvh; overflow: hidden; background: #0B1410; --
 }
 @media (max-width: 420px) { .mp-logo img { height: 30px; } .mp-logo { padding-right: 12px; } }
 @media (prefers-reduced-motion: reduce) { .brota { animation: none; } .pin__c, .mp-aviso { transition: none; } }
+/* El nombre del aliado siempre se lee por encima de los nombres del mapa */
+.pin__n { background: rgba(8,18,14,.86); border-radius: 999px; padding: 3px 9px; margin-bottom: 4px; text-shadow: none; }
