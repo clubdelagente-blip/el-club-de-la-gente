@@ -10,9 +10,11 @@ Los programas usan rutas de la máquina donde se hicieron: ajústalas antes de c
 3. `relleno.py`: completa las manzanas donde la foto muestra construcciones.
 4. El relieve (`mapa/r`) ya no está en la página: se saca del historial con
    `git archive 3f00277 mapa/r mapa/s`.
-5. `partes.sh`: llama a `escena.py` 12 veces (unos 45 minutos con 4 núcleos).
+5. `partes.sh` y `partes_oeste.sh`: llaman a `escena.py` 18 veces (el centro y el occidente, con la misma cámara).
 6. `unir.py`, `acabado.py`, `brillo.py`, `vista.py` y `vuelo.py`: une, da la luz, corta los cuadritos y hace el video.
 
 Si cambia la cámara de `escena.py`, hay que volver a correr `vista.py`: de ahí sale dónde cae cada pin.
 Las formas de calles, manzanas y edificios con nombre son reales; las casas, alturas, colores,
 carros y la fachada de la iglesia son una aproximación.
+
+`calles.py` saca de `d.json` las calles con nombre (`mapa/calles.json`) para el buscador de direcciones de Admin.

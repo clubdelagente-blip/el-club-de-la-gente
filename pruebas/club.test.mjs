@@ -372,7 +372,7 @@ test("barra de abajo: el centro abre el mapa y la ClubCard sigue a la mano", asy
   await cerrar(v);
 });
 
-const PLAZA = [27.684, 17.438];
+const PLAZA = [71.629, 17.438];
 test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   const v = await abrir({}, (p) => {
     if (p.nombre === "aliados_publico") return [
@@ -390,7 +390,7 @@ test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   await g.waitForSelector(".pin");
   assert.equal(await g.locator(".pin").count(), 1);
   // La cuenta de la foto: esquina de la Plaza Mayor, medida en la imagen
-  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=2"); return m.enFoto(-74.36196, 4.34376); });
+  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=3"); return m.enFoto(-74.36196, 4.34376); });
   assert.ok(d && Math.abs(d[0] - PLAZA[0]) < .3 && Math.abs(d[1] - PLAZA[1]) < .3, String(d));
   await g.locator('[data-a="a3"]').dispatchEvent("click");
   assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.26,-74.5"));
@@ -422,6 +422,14 @@ test("Admin: ubicar aliados guarda el punto, pasa al siguiente y marca los que n
   assert.ok((await g.locator("#ub-cuenta").textContent()).includes("Faltan 2 de 2"));
   await g.locator("#ub-ok").click();
   assert.match(await g.locator("#ub-msg").textContent(), /Acércate/);
+  // Direcciones: el cruce y los metros; y lo que no se entiende se dice
+  await g.locator("#ub-txt").fill("mi casa");
+  await g.locator("#ub-ir").click();
+  await g.waitForFunction(() => /No entendí/.test(document.querySelector("#ub-msg").textContent));
+  await g.locator("#ub-txt").fill("Cra. 7 #6-24");
+  await g.locator("#ub-ir").click();
+  await g.waitForFunction(() => /Carrera 7 con Calle 6/.test(document.querySelector("#ub-msg").textContent));
+  if (process.env.CAPTURA) { await g.waitForTimeout(2500); await g.screenshot({ path: process.env.CAPTURA + "ub0.png" }); }
   await g.locator("#ub-txt").fill("https://www.google.com/maps/place/X/@4.30,-74.30,17z/data=!3d4.341493!4d-74.362178");
   await g.locator("#ub-ir").click();
   if (process.env.CAPTURA) { await g.waitForTimeout(2500); await g.screenshot({ path: process.env.CAPTURA + "ub.png" }); await g.setViewportSize({ width: 1280, height: 800 }); await g.waitForTimeout(1500); await g.screenshot({ path: process.env.CAPTURA + "ub2.png" }); }

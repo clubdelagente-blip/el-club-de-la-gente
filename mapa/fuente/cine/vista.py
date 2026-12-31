@@ -5,8 +5,8 @@ from PIL import Image
 from shapely.geometry import LineString
 from shapely.ops import linemerge,unary_union
 Image.MAX_IMAGE_PIXELS=None
-A,L=8400,5600;M='/home/user/el-club-de-la-gente/mapa/';W=16384;OX,OY=4000,5400;O=(-74.3650,4.3385);R=6378137
-P=np.array(json.load(open('cam.json'))['P']);D=json.load(open('d.json'))
+A,L=12600,5600;M='/home/user/el-club-de-la-gente/mapa/';W=16384;OX,OY=1800,5400;O=(-74.3650,4.3385);R=6378137
+P=np.array(json.load(open('cam_oeste.json'))['P']);D=json.load(open('d.json'))
 from PIL import Image as I
 # relieve (misma cuenta que escena.py)
 from scipy import ndimage as nd

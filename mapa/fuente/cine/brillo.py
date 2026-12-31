@@ -19,4 +19,4 @@ for s,k in((5,.42),(18,.42),(60,.45)):
 gl=np.clip(gl,0,.8);lum=im.mean(2).astype('f')/255
 for i,c in enumerate((.20,.58,1.0)):
     a=im[...,i].astype('f')/255;im[...,i]=((1-(1-a)*(1-gl*c*(.35+.65*np.clip(lum*2.2,0,1))))*255).clip(0,255).astype('u1')
-cv2.imwrite(sys.argv[2],im);cv2.imwrite('q0.jpg',cv2.resize(im,(1500,1000),interpolation=cv2.INTER_AREA));cv2.imwrite('q1.jpg',im[1900:2700,4900:6100])
+cv2.imwrite(sys.argv[2],im);cv2.imwrite('q0.jpg',cv2.resize(im,(1575,700),interpolation=cv2.INTER_AREA));cv2.imwrite('q1.jpg',im[2900:3900,2100:3600])

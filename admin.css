@@ -714,13 +714,20 @@ em.ojo { color: var(--dorado); } em.mal { color: var(--rojo); }
 .ub-lista small.falta { color: #B4491F; } .ub-lista small.ok { color: var(--verde); }
 .ub-pie { grid-area: pie; padding: 14px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 11px; border-top: 1px solid var(--line); }
 .ub-pie p { margin: 0; font-size: 15px; line-height: 1.4; min-height: 42px; } .ub-pie p.mal { color: #B4491F; font-weight: 600; }
+.ub-pie { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .ub-pegar { display: flex; gap: 8px; }
+.ub-pegar .ad-btn { flex: none; padding-inline: 14px; }
 .ub-pegar input { flex: 1; min-width: 0; height: 46px; padding: 0 13px; border: 1.5px solid var(--line-2); border-radius: 12px; font: 500 16px var(--cuerpo); color: var(--txt); background: #fff; }
 .ub-acc { display: grid; grid-template-columns: 1fr 1.25fr; gap: 9px; }
 .ub-acc .ad-btn { justify-content: center; min-height: 50px; padding-inline: 8px; }
 .ub-mapa { grid-area: mapa; position: relative; min-height: 0; }
-#ub-mapa { position: absolute; inset: 0; }
-.ub-gps { position: absolute !important; right: 14px; top: 14px; z-index: 2; background: #fff !important; box-shadow: 0 6px 18px -8px rgba(6, 40, 22, .6); }
+#ub-mapa, #ub-3d { position: absolute; inset: 0; background: #0B1410; }
+#ub-mapa[hidden], #ub-3d[hidden] { display: none; }
+.ub-arriba { position: absolute; right: 14px; top: 14px; z-index: 2; display: flex; gap: 8px; }
+.ub-arriba .ad-btn { background: #fff; box-shadow: 0 6px 18px -8px rgba(6, 40, 22, .6); }
+.ub-vista { display: flex; padding: 4px; border-radius: 14px; background: #fff; box-shadow: 0 6px 18px -8px rgba(6, 40, 22, .6); }
+.ub-vista button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: none; font: 600 15px var(--cuerpo); color: var(--txt); cursor: pointer; }
+.ub-vista button[aria-pressed="true"] { background: var(--verde); color: #fff; }
 .ub-pin { position: absolute; left: 50%; top: 50%; z-index: 2; pointer-events: none; }
 .ub-pin span { position: absolute; left: -30px; bottom: 21px; width: 60px; height: 60px; border-radius: 50%; border: 4px solid #fff; background: #E4F2E7; overflow: hidden; display: grid; place-items: center; font: 800 24px var(--display); color: #0A4F2A; box-shadow: 0 0 0 3px #B4491F, 0 8px 18px -4px rgba(0, 0, 0, .45); }
 .ub-pin img { width: 100%; height: 100%; object-fit: cover; }

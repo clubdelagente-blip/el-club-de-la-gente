@@ -2,8 +2,12 @@
    EL CLUB DE LA GENTE — Admin: poner a cada aliado en el mapa
    El pin está fijo en el centro y se mueve el mapa por debajo: con el
    dedo es más exacto que arrastrar un pin. Guarda en aliados_ubicacion.
+   Se ve la misma imagen 3D del mapa público; lo que queda por fuera de
+   ella se ubica en el mapa plano. Entiende direcciones (direcciones.js).
    ============================================================ */
-import { estilo, MUNICIPIO } from "./mapa-dibujo.js?v=3";
+import { estilo } from "./mapa-dibujo.js?v=3";
+import { cargarVista, enFoto, desdeFoto, estiloCine } from "./mapa-cine.js?v=3";
+import { usarCalles, buscarDireccion, leerDireccion } from "./direcciones.js?v=1";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CENTRO = [-74.3645, 4.3405];
@@ -28,19 +32,56 @@ export async function abrirUbicador(supabase, aliados, primero) {
   ov.innerHTML = `
     <div class="ub-cab"><div><h2>Ubicar aliados</h2><p id="ub-cuenta">Cargando…</p></div><button type="button" class="ad-btn" id="ub-salir">Cerrar</button></div>
     <div class="ub-lista" id="ub-lista"></div>
-    <div class="ub-mapa"><div id="ub-mapa"></div><div class="ub-pin" id="ub-pin" aria-hidden="true"><span></span></div>
-      <button type="button" class="ad-btn ub-gps" id="ub-gps">Estoy en el local</button></div>
+    <div class="ub-mapa"><div id="ub-3d"></div><div id="ub-mapa" hidden></div><div class="ub-pin" id="ub-pin" aria-hidden="true"><span></span></div>
+      <div class="ub-arriba"><div class="ub-vista" role="group" aria-label="Tipo de mapa"><button type="button" data-v="3d" aria-pressed="true">3D</button><button type="button" data-v="plano" aria-pressed="false">Plano</button></div>
+      <button type="button" class="ad-btn" id="ub-gps">Estoy en el local</button></div></div>
     <div class="ub-pie">
       <p id="ub-msg" role="status"></p>
-      <div class="ub-pegar"><input id="ub-txt" type="text" autocomplete="off" aria-label="Coordenadas o link de Google Maps" placeholder="O pega las coordenadas de Google Maps"><button type="button" class="ad-btn" id="ub-ir">Ir</button></div>
+      <div class="ub-pegar"><input id="ub-txt" type="text" autocomplete="off" aria-label="Dirección, coordenadas o link de Google Maps" placeholder="Dirección o coordenadas"><button type="button" class="ad-btn" id="ub-ir">Buscar</button></div>
       <div class="ub-acc"><button type="button" class="ad-btn" id="ub-sin">No tiene local</button><button type="button" class="ad-btn ad-btn--verde" id="ub-ok">Guardar aquí</button></div>
     </div>`;
   document.body.append(ov);
   window.bloquearScroll?.();
   const $ = (s) => ov.querySelector(s);
   const volver = document.activeElement;
-  let map = null, puntos = new Map(), actual = null, ocupado = false;
-  const cerrar = () => { map?.remove(); ov.remove(); removeEventListener("keydown", tecla); window.desbloquearScroll?.(); volver?.focus?.(); };
+  let puntos = new Map(), actual = null, ocupado = false;
+  // Los dos mapas: el 3D (coordenadas de la imagen) y el plano (reales). Se crean al usarlos.
+  const mapas = { "3d": null, plano: null }, base = new URL("mapa/", location.href).href;
+  let modo = "3d", hay3d = false, exacto = null;
+  const listo = () => mapas[modo];
+  function mapa(m) {
+    if (mapas[m]) return mapas[m];
+    const comun = { dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: { compact: true } };
+    const x = mapas[m] = m === "3d"
+      ? new maplibregl.Map({ ...comun, container: $("#ub-3d"), style: estiloCine(base), center: enFoto(...CENTRO), zoom: 4.2, minZoom: 2.3, maxZoom: 7, renderWorldCopies: false })
+      : new maplibregl.Map({ ...comun, container: $("#ub-mapa"), style: estilo(base), center: CENTRO, zoom: 15.5, minZoom: 11, maxZoom: 19.5, maxBounds: [[-74.7, 4.1], [-74.1, 4.55]] });
+    x.touchZoomRotate.disableRotation(); x.keyboard.disableRotation();
+    // Si lo mueven con la mano, el punto ya no es el que se buscó
+    x.on("move", (e) => { if (e.originalEvent) exacto = null; });
+    return x;
+  }
+  // Lugar real que está debajo de la punta del pin
+  function punto() {
+    if (exacto) return exacto;
+    const c = mapas[modo].getCenter();
+    if (modo === "plano") return { lat: c.lat, lng: c.lng };
+    const p = desdeFoto(c.lng, c.lat); return p && { lat: p[1], lng: p[0] };
+  }
+  function ver(m) {
+    modo = m;
+    $("#ub-3d").hidden = m !== "3d"; $("#ub-mapa").hidden = m === "3d";
+    ov.querySelectorAll("[data-v]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === m));
+    mapa(m).resize();
+    window.__ubMapa = mapas[m];
+  }
+  // Lleva la punta a un lugar real. Si no sale en la imagen 3D, pasa al plano.
+  function llevar(p, cerca) {
+    const f = hay3d && enFoto(p.lng, p.lat);
+    if (modo === "3d" && !f) ver("plano");
+    mapa(modo).jumpTo(modo === "3d" ? { center: f, zoom: cerca ? 5.7 : 4.2 } : { center: [p.lng, p.lat], zoom: cerca ? 18 : 15.5 });
+    exacto = p;
+  }
+  const cerrar = () => { Object.values(mapas).forEach(m => m?.remove()); ov.remove(); removeEventListener("keydown", tecla); window.desbloquearScroll?.(); volver?.focus?.(); };
   const tecla = (e) => { if (e.key === "Escape") cerrar(); };
   addEventListener("keydown", tecla);
   $("#ub-salir").onclick = cerrar;
@@ -57,9 +98,12 @@ export async function abrirUbicador(supabase, aliados, primero) {
     $("#ub-lista .es")?.scrollIntoView({ block: "nearest", inline: "center" });
     const p = puntos.get(a.id), v = p && !p.sin_local;
     $("#ub-pin").querySelector("span").innerHTML = a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="">` : esc(a.nombre[0]);
-    map?.jumpTo({ center: v ? [p.lng, p.lat] : CENTRO, zoom: v ? 18 : 15.5 });
-    $("#ub-txt").value = "";
-    msg(`${a.nombre}${a.direccion ? ` · ${a.direccion}` : ""}. ${v ? "Ya está ubicado; mueve el mapa si quieres corregirlo." : "Mueve el mapa hasta que la punta quede en el local."}`);
+    if (listo()) {
+      if (hay3d) ver("3d");
+      llevar(v ? { lat: p.lat, lng: p.lng } : { lat: CENTRO[1], lng: CENTRO[0] }, v);
+    }
+    $("#ub-txt").value = a.direccion || "";
+    msg(`${a.nombre}${a.direccion ? ` · ${a.direccion}` : ""}. ${v ? "Ya está ubicado; mueve el mapa si quieres corregirlo." : "Escribe la dirección o mueve el mapa hasta que la punta quede en el local."}`);
   }
   async function guardar(datos, dicho) {
     if (!actual || ocupado) return;
@@ -75,16 +119,34 @@ export async function abrirUbicador(supabase, aliados, primero) {
     if (sig) { elegir(sig); msg(`${a.nombre}: ${dicho}. Ahora ubica ${sig.nombre}${sig.direccion ? ` (${sig.direccion})` : ""}.`); }
     else { pintar(); msg(`${a.nombre}: ${dicho}. Ya no falta ninguno.`); }
   }
-  const irA = (la, lo) => { if (!dentro(la, lo)) return msg("Ese punto queda fuera de Fusagasugá.", true); map.jumpTo({ center: [lo, la], zoom: 18.3 }); msg("Revisa que la punta quede en el local y toca “Guardar aquí”."); };
+  const irA = (la, lo, dicho) => { if (!dentro(la, lo)) return msg("Ese punto queda fuera de Fusagasugá.", true); llevar({ lat: la, lng: lo }, true); msg(dicho || "Revisa que la punta quede en el local y toca “Guardar aquí”."); };
   $("#ub-lista").onclick = (e) => { const b = e.target.closest("[data-u]"); if (b) elegir(lista.find(a => a.id === b.dataset.u)); };
   $("#ub-sin").onclick = () => guardar({ sin_local: true }, "sin local");
   $("#ub-ok").onclick = () => {
-    const c = map.getCenter();
-    if (!dentro(c.lat, c.lng)) return msg("Ese punto queda fuera de Fusagasugá.", true);
-    if (map.getZoom() < 16.5) return msg("Acércate más para que el punto quede exacto.", true);
+    const c = punto();
+    if (!c || !dentro(c.lat, c.lng)) return msg("Ese punto queda fuera de Fusagasugá.", true);
+    if (mapas[modo].getZoom() < (modo === "3d" ? 4.6 : 16.5)) return msg("Acércate más para que el punto quede exacto.", true);
     guardar({ lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) }, "guardado");
   };
-  const pegar = () => { const t = $("#ub-txt").value, p = leerPunto(t); if (p) irA(p.lat, p.lng); else msg(/goo\.gl/.test(t) ? "Ese link corto no trae el punto. En Google Maps, deja el dedo sobre el local y copia los números que salen arriba." : "No encontré coordenadas ahí. Se ven así: 4.341493, -74.362178", true); };
+  const pegar = async () => {
+    const t = $("#ub-txt").value.trim(), p = leerPunto(t);
+    if (!t) return msg("Escribe la dirección, por ejemplo: Calle 7 #6-24.", true);
+    if (p) return irA(p.lat, p.lng);
+    if (/goo\.gl/.test(t)) return msg("Ese link corto no trae el punto. En Google Maps, deja el dedo sobre el local y copia los números que salen arriba.", true);
+    if (!leerDireccion(t)) return msg("No entendí esa dirección. Escríbela así: Calle 7 #6-24. También sirven las coordenadas de Google Maps.", true);
+    if (!await calles) return msg("No se pudieron cargar las calles. Revisa tu conexión.", true);
+    const d = buscarDireccion(t);
+    if (!d) return msg("Esa calle no está en el mapa. Busca el local en Google Maps y pega aquí sus coordenadas.", true);
+    irA(d.lat, d.lng, d.exacto ? `${d.dicho}. Es aproximado: mueve el mapa hasta la puerta del local y guarda.` : `No encontré ese cruce exacto; te dejé cerca (${d.dicho}). Mueve el mapa hasta el local antes de guardar.`);
+  };
+  const calles = fetch(base + "calles.json?v=1").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => { usarCalles(d); return true; }).catch(e => { console.error("calles:", e); return false; });
+  ov.querySelector(".ub-vista").onclick = (e) => {
+    const m = e.target.closest("[data-v]")?.dataset.v; if (!m || m === modo || !listo()) return;
+    const p = punto(), cerca = mapas[modo].getZoom() > (modo === "3d" ? 4.6 : 16.5), e0 = exacto;
+    if (m === "3d" && !hay3d) return msg("La vista 3D no cargó. Usa el plano.", true);
+    if (m === "3d" && p && !enFoto(p.lng, p.lat)) return msg("Este lugar queda por fuera de la vista 3D. Ubícalo en el plano.", true);
+    ver(m); llevar(p || { lat: CENTRO[1], lng: CENTRO[0] }, cerca); exacto = e0 || p;
+  };
   $("#ub-ir").onclick = pegar;
   $("#ub-txt").onkeydown = (e) => { if (e.key === "Enter") pegar(); };
   $("#ub-gps").onclick = () => {
@@ -93,7 +155,8 @@ export async function abrirUbicador(supabase, aliados, primero) {
     navigator.geolocation.getCurrentPosition(({ coords: c }) => ov.isConnected && irA(c.latitude, c.longitude), () => msg("No pudimos ver tu ubicación. Dale permiso en el navegador.", true), { enableHighAccuracy: true, timeout: 12000 });
   };
 
-  const [r] = await Promise.all([supabase.from("aliados_ubicacion").select("*"), cargarLibreria().catch(() => {})]);
+  const [r, vista] = await Promise.all([supabase.from("aliados_ubicacion").select("*"), cargarVista(base).catch(e => { console.error("vista:", e); return null; }), cargarLibreria().catch(() => {})]);
+  hay3d = !!vista;
   if (!ov.isConnected) return;
   if (r.error) {
     console.error("ubicaciones:", r.error);
@@ -103,9 +166,7 @@ export async function abrirUbicador(supabase, aliados, primero) {
   }
   puntos = new Map(r.data.map(p => [p.aliado_id, p]));
   try {
-    map = new maplibregl.Map({ container: $("#ub-mapa"), style: estilo(new URL("mapa/", location.href).href), center: CENTRO, zoom: 15.5, minZoom: 11, maxZoom: 19.5, maxBounds: [[-74.7, 4.1], [-74.1, 4.55]], pitchWithRotate: false, dragRotate: false, attributionControl: { compact: true } });
-    map.touchZoomRotate.disableRotation();
-    window.__ubMapa = map;
+    ver(hay3d ? "3d" : "plano");
   } catch (e) {
     console.error("mapa:", e);
     ov.querySelectorAll("#ub-ok, #ub-ir, #ub-gps").forEach(b => { b.disabled = true; });
