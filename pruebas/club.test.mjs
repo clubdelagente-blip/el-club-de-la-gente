@@ -527,7 +527,7 @@ test("Admin: ubicar otra sede la guarda aparte y no cambia el local principal", 
 });
 
 test("mapa: quien llega de la portada o no tiene sesión no ve la barra de miembro", async () => {
-  for (const [entrarComo, ruta, barra] of [[undefined, "Mapa.html", false], [undefined, "Directorio.html", false], [MIEMBRO, "Mapa.html?desde=inicio", false], [MIEMBRO, "Mapa.html", true]]) {
+  for (const [entrarComo, ruta, barra] of [[undefined, "Mapa.html", false], [undefined, "Directorio.html", false], [MIEMBRO, "Mapa.html?desde=inicio", false], [MIEMBRO, "Mapa.html", false], [MIEMBRO, "Mapa.html?app=1", true]]) {
     const v = await abrir({ entrarComo }, VECINOS), g = v.pagina;
     await g.goto(U + ruta);
     if (ruta[0] === "M") await g.waitForSelector(".mp-item");

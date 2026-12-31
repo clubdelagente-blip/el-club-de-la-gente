@@ -6,7 +6,7 @@
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { capaPines, locales } from "./mapa-pines.js?v=1";
+import { capaPines, locales } from "./mapa-pines.js?v=2";
 import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=5";
 
 const $ = (s) => document.querySelector(s);
@@ -118,7 +118,7 @@ function pintarPines() {
   const fijos = [".mp-ctrl", ".mp-rosa"].map(s => $(s).getBoundingClientRect()).filter(r => r.width).map(r => ({ x0: r.left - c.left, y0: r.top - c.top, x1: r.right - c.left, y1: r.bottom - c.top }));
   const items = enVista().map(({ a, s, p }) => ({ k: a.id + ":" + s.id, a, s, sede: nombreSede(a, s), ...map.project(p), es: a === elegido && s === sedeEs }));
   // De lejos, los que no caben en la pantalla salen en el borde
-  const mov = capa.pintar(items, area, { fijos, ancho: c.width, alto: c.height, bordes: !elegido && map.getZoom() < Math.max(map.getMinZoom() + 1.7, zVista + .3), vueltas: QUIETO ? 200 : 10 });
+  const mov = capa.pintar(items, area, { fijos, ancho: c.width, alto: c.height, bordes: !elegido && map.getZoom() < Math.max(map.getMinZoom() + 1.7, zVista + .3), final: map.isMoving() ? false : QUIETO ? "ya" : true });
   cancelAnimationFrame(cuadro);
   if (mov > .4 && !QUIETO) cuadro = requestAnimationFrame(pintarPines); // sigue hasta que se acomoden
 }

@@ -38,7 +38,9 @@ self.addEventListener("fetch", (event) => {
   // versión vieja del HTML -- si no hay red, se sirve lo último que sí cargó.
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).then((res) => {
+      // no-cache: pregunta siempre si hay una versión nueva; sin esto el navegador
+      // puede repetir la que guardó hace menos de 10 minutos.
+      fetch(req, { cache: "no-cache" }).then((res) => {
         const copia = res.clone();
         caches.open(CACHE_NAME).then((c) => c.put(req, copia));
         return res;

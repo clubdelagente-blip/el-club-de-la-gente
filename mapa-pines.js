@@ -45,9 +45,48 @@ export function repartir(l, area, vueltas = 12, fijos = []) {
   return mov;
 }
 
+const largo = (p) => Math.hypot(p.ox, p.oy + (p.ly || 0));
+const pisa = (a, b, m = 1) => Math.abs(a.x + a.ox - b.x - b.ox) < (a.w + b.w) / 2 - m && Math.abs(a.y + a.oy - b.y - b.oy) < (a.h + b.h) / 2 - m;
+const cruza = (a, b) => {
+  const A = [a.x, a.y], B = [a.x + a.ox, a.y + a.oy], C = [b.x, b.y], D = [b.x + b.ox, b.y + b.oy], g = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return g(A, B, C) * g(A, B, D) < 0 && g(C, D, A) * g(C, D, B) < 0;
+};
+function costo(l) {
+  let t = 0;
+  for (let i = 0; i < l.length; i++) {
+    const a = l[i]; t += a.fuera ? 0 : largo(a) ** 1.25;
+    for (let j = 0; j < l.length; j++) if (i !== j) {
+      const b = l[j];
+      if (!b.fuera && Math.abs(a.x + a.ox - b.x) < a.w / 2 + 3 && Math.abs(a.y + a.oy - b.y) < a.h / 2 + 3) t += 90; // tapa el punto de otro
+      if (j > i) { if (pisa(a, b)) t += 3000; if (!a.fuera && !b.fuera && cruza(a, b)) t += 120; }
+    }
+  }
+  return t;
+}
+/** Busca el mejor acomodo: líneas cortas, sin cruces y sin tapar puntos. Deja el resultado en mx, my. */
+export function acomodar(l, area, fijos = []) {
+  const n = l.length, veces = n > 40 ? 2 : n > 20 ? 5 : 14;
+  let mejor = null, menor = Infinity;
+  const probar = (c) => { const k = costo(c); if (k < menor) { menor = k; mejor = c.map(p => ({ ...p })); } return k; };
+  for (let v = 0; v < veces; v++) {
+    // Cada intento arranca con los logos hacia un lado distinto de su punto
+    const c = l.map((p, i) => { const g = v ? v * 2.4 + i * 1.7 : 0, d = v ? 45 : 0; return { x: p.x, y: p.y, w: p.w, h: p.h, ly: p.ly, fuera: p.fuera, ox: Math.cos(g) * d, oy: v ? Math.sin(g) * d : -TALLO - p.h / 2 }; });
+    repartir(c, area, 200, fijos); probar(c);
+  }
+  // Y si dos logos quedan mejor en el lugar del otro, se cambian
+  for (let i = 0; i < n && n <= 40; i++) for (let j = i + 1; j < n; j++) {
+    const c = mejor.map(p => ({ ...p })), a = c[i], b = c[j], ax = a.x + a.ox, ay = a.y + a.oy;
+    a.ox = b.x + b.ox - a.x; a.oy = b.y + b.oy - a.y; b.ox = ax - b.x; b.oy = ay - b.y;
+    if (largo(a) + largo(b) > largo(mejor[i]) + largo(mejor[j]) + 30) continue;
+    repartir(c, area, 40, fijos); probar(c);
+  }
+  l.forEach((p, i) => { p.mx = mejor[i].ox; p.my = mejor[i].oy; });
+}
+
 /** cont: donde se dibujan. enlace(item): si se da, cada logo es un link; si no, un botón que llama a tocar(item). */
 export function capaPines(cont, { tocar, enlace } = {}) {
   const capa = document.createElement("div"), svg = document.createElementNS(SVG, "svg"), vivos = new Map();
+  let eraChico = false, firma = "";
   capa.className = "pines"; svg.setAttribute("aria-hidden", "true"); capa.append(svg); cont.append(capa);
   function nuevo(t) {
     const a = t.a, el = document.createElement(enlace ? "a" : "button"), g = document.createElementNS(SVG, "g");
@@ -66,11 +105,17 @@ export function capaPines(cont, { tocar, enlace } = {}) {
     n.ox = 0; n.oy = -TALLO - n.h / 2; n.nuevo = true;
     return n;
   }
-  function medir(n) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; n.ly = n.c.offsetTop + n.c.offsetHeight / 2 - n.h / 2; }
+  function medir(n) {
+    n.aw = n.el.offsetWidth; n.w = n.aw;
+    const p = n.el.querySelector(".pin__p"); // el porcentaje sobresale: también ocupa espacio
+    if (p) n.w = Math.max(n.w, 2 * (p.offsetLeft + p.offsetWidth - n.aw / 2));
+    n.h = n.el.offsetHeight; n.ly = n.c.offsetTop + n.c.offsetHeight / 2 - n.h / 2; }
   return {
     /** items: [{ k, a, sede, x, y, es }]. area: dónde pueden ir los logos. bordes: mostrar en el borde los de afuera. */
-    pintar(items, area, { bordes = false, fijos = [], vueltas = 12, ancho: W = cont.clientWidth, alto: H = cont.clientHeight } = {}) {
+    pintar(items, area, { bordes = false, fijos = [], final = false, ancho: W = cont.clientWidth, alto: H = cont.clientHeight } = {}) {
       const ver = new Set(), l = [];
+      const chico = (area.x1 - area.x0) * (area.y1 - area.y0) / Math.max(1, items.length) < 13500 && W < 1000;
+      if (capa.classList.toggle("chico", chico) !== eraChico) { eraChico = chico; for (const n of vivos.values()) medir(n); }
       for (const t of items) {
         const fuera = t.x < 0 || t.y < 0 || t.x > W || t.y > H;
         if (fuera && !bordes) continue;
@@ -80,15 +125,24 @@ export function capaPines(cont, { tocar, enlace } = {}) {
         l.push(n);
       }
       for (const [k, n] of vivos) if (!ver.has(k)) { n.el.remove(); n.g.remove(); vivos.delete(k); }
-      const mov = repartir(l, area, l.some(n => n.nuevo) ? 260 : vueltas, fijos);
+      let mov = 0;
+      if (final) { // cámara quieta: se busca el mejor acomodo y los logos se deslizan hasta él
+        const f = JSON.stringify([area, chico, l.map(n => [n.item.k, Math.round(n.x), Math.round(n.y)])]);
+        if (f !== firma) { firma = f; acomodar(l, area, fijos); }
+        const paso = final === "ya" ? 1 : .16;
+        for (const n of l) {
+          const p = n.nuevo ? 1 : paso, dx = n.mx - n.ox, dy = n.my - n.oy;
+          n.ox += dx * p; n.oy += dy * p; mov = Math.max(mov, Math.abs(dx) * (1 - p), Math.abs(dy) * (1 - p));
+        }
+      } else { firma = ""; repartir(l, area, l.some(n => n.nuevo) ? 260 : 10, fijos); }
       for (const n of l) {
         const x = n.x + n.ox, y = n.y + n.oy, ly = y + n.ly;
         n.nuevo = false;
-        n.el.style.transform = `translate(${(x - n.w / 2).toFixed(1)}px,${(y - n.h / 2).toFixed(1)}px)`;
+        n.el.style.transform = `translate(${(x - n.aw / 2).toFixed(1)}px,${(y - n.h / 2).toFixed(1)}px)`;
         n.el.style.zIndex = n.item.es ? 5000 : Math.max(1, Math.round(n.y));
         n.el.classList.toggle("es", !!n.item.es); n.el.classList.toggle("fuera", n.fuera);
         n.g.style.display = n.fuera ? "none" : "";
-        if (n.fuera) { const g = Math.atan2(n.y - ly, n.x - x); n.f.style.transform = `translate(${n.w / 2 + Math.cos(g) * (n.c.offsetWidth / 2 + 7)}px,${n.h / 2 + n.ly + Math.sin(g) * (n.c.offsetWidth / 2 + 7)}px) rotate(${g}rad)`; }
+        if (n.fuera) { const g = Math.atan2(n.y - ly, n.x - x); n.f.style.transform = `translate(${n.aw / 2 + Math.cos(g) * (n.c.offsetWidth / 2 + 7)}px,${n.h / 2 + n.ly + Math.sin(g) * (n.c.offsetWidth / 2 + 7)}px) rotate(${g}rad)`; }
         else {
           for (const s of n.lineas) { s.setAttribute("x1", n.x); s.setAttribute("y1", n.y); s.setAttribute("x2", x); s.setAttribute("y2", ly); }
           for (const c of n.puntos) { c.setAttribute("cx", n.x); c.setAttribute("cy", n.y); }

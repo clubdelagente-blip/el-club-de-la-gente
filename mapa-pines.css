@@ -24,4 +24,9 @@
   .pin__n small { font-size: 11.5px; }
   .pin__p { font-size: 12px; padding: 3px 6px; left: calc(50% + 6px); }
 }
+/* Pantalla bajita con muchos aliados: logos un poco más pequeños */
+.chico .pin__c { width: 42px; height: 42px; }
+.chico .pin__v { gap: 2px; }
+.chico .pin__n { max-width: 88px; padding: 2px 6px; }
+.chico .pin__p { left: calc(50% + 3px); }
 @media (prefers-reduced-motion: reduce) { .pin__v { animation: none; } .pin__c { transition: none; } }

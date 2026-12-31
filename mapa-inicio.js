@@ -4,7 +4,7 @@
    se carga MapLibre. Encuadra a los aliados según el tamaño de la caja.
    ============================================================ */
 import { cargarVista, enPixel } from "./mapa-cine.js?v=5";
-import { capaPines, locales } from "./mapa-pines.js?v=1";
+import { capaPines, locales } from "./mapa-pines.js?v=2";
 import { estadoPromo, promoVencida, badgePromo } from "./promo-tarjeta.js?v=1";
 
 const caja = document.getElementById("mapa-l-foto"), base = new URL("mapa/", import.meta.url).href;
@@ -48,7 +48,7 @@ function pintar() {
   capa ||= capaPines(caja, { enlace: (t) => `Mapa.html?desde=inicio&aliado=${encodeURIComponent(t.a.id)}${t.s ? `&sede=${encodeURIComponent(t.s)}` : ""}` });
   capa.remedir();
   const items = puntos.map(q => ({ ...q, x: q.p[0] * e - iz, y: q.p[1] * e - ar }));
-  capa.pintar(items, { x0: 6, y0: W < 700 ? 44 : 34, x1: W - 6, y1: H - 24 }, { bordes: true, vueltas: 260 });
+  capa.pintar(items, { x0: 6, y0: W < 700 ? 44 : 34, x1: W - 6, y1: H - 24 }, { bordes: true, final: "ya" });
 }
 async function arrancar() {
   const { pedir, aliados } = window.CLUB;
