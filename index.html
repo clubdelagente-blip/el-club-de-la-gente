@@ -115,7 +115,7 @@
         <img src="logo-club-sm.webp" alt="El Club de la Gente" width="79" height="44">
       </a>
       <div class="nav__links">
-        <a href="Mapa.html">Mapa</a>
+        <a href="Mapa.html?desde=inicio">Mapa</a>
         <a href="#aliados">Promociones</a>
         <a href="#programas">Programas sociales</a>
         <a href="#membresias">Membresías</a>
@@ -134,7 +134,7 @@
   <!-- Fuera de <nav>: el backdrop-filter del nav puede "filtrarse" a hijos
        fijos en Safari/iOS, así que este panel vive como hermano. -->
   <div class="nav__mobile" id="nav-mobile">
-    <a href="Mapa.html">Mapa de aliados</a>
+    <a href="Mapa.html?desde=inicio">Mapa de aliados</a>
     <a href="#aliados">Promociones</a>
     <a href="#programas">Programas sociales</a>
     <a href="#membresias">Membresías</a>
@@ -210,13 +210,13 @@
   <section class="mapa-l" id="mapa" data-screen-label="Mapa" aria-labelledby="mapa-l-t">
     <div class="mapa-l__caja">
       <div class="mapa-l__foto" id="mapa-l-foto">
-        <a class="mapa-l__abrir" href="Mapa.html" tabindex="-1" aria-hidden="true"></a>
+        <a class="mapa-l__abrir" href="Mapa.html?desde=inicio" tabindex="-1" aria-hidden="true"></a>
         <small class="mapa-l__cred">© OpenStreetMap · Overture Maps · Microsoft · Google · Meta · Copernicus Sentinel · Fachadas aproximadas</small>
       </div>
       <div class="mapa-l__txt">
         <div><h2 class="display" id="mapa-l-t">Tus descuentos, en el mapa de Fusagasugá.</h2>
         <p class="mapa-l__sub">Toca un logo para ver su descuento y cómo llegar.</p></div>
-        <a class="btn btn--amarillo" href="Mapa.html">Abrir el mapa <i data-lucide="arrow-right"></i></a>
+        <a class="btn btn--amarillo" href="Mapa.html?desde=inicio">Abrir el mapa <i data-lucide="arrow-right"></i></a>
       </div>
     </div>
   </section>
@@ -468,7 +468,7 @@
   <!-- landing.js primero: la escena del inicio no espera a nadie. Los íconos
        cargan aparte y se pintan cuando lleguen. -->
   <script defer src="landing.js?v=4"></script>
-  <script type="module" src="mapa-inicio.js?v=1"></script>
+  <script type="module" src="mapa-inicio.js?v=2"></script>
   <script defer src="gesto-volver.js?v=1"></script>
   <script defer src="carrusel-auto.js?v=8"></script>
   <script defer src="app.js?v=35"></script>

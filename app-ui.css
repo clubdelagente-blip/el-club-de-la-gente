@@ -177,6 +177,14 @@ html.con-intro body { overflow: hidden; }
   .app.con-barra { padding-bottom: calc(var(--barra-h) + var(--seguro-abajo) + 26px) !important; }
 }
 
+/* Visita (sin sesión o desde la portada): sin barra de miembro. La clase la pone app-ui.js */
+html.visita { --barra-h: 0px; }
+html.visita .barra-app { display: none; }
+@media (max-width: 860px) { /* y con el logo arriba para volver a la portada */
+  html.visita .app .dir-top { height: calc(var(--seguro-arriba) + 60px); }
+  html.visita .app .dir-top .logo { display: block; }
+}
+
 /* ---------- Encabezado ---------- */
 /* "hidden" en html y body a la vez anula los encabezados fijos; "clip" recorta igual sin ese efecto. */
 html body.app { overflow-x: clip; }

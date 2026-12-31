@@ -45,7 +45,7 @@ function pintar() {
   foto ? foto.replaceWith(nueva) : caja.prepend(nueva);
   foto = nueva;
   if (!puntos.length) return;
-  capa ||= capaPines(caja, { enlace: (t) => `Mapa.html?aliado=${encodeURIComponent(t.a.id)}${t.s ? `&sede=${encodeURIComponent(t.s)}` : ""}` });
+  capa ||= capaPines(caja, { enlace: (t) => `Mapa.html?desde=inicio&aliado=${encodeURIComponent(t.a.id)}${t.s ? `&sede=${encodeURIComponent(t.s)}` : ""}` });
   capa.remedir();
   const items = puntos.map(q => ({ ...q, x: q.p[0] * e - iz, y: q.p[1] * e - ar }));
   capa.pintar(items, { x0: 6, y0: W < 700 ? 44 : 34, x1: W - 6, y1: H - 24 }, { bordes: true, vueltas: 260 });
