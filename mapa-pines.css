@@ -1,0 +1,27 @@
+/* EL CLUB DE LA GENTE — Los logos sobre el mapa (Mapa.html y la portada). Ver mapa-pines.js */
+.pines { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.pines > svg[aria-hidden] { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke-width: initial; }
+.pines .hilo { stroke: #FFD766; stroke-width: 2; }
+.pines .hilo--s { stroke: rgba(6, 14, 10, .75); stroke-width: 5; }
+.pines .halo { fill: rgba(245, 200, 75, .5); stroke: none; }
+.pines .punto { fill: #FFF3C9; stroke: #14211A; stroke-width: 1.5; }
+.pines .pin { position: absolute; left: 0; top: 0; display: block; padding: 0; border: 0; background: none; text-decoration: none; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.pin__v { position: relative; display: grid; justify-items: center; gap: 3px; animation: brota .5s cubic-bezier(.2, .9, .3, 1.2) backwards; }
+.pin__c { width: 64px; height: 64px; box-sizing: border-box; border-radius: 50%; border: 3px solid #F5C84B; background: #fff; overflow: hidden; display: grid; place-items: center; box-shadow: 0 0 20px -2px rgba(255, 190, 60, .55), 0 10px 20px -6px rgba(0, 0, 0, .85); transition: transform .3s; }
+.pin__c img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.pin__c .mp-inicial { width: 100%; height: 100%; }
+.pin__n { box-sizing: border-box; max-width: 128px; width: max-content; padding: 3px 9px; border-radius: 12px; background: rgba(8, 18, 14, .88); color: #fff; font: 700 13.5px/1.14 "Figtree", system-ui, sans-serif; text-align: center; text-wrap: balance; }
+.pin__n small { display: block; font-size: 12px; font-weight: 600; color: #FFE3A1; }
+.pin__p { position: absolute; bottom: -4px; left: calc(50% + 10px); padding: 4px 7px; border-radius: 99px; background: #F5C84B; color: #1B211E; font: 800 12.5px/1 "Figtree", system-ui, sans-serif; white-space: nowrap; box-shadow: 0 0 0 2px #14211A; }
+.pin:hover .pin__c { transform: scale(1.06); }
+.pin.es .pin__c { transform: scale(1.14); box-shadow: 0 0 0 4px rgba(245, 200, 75, .45), 0 10px 20px -6px rgba(0, 0, 0, .85); }
+.pin__f { display: none; position: absolute; left: -6px; top: -7px; width: 0; height: 0; border: 7px solid transparent; border-left: 11px solid #F5C84B; border-right: 0; filter: drop-shadow(0 0 2px #000); }
+.pin.fuera .pin__f { display: block; }
+@keyframes brota { from { scale: .2; opacity: 0; } }
+@media (max-width: 1000px) {
+  .pin__c { width: 50px; height: 50px; border-width: 2.5px; }
+  .pin__n { max-width: 96px; font-size: 12px; padding: 2px 7px; border-radius: 10px; }
+  .pin__n small { font-size: 11.5px; }
+  .pin__p { font-size: 12px; padding: 3px 6px; left: calc(50% + 6px); }
+}
+@media (prefers-reduced-motion: reduce) { .pin__v { animation: none; } .pin__c { transition: none; } }

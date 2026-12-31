@@ -6,7 +6,7 @@
    ella se ubica en el mapa plano. Entiende direcciones (direcciones.js).
    ============================================================ */
 import { estilo } from "./mapa-dibujo.js?v=3";
-import { cargarVista, enFoto, desdeFoto, estiloCine } from "./mapa-cine.js?v=4";
+import { cargarVista, enFoto, desdeFoto, estiloCine } from "./mapa-cine.js?v=5";
 import { usarCalles, usarSitios, buscarSitio, buscarDireccion, leerDireccion } from "./direcciones.js?v=2";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -36,7 +36,9 @@ export async function abrirUbicador(supabase, aliados, primero) {
       <div class="ub-arriba"><div class="ub-vista" role="group" aria-label="Tipo de mapa"><button type="button" data-v="3d" aria-pressed="true">3D</button><button type="button" data-v="plano" aria-pressed="false">Plano</button></div>
       <button type="button" class="ad-btn" id="ub-gps">Estoy en el local</button></div></div>
     <div class="ub-pie">
+      <div class="ub-sedes" id="ub-sedes" role="group" aria-label="Sedes" hidden></div>
       <p id="ub-msg" role="status"></p>
+      <label class="ub-nombre" id="ub-nombre" hidden>Nombre de esta sede<input id="ub-sede" type="text" maxlength="40" autocomplete="off" placeholder="Ej: Manila, Centro"></label>
       <div class="ub-pegar"><input id="ub-txt" type="text" autocomplete="off" aria-label="Dirección, nombre del lugar, coordenadas o link de Google Maps" placeholder="Dirección o lugar"><button type="button" class="ad-btn" id="ub-ir">Buscar</button></div>
       <div class="ub-acc"><button type="button" class="ad-btn" id="ub-sin">No tiene local</button><button type="button" class="ad-btn ad-btn--verde" id="ub-ok">Guardar aquí</button></div>
     </div>`;
@@ -45,6 +47,52 @@ export async function abrirUbicador(supabase, aliados, primero) {
   const $ = (s) => ov.querySelector(s);
   const volver = document.activeElement;
   let puntos = new Map(), actual = null, ocupado = false;
+  // Las demás sedes van en aliados_sedes. sede: null = la principal; { id } = una guardada; { nueva: true } = sin guardar
+  let sedes = [], haySedes = true, sede = null, quitar = false;
+  const suyas = (a) => sedes.filter(s => s.aliado_id === a.id);
+  function pintarSedes() {
+    const p = actual && puntos.get(actual.id), l = actual ? suyas(actual) : [], c = $("#ub-sedes"), ver = !!p || l.length > 0;
+    c.hidden = !ver; quitar = false;
+    const b = (id, t, es) => `<button type="button" data-s="${esc(id)}" aria-pressed="${es}">${esc(t)}</button>`;
+    c.innerHTML = b("", "Principal", !sede) + l.map((s, i) => b(s.id, s.nombre || `Sede ${i + 2}`, sede?.id === s.id)).join("") + b("+", sede?.nueva ? "Sede nueva" : "+ Agregar sede", !!sede?.nueva);
+    $("#ub-nombre").hidden = !sede; $("#ub-sede").value = sede?.nombre || "";
+    $("#ub-sin").textContent = !sede ? "No tiene local" : sede.nueva ? "Cancelar" : "Quitar sede";
+    $("#ub-ok").textContent = sede ? "Guardar sede" : "Guardar aquí";
+    c.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+  function elegirSede(id) {
+    if (id === "+" && !haySedes) return msg("Falta pegar el código de las sedes en Supabase.", true);
+    sede = id === "+" ? { nueva: true } : sedes.find(s => s.id === id) || null;
+    pintarSedes();
+    const p = sede?.id ? sede : !sede ? puntos.get(actual.id) : null;
+    if (listo() && Number.isFinite(p?.lat)) { if (hay3d) ver("3d"); llevar({ lat: p.lat, lng: p.lng }, true); }
+    if (sede?.nueva) { $("#ub-txt").value = ""; msg(`Otra sede de ${actual.nombre}: ponle un nombre, busca su dirección y guarda.`); }
+    else msg(sede ? `${actual.nombre}, sede ${sede.nombre || "sin nombre"}. Mueve el mapa si quieres corregirla.` : `${actual.nombre}, local principal.`);
+  }
+  async function guardarSede(c) {
+    if (ocupado) return;
+    const nombre = $("#ub-sede").value.trim(), a = actual, s = sede;
+    if (!nombre) { $("#ub-sede").focus(); return msg("Ponle un nombre a la sede, por ejemplo el barrio.", true); }
+    const datos = { aliado_id: a.id, nombre, lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) };
+    ocupado = true;
+    const t = supabase.from("aliados_sedes"), { data, error } = await (s.id ? t.update(datos).eq("id", s.id) : t.insert(datos)).select().single().then(r => r, e => ({ error: e }));
+    ocupado = false;
+    if (error) { console.error("sede:", error); return msg("No se pudo guardar la sede. Revisa tu conexión e inténtalo de nuevo.", true); }
+    sedes = [...sedes.filter(x => x.id !== data.id), data];
+    if (actual !== a) return pintar();
+    sede = data; pintar(); pintarSedes(); msg(`Sede ${nombre} guardada. Puedes agregar otra o seguir con otro aliado.`);
+  }
+  async function quitarSede() {
+    if (ocupado) return;
+    if (sede.nueva) return elegirSede("");
+    if (!quitar) { quitar = true; $("#ub-sin").textContent = "Sí, quitarla"; return msg(`¿Quitar la sede ${sede.nombre} del mapa?`, true); }
+    const s = sede; ocupado = true;
+    const { error } = await supabase.from("aliados_sedes").delete().eq("id", s.id).then(r => r, e => ({ error: e }));
+    ocupado = false;
+    if (error) { console.error("sede:", error); return msg("No se pudo quitar. Revisa tu conexión e inténtalo de nuevo.", true); }
+    sedes = sedes.filter(x => x.id !== s.id);
+    pintar(); if (sede === s) { elegirSede(""); msg(`Sede ${s.nombre} quitada del mapa.`); }
+  }
   // Los dos mapas: el 3D (coordenadas de la imagen) y el plano (reales). Se crean al usarlos.
   const mapas = { "3d": null, plano: null }, base = new URL("mapa/", location.href).href;
   let modo = "3d", hay3d = false, exacto = null;
@@ -86,7 +134,7 @@ export async function abrirUbicador(supabase, aliados, primero) {
   addEventListener("keydown", tecla);
   $("#ub-salir").onclick = cerrar;
   const msg = (t, mal) => { $("#ub-msg").textContent = t; $("#ub-msg").classList.toggle("mal", !!mal); };
-  const estado = (a) => { const p = puntos.get(a.id); return !p ? ["falta", "Falta"] : p.sin_local ? ["sin", "Sin local"] : ["ok", "Ubicado"]; };
+  const estado = (a) => { const p = puntos.get(a.id); return !p ? ["falta", "Falta"] : p.sin_local ? ["sin", "Sin local"] : ["ok", suyas(a).length ? `${suyas(a).length + 1} sedes` : "Ubicado"]; };
 
   function pintar() {
     const faltan = lista.filter(a => !puntos.has(a.id)).length;
@@ -94,7 +142,7 @@ export async function abrirUbicador(supabase, aliados, primero) {
     $("#ub-lista").innerHTML = lista.map(a => { const [c, t] = estado(a); return `<button type="button" data-u="${esc(a.id)}" class="${a === actual ? "es" : ""}" aria-pressed="${a === actual}">${a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="">` : ""}<span><b>${esc(a.nombre)}</b><small class="${c}">${t}</small></span></button>`; }).join("");
   }
   function elegir(a) {
-    actual = a; pintar();
+    actual = a; sede = null; pintar(); pintarSedes();
     $("#ub-lista .es")?.scrollIntoView({ block: "nearest", inline: "center" });
     const p = puntos.get(a.id), v = p && !p.sin_local;
     $("#ub-pin").querySelector("span").innerHTML = a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="">` : esc(a.nombre[0]);
@@ -117,15 +165,17 @@ export async function abrirUbicador(supabase, aliados, primero) {
     puntos.set(a.id, fila);
     const sig = lista.find(x => !puntos.has(x.id));
     if (sig) { elegir(sig); msg(`${a.nombre}: ${dicho}. Ahora ubica ${sig.nombre}${sig.direccion ? ` (${sig.direccion})` : ""}.`); }
-    else { pintar(); msg(`${a.nombre}: ${dicho}. Ya no falta ninguno.`); }
+    else { pintar(); pintarSedes(); msg(`${a.nombre}: ${dicho}. Si tiene otra sede, toca “Agregar sede”.`); }
   }
   const irA = (la, lo, dicho) => { if (!dentro(la, lo)) return msg("Ese punto queda fuera de Fusagasugá.", true); llevar({ lat: la, lng: lo }, true); msg(dicho || "Revisa que la punta quede en el local y toca “Guardar aquí”."); };
   $("#ub-lista").onclick = (e) => { const b = e.target.closest("[data-u]"); if (b) elegir(lista.find(a => a.id === b.dataset.u)); };
-  $("#ub-sin").onclick = () => guardar({ sin_local: true }, "sin local");
+  $("#ub-sedes").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) elegirSede(b.dataset.s); };
+  $("#ub-sin").onclick = () => sede ? quitarSede() : guardar({ sin_local: true }, "sin local");
   $("#ub-ok").onclick = () => {
     const c = punto();
     if (!c || !dentro(c.lat, c.lng)) return msg("Ese punto queda fuera de Fusagasugá.", true);
     if (mapas[modo].getZoom() < (modo === "3d" ? 4.6 : 16.5)) return msg("Acércate más para que el punto quede exacto.", true);
+    if (sede) return guardarSede(c);
     guardar({ lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) }, "guardado");
   };
   const pegar = async () => {
@@ -159,7 +209,7 @@ export async function abrirUbicador(supabase, aliados, primero) {
     navigator.geolocation.getCurrentPosition(({ coords: c }) => ov.isConnected && irA(c.latitude, c.longitude), () => msg("No pudimos ver tu ubicación. Dale permiso en el navegador.", true), { enableHighAccuracy: true, timeout: 12000 });
   };
 
-  const [r, vista] = await Promise.all([supabase.from("aliados_ubicacion").select("*"), cargarVista(base).catch(e => { console.error("vista:", e); return null; }), cargarLibreria().catch(() => {})]);
+  const [r, rs, vista] = await Promise.all([supabase.from("aliados_ubicacion").select("*"), supabase.from("aliados_sedes").select("*").order("creado"), cargarVista(base).catch(e => { console.error("vista:", e); return null; }), cargarLibreria().catch(() => {})]);
   hay3d = !!vista;
   if (!ov.isConnected) return;
   if (r.error) {
@@ -169,6 +219,8 @@ export async function abrirUbicador(supabase, aliados, primero) {
     return msg(r.error.code === "PGRST205" ? "Falta pegar el código del mapa en Supabase." : "Revisa tu conexión y vuelve a abrir.", true);
   }
   puntos = new Map(r.data.map(p => [p.aliado_id, p]));
+  haySedes = !rs.error; sedes = rs.data || [];
+  if (rs.error) console.error("sedes:", rs.error);
   try {
     ver(hay3d ? "3d" : "plano");
   } catch (e) {

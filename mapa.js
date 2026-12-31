@@ -6,7 +6,8 @@
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=4";
+import { capaPines, locales } from "./mapa-pines.js?v=1";
+import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=5";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,7 +15,7 @@ const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MUNICIPIO = [[-74.5486, 4.2267], [-74.2756, 4.4231]];
 const movil = () => innerWidth <= 1000;
 
-let ALIADOS = [], filtro = "", elegido = null, yo = null, map = null, marcas = new Map(), puntoYo = null;
+let ALIADOS = [], filtro = "", elegido = null, yo = null, map = null, capa = null, puntoYo = null;
 
 /* ---------- Datos ---------- */
 async function cargar() {
@@ -23,30 +24,38 @@ async function cargar() {
   const [a, p, u] = await Promise.all([
     supabase.from("aliados_publico").select("id, nombre, categoria, imagen_url, whatsapp, whatsapp_atencion, direccion").eq("activo", true).eq("contaclub_standalone", false).order("nombre"),
     supabase.from("promociones").select("*").eq("activa", true),
-    supabase.from("aliados_mapa").select("aliado_id, lat, lng"),
+    supabase.from("aliados_mapa").select("*"),
   ]);
   if (a.error || u.error) throw a.error || u.error;
-  const punto = new Map(u.data.map(x => [x.aliado_id, x]));
-  return { aliados: a.data.map(x => ({ ...x, lat: punto.get(x.id)?.lat, lng: punto.get(x.id)?.lng })), promos: p.data || [] };
+  return { aliados: a.data.map(x => ({ ...x, sedes: locales(u.data, x.id) })), promos: p.data || [] };
 }
 function preparar({ aliados, promos }) {
   ALIADOS = aliados.map(a => {
     const suyas = promos.filter(p => p.aliado_id === a.id && !promoVencida(p)).sort((x, y) => estadoPromo(y).hoy - estadoPromo(x).hoy);
-    return { ...a, promos: suyas, hoy: suyas.find(p => estadoPromo(p).hoy), enMapa: Number.isFinite(a.lat) && Number.isFinite(a.lng), cats: (a.categoria || "").split(",").map(s => s.trim()).filter(Boolean) };
+    const hoy = suyas.find(p => estadoPromo(p).hoy);
+    return { ...a, promos: suyas, hoy, insignia: hoy ? badgePromo(hoy) : "", enMapa: a.sedes.length > 0, cats: (a.categoria || "").split(",").map(s => s.trim()).filter(Boolean) };
   });
-  ALIADOS.forEach(a => { try { a.p = a.enMapa ? enFoto(a.lng, a.lat) : null; } catch { a.p = null; } });
+  ALIADOS.forEach(a => {
+    a.sedes.forEach(s => { try { s.p = enFoto(s.lng, s.lat); } catch { s.p = null; } });
+    a.p = a.sedes.find(s => s.p)?.p || null;
+  });
 }
 const visibles = () => ALIADOS.filter(a => !filtro || (filtro === "hoy" ? a.hoy : a.cats.includes(filtro)));
 
-const enVista = () => visibles().filter(a => a.p);
+// Un pin por cada sede que sale en la imagen
+const enVista = () => visibles().flatMap(a => a.sedes.filter(s => s.p).map(s => ({ a, s, p: s.p, lat: s.lat, lng: s.lng })));
+const nombreSede = (a, s) => a.sedes.length < 2 ? "" : s.nombre || (s.id ? "Otra sede" : "Principal");
 
 /* ---------- Distancia ---------- */
 function metros(a) {
-  if (!yo || !a.enMapa) return null;
+  if (a.sedes) return yo && a.enMapa ? Math.min(...a.sedes.map(metros)) : null; // la sede más cercana
+  if (!yo) return null;
   const r = Math.PI / 180, x = (a.lng - yo[0]) * r * Math.cos(yo[1] * r), y = (a.lat - yo[1]) * r;
   return Math.hypot(x, y) * 6371000;
 }
 const lejos = (m) => m < 1000 ? `a ${Math.max(10, Math.round(m / 10) * 10)} m` : `a ${(m / 1000).toFixed(1).replace(".", ",")} km`;
+
+const comoLlegar = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
 
 /* ---------- Panel ---------- */
 const logo = (a) => a.imagen_url ? `<img src="${esc(a.imagen_url)}" alt="" loading="lazy">` : `<span class="mp-inicial">${esc((a.nombre || "?").trim()[0])}</span>`;
@@ -66,7 +75,7 @@ function pintarLista() {
   $("#mp-lista").innerHTML = en.map(item).join("") + (lej.length ? `<h2>Por fuera de la imagen</h2><p>No alcanzan a salir en el mapa. Ábrelos para ver cómo llegar.</p>${lej.map(item).join("")}` : "") + (sin.length ? `<h2>Sin punto en el mapa</h2><p>Escríbeles para saber cómo atienden.</p>${sin.map(item).join("")}` : "");
   $("#mp-cuenta").textContent = !v.length ? "Ningún aliado con ese filtro" : en.length === v.length ? `${v.length} ${v.length === 1 ? "aliado" : "aliados"}` : `${en.length} en el mapa y ${v.length - en.length} ${lej.length ? "por fuera" : "sin punto"}`;
 }
-function pintarFicha(a) {
+function pintarFicha(a, sede) {
   const f = $("#mp-ficha");
   document.body.classList.toggle("con-ficha", !!a);
   f.hidden = !a;
@@ -76,19 +85,23 @@ function pintarFicha(a) {
     <div class="mp-fcab">${logo(a)}<div><h2>${esc(a.nombre)}</h2><p>${esc([a.cats.join(", "), m != null ? lejos(m) : ""].filter(Boolean).join(" · "))}</p></div>
       <button type="button" class="mp-cerrar" id="mp-cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     ${a.promos.length ? a.promos.slice(0, 3).map(p => { const e = estadoPromo(p); return `<div class="mp-promo${e.hoy ? " hoy" : ""}"><strong>${pctHtml(p)}</strong><span>${esc(tituloPromo(p))}<em>${esc(e.txt)}</em></span></div>`; }).join("") : `<div class="mp-promo"><span>No tiene promociones por ahora.</span></div>`}
+    ${a.sedes.length > 1 ? `<ul class="mp-sedes" aria-label="Sedes">${a.sedes.map(s => `<li><button type="button" data-sede="${esc(s.id)}" aria-pressed="${s === sede}">${esc(nombreSede(a, s))}${yo ? `<small>${lejos(metros(s))}</small>` : ""}</button><a target="_blank" rel="noopener" href="${comoLlegar(s)}" aria-label="Cómo llegar a ${esc(nombreSede(a, s))}">Cómo llegar</a></li>`).join("")}</ul>` : ""}
     <div class="mp-acc">
       <a class="pri" href="Directorio.html?abrir=${encodeURIComponent(a.id)}">Ver el aliado</a>
-      ${a.enMapa ? `<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}">Cómo llegar</a>` : ""}
+      ${a.sedes.length === 1 ? `<a target="_blank" rel="noopener" href="${comoLlegar(a.sedes[0])}">Cómo llegar</a>` : ""}
       ${wa.length === 10 ? `<a target="_blank" rel="noopener" href="https://wa.me/57${wa}">WhatsApp</a>` : ""}
     </div>
     ${a.ejemplo ? `<p class="mp-nota">Ubicación de ejemplo. Falta poner la dirección real.</p>` : ""}`;
   f.scrollTop = 0;
 }
-function elegir(id, { volar = true } = {}) {
+let sedeEs = null;
+function elegir(id, sede) {
   elegido = ALIADOS.find(a => a.id === id) || null;
-  pintarFicha(elegido);
+  const con = elegido?.sedes.filter(s => s.p) || [];
+  sedeEs = !elegido ? null : elegido.sedes.find(s => s.id === sede) || (yo ? [...con].sort((a, b) => metros(a) - metros(b))[0] : con[0]) || elegido.sedes[0] || null;
+  pintarFicha(elegido, sedeEs);
   ajustar();
-  if (elegido?.p && map && volar) mover({ center: elegido.p, zoom: Math.max(map.getZoom(), 5.2), padding: margen() }, 1500);
+  if (sedeEs?.p && map) mover({ center: sedeEs.p, zoom: Math.max(map.getZoom(), 5.2), padding: margen() }, 1500);
   pintarPines();
   if (elegido) $("#mp-cerrar").focus({ preventScroll: true });
 }
@@ -96,53 +109,18 @@ let tAviso;
 function aviso(t) { const e = $("#mp-aviso"); e.textContent = t; e.classList.add("on"); clearTimeout(tAviso); tAviso = setTimeout(() => e.classList.remove("on"), 4500); }
 
 /* ---------- Logos en el mapa ---------- */
-// Los que se montarían uno sobre otro se juntan en un círculo con el número.
+// Se ven todos: cada uno se corre lo justo para no tapar a otro (mapa-pines.js).
+let cuadro = 0, zVista = 0; // zVista: el acercamiento con el que se encuadraron
 function pintarPines() {
-  if (!map) return;
-  let grupos = enVista().map(a => ({ ...map.project(a.p), l: [a] }));
-  // Se junta el par más cercano, una y otra vez, hasta que ninguno se tape.
-  // De muy cerca ya no se juntan: así se ven los que comparten edificio.
-  while (map.getZoom() < ACERCA - .05) {
-    let par = null, min = 76;
-    grupos.forEach((g, i) => grupos.slice(i + 1).forEach(h => {
-      if (g.l[0] === elegido || h.l[0] === elegido) return;
-      const d = Math.hypot((g.x - h.x) / 1.35, g.y - h.y); // más ancho que alto, por los nombres
-      if (d < min) { min = d; par = [g, h]; }
-    }));
-    if (!par) break;
-    const [g, h] = par, n = g.l.length, k = h.l.length;
-    grupos = grupos.filter(x => x !== g && x !== h);
-    grupos.push({ x: (g.x * n + h.x * k) / (n + k), y: (g.y * n + h.y * k) / (n + k), l: [...g.l, ...h.l] });
-  }
-  const vivos = new Set();
-  for (const g of grupos) {
-    const uno = g.l.length === 1, a = g.l[0], k = uno ? a.id : "g:" + g.l.map(x => x.id).sort().join();
-    vivos.add(k);
-    let m = marcas.get(k);
-    if (!m) {
-      const caja = document.createElement("div"), b = document.createElement("button");
-      b.type = "button";
-      if (uno) {
-        b.className = `pin brota${a.hoy ? " hoy" : ""}`;
-        b.setAttribute("aria-label", a.nombre + (a.hoy ? `, ${badgePromo(a.hoy)} hoy` : ""));
-        const pct = a.hoy && /\d/.test(badgePromo(a.hoy)) ? badgePromo(a.hoy) : "";
-        b.innerHTML = `<i></i><span class="pin__n">${esc(a.nombre)}</span><span class="pin__c">${logo(a).replace(' loading="lazy"', "")}</span>${pct ? `<span class="pin__p">${esc(pct)}</span>` : ""}`;
-        b.onclick = (e) => { e.stopPropagation(); elegir(a.id); };
-      } else {
-        b.className = "grupo brota";
-        b.setAttribute("aria-label", `${g.l.length} aliados. Acercar`);
-        b.innerHTML = `${g.l.length}<small>aliados</small>`;
-        b.onclick = (e) => { e.stopPropagation(); encuadrar(g.l); };
-      }
-      caja.append(b);
-      const c = [0, 1].map(i => g.l.reduce((s, x) => s + x.p[i], 0) / g.l.length);
-      m = new maplibregl.Marker({ element: caja, anchor: "bottom" }).setLngLat(c).addTo(map);
-      marcas.set(k, m);
-    }
-    m.getElement().style.zIndex = a === elegido ? 5000 : Math.max(1, Math.round(g.y)); // el de adelante tapa al de atrás
-    m.getElement().firstChild.classList.toggle("es", a === elegido);
-  }
-  for (const [k, m] of marcas) if (!vivos.has(k)) { m.remove(); marcas.delete(k); }
+  if (!map || !capa) return;
+  const c = caja.getBoundingClientRect(), m = movil();
+  const area = { x0: m ? 6 : 396, y0: m ? 72 : 74, x1: c.width - 8, y1: c.height - (m ? 26 : 14) };
+  const fijos = [".mp-ctrl", ".mp-rosa"].map(s => $(s).getBoundingClientRect()).filter(r => r.width).map(r => ({ x0: r.left - c.left, y0: r.top - c.top, x1: r.right - c.left, y1: r.bottom - c.top }));
+  const items = enVista().map(({ a, s, p }) => ({ k: a.id + ":" + s.id, a, s, sede: nombreSede(a, s), ...map.project(p), es: a === elegido && s === sedeEs }));
+  // De lejos, los que no caben en la pantalla salen en el borde
+  const mov = capa.pintar(items, area, { fijos, ancho: c.width, alto: c.height, bordes: !elegido && map.getZoom() < Math.max(map.getMinZoom() + 1.7, zVista + .3), vueltas: QUIETO ? 200 : 10 });
+  cancelAnimationFrame(cuadro);
+  if (mov > .4 && !QUIETO) cuadro = requestAnimationFrame(pintarPines); // sigue hasta que se acomoden
 }
 
 /* ---------- Cámara ---------- */
@@ -166,7 +144,7 @@ const todoFusa = (ms = 2000) => mover(general(), ms);
 function encuadrar(l, ms = 1400, desde = null) {
   l = l.filter(a => a.p);
   if (!l.length) return;
-  const p = margen(), padding = { top: p.top + 110, bottom: p.bottom + 20, left: p.left + 60, right: p.right + 60 };
+  const p = margen(), padding = { top: p.top + (movil() ? 104 : 90), bottom: p.bottom + 20, left: p.left + (movil() ? 10 : 40), right: p.right + (movil() ? 10 : 40) };
   const medio = (i) => l.map(a => a.p[i]).sort((a, b) => a - b)[l.length >> 1];
   const o = desde || [medio(0), medio(1)], lejos = (a) => Math.hypot(a.p[0] - o[0], a.p[1] - o[1]);
   l = l.slice().sort((a, b) => lejos(a) - lejos(b));
@@ -178,7 +156,8 @@ function encuadrar(l, ms = 1400, desde = null) {
     if (l.length < 2 || (c && c.zoom >= map.getMinZoom())) break;
     l.pop();
   }
-  mover({ center: c.center, zoom: Math.max(c.zoom, map.getMinZoom()), padding: SIN }, ms);
+  zVista = Math.max(c.zoom, map.getMinZoom());
+  mover({ center: c.center, zoom: zVista, padding: SIN }, ms);
 }
 
 /* ---------- Dibujo del mapa ---------- */
@@ -195,7 +174,8 @@ function crearMapa() {
   map.addControl(new maplibregl.AttributionControl({ compact: true }), movil() ? "top-right" : "bottom-right");
   window.__mapa = map;
   addEventListener("resize", () => { ajustar(); map.setMinZoom(minimo()); });
-  map.on("moveend", pintarPines);
+  capa = capaPines(map.getCanvasContainer(), { tocar: (t) => elegir(t.a.id, t.s.id) });
+  map.on("move", pintarPines); map.on("moveend", pintarPines); map.on("resize", () => { capa.remedir(); pintarPines(); });
   let toque = false;
   ["mousedown", "touchstart", "wheel"].forEach(e => map.on(e, () => { toque = true; }));
   map.on("click", () => { if (elegido) elegir(null); });
@@ -203,6 +183,8 @@ function crearMapa() {
     pintarPines();
     document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     // La entrada: primero toda la ciudad, luego baja hasta los aliados.
+    const q = new URLSearchParams(location.search), pedido = q.get("aliado");
+    if (pedido && ALIADOS.some(a => a.id === pedido)) return elegir(pedido, q.get("sede") || "");
     setTimeout(() => { if (!toque && !elegido) encuadrar(enVista(), 3600); }, QUIETO ? 0 : 1600);
   });
 }
@@ -237,7 +219,11 @@ $("#mp-filtros").addEventListener("click", (e) => {
   if (map) encuadrar(enVista());
 });
 $("#mp-lista").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) elegir(b.dataset.a); });
-$("#mp-ficha").addEventListener("click", (e) => { if (e.target.closest("#mp-cerrar")) elegir(null); });
+$("#mp-ficha").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sede]");
+  if (b) return elegir(elegido.id, b.dataset.sede);
+  if (e.target.closest("#mp-cerrar")) elegir(null);
+});
 $("#mp-cerca").addEventListener("click", cerca);
 $("#mp-todo").addEventListener("click", () => { if (map) { elegir(null); todoFusa(); } });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && elegido) elegir(null); });

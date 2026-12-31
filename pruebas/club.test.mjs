@@ -390,7 +390,7 @@ test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   await g.waitForSelector(".pin");
   assert.equal(await g.locator(".pin").count(), 1);
   // La cuenta de la foto: esquina de la Plaza Mayor, medida en la imagen
-  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=4"); return m.enFoto(-74.36196, 4.34376); });
+  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=5"); return m.enFoto(-74.36196, 4.34376); });
   assert.ok(d && Math.abs(d[0] - PLAZA[0]) < .3 && Math.abs(d[1] - PLAZA[1]) < .3, String(d));
   await g.locator('[data-a="a3"]').dispatchEvent("click");
   assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.26,-74.5"));
@@ -448,5 +448,80 @@ test("Admin: ubicar aliados guarda el punto, pasa al siguiente y marca los que n
   await esperar(() => guardados().length === 2, "marcar sin local");
   const u2 = guardados()[1];
   assert.deepEqual([u2.datos.aliado_id, u2.datos.lat, u2.datos.sin_local], ["a2", null, true]);
+  await cerrar(v);
+});
+
+// Dos negocios en el mismo edificio, uno con otra sede y uno muy al occidente
+const VECINOS = (p) => {
+  if (p.nombre === "aliados_publico") return [{ id: "a1", nombre: "Uno", categoria: "Salud" }, { id: "a2", nombre: "Dos", categoria: "Moda" }, { id: "a3", nombre: "Lejos", categoria: "Moda" }];
+  if (p.nombre === "aliados_mapa") return [
+    { aliado_id: "a1", lat: 4.3250, lng: -74.3628, sede_id: "s1", sede_nombre: "Manila <b>" }, { aliado_id: "a1", lat: 4.3305, lng: -74.3636, sede_id: null, sede_nombre: null },
+    { aliado_id: "a2", lat: 4.3250, lng: -74.3628 }, { aliado_id: "a3", lat: 4.3296, lng: -74.3874 }];
+};
+const tapados = (g) => g.evaluate(() => { const r = [...document.querySelectorAll(".pin")].map((e) => e.getBoundingClientRect()); return r.filter((a, i) => r.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)).length; });
+test("mapa: se ven todos los logos sin taparse y cada sede tiene el suyo", async () => {
+  const v = await abrir({}, VECINOS), g = v.pagina;
+  await g.goto(U + "Mapa.html");
+  await esperar(async () => await g.locator(".pin").count() === 4, "cuatro logos");
+  await g.waitForTimeout(6500);
+  assert.equal(await g.locator(".pin").count(), 4);
+  await esperar(async () => await tapados(g) === 0, "que ningún logo tape a otro");
+  assert.equal(await g.locator("#mp-cuenta").textContent(), "3 aliados");
+  if (process.env.CAPTURA) await g.screenshot({ path: process.env.CAPTURA + "sedes.png" });
+  await g.locator('[data-a="a1"]').click();
+  assert.deepEqual(await g.locator("[data-sede]").allTextContents(), ["Principal", "Manila <b>"]);
+  await g.locator('[data-sede="s1"]').click();
+  assert.equal(await g.locator('[data-sede="s1"]').getAttribute("aria-pressed"), "true");
+  assert.ok((await g.locator(".mp-sedes a").nth(1).getAttribute("href")).endsWith("destination=4.325,-74.3628"));
+  if (process.env.CAPTURA) { await g.waitForTimeout(3000); await g.screenshot({ path: process.env.CAPTURA + "sedes2.png" }); }
+  await cerrar(v);
+});
+test("mapa de la portada: los mismos logos, y cada uno abre su ficha", async () => {
+  const v = await abrir({}, VECINOS), g = v.pagina;
+  await g.goto(U + "index.html");
+  await g.locator("#mapa").scrollIntoViewIfNeeded();
+  await esperar(async () => await g.locator("#mapa .pin").count() === 4, "los logos en la portada");
+  assert.equal(await tapados(g), 0);
+  assert.equal(await g.locator("#mapa .pin", { hasText: "Lejos" }).getAttribute("href"), "Mapa.html?aliado=a3");
+  await g.goto(U + "Mapa.html?aliado=a3");
+  await esperar(async () => await g.locator("#mp-ficha h2").textContent().catch(() => "") === "Lejos", "abrir la ficha del aliado");
+  await cerrar(v);
+});
+test("Admin: ubicar otra sede la guarda aparte y no cambia el local principal", async () => {
+  let sedes = [];
+  const v = await abrir({ entrarComo: MIEMBRO }, (p) => {
+    if (p.nombre === "perfiles") return [{ ...perfil, rol: "admin" }];
+    if (p.nombre === "aliados") return [{ id: "a1", nombre: "Alfa", activo: true }];
+    if (p.nombre === "aliados_ubicacion") return [{ aliado_id: "a1", lat: 4.3305, lng: -74.3636, sin_local: false }];
+    if (p.nombre === "aliados_sedes") {
+      if (p.metodo === "POST") return { id: "s1", ...p.datos };
+      if (p.metodo === "GET") return sedes;
+    }
+  });
+  const g = v.pagina;
+  await g.goto(U + "Admin.html");
+  await g.waitForTimeout(1200);
+  await g.locator('.ad-link[data-panel="aliados"]').first().dispatchEvent("click");
+  await g.locator("#p-aliados .ad-toolbar [data-ubicar]").click();
+  await g.waitForFunction(() => window.__ubMapa);
+  await g.locator('[data-s="+"]').click();
+  await g.locator("#ub-txt").fill("La Querencia");
+  await g.locator("#ub-ir").click();
+  await g.waitForFunction(() => /La Querencia/.test(document.querySelector("#ub-msg").textContent));
+  await g.locator("#ub-ok").click();
+  assert.match(await g.locator("#ub-msg").textContent(), /nombre/); // sin nombre no guarda
+  await g.locator("#ub-sede").fill("La Querencia");
+  if (process.env.CAPTURA) { await g.waitForTimeout(2500); await g.screenshot({ path: process.env.CAPTURA + "sede.png" }); }
+  await g.locator("#ub-ok").click();
+  await esperar(() => v.de("aliados_sedes").length === 1, "guardar la sede");
+  const s = v.de("aliados_sedes")[0].datos;
+  assert.deepEqual([s.aliado_id, s.nombre], ["a1", "La Querencia"]);
+  assert.ok(Math.hypot(s.lat - 4.32925, s.lng + 74.3874) < .0004);
+  await g.waitForFunction(() => /2 sedes/.test(document.querySelector("#ub-lista").textContent));
+  await g.locator("#ub-sin").click(); // pide confirmar antes de quitar
+  assert.equal(v.de("aliados_sedes").length, 1);
+  await g.locator("#ub-sin").click();
+  await esperar(() => v.de("aliados_sedes").some((p) => p.metodo === "DELETE"), "quitar la sede");
+  assert.equal(v.de("aliados_ubicacion").length, 0);
   await cerrar(v);
 });

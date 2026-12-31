@@ -67,7 +67,7 @@
         return l.map(function (p) { return { foto: foto(p), titulo: p.titulo || "", pct: pct(p), hasta: !!p.pct_hasta, aliado_id: p.aliado_id }; });
       });
       [promos, aliados, escena].forEach(function (x) { x.catch(function () {}); });
-      window.CLUB = { mini: mini, promos: promos, aliados: aliados, escena: escena };
+      window.CLUB = { pedir: pedir, mini: mini, promos: promos, aliados: aliados, escena: escena };
     })();
   </script>
   <link rel="stylesheet" href="styles.css?v=146">
@@ -84,7 +84,8 @@
   </script>
   <!-- Todo el diseño propio de la portada vive en landing.css (acotado a
        body.landing) y su movimiento en landing.js: no afecta otras páginas. -->
-  <link rel="stylesheet" href="landing.css?v=3">
+  <link rel="stylesheet" href="landing.css?v=4">
+  <link rel="stylesheet" href="mapa-pines.css?v=1">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body class="landing">
@@ -204,18 +205,20 @@
   </section>
 
   <!-- ============================================================
-       MAPA DE ALIADOS (video corto; el mapa de verdad está en Mapa.html)
+       MAPA DE ALIADOS (imagen y logos: mapa-inicio.js; el de mover, en Mapa.html)
        ============================================================ -->
   <section class="mapa-l" id="mapa" data-screen-label="Mapa" aria-labelledby="mapa-l-t">
-    <a class="mapa-l__caja" href="Mapa.html">
-      <video id="mapa-video" poster="mapa/vuelo.webp?v=4" data-src="mapa/vuelo.mp4?v=4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
-      <span class="mapa-l__txt">
-        <h2 class="display" id="mapa-l-t">Tus descuentos, en el mapa de Fusagasugá.</h2>
-        <span class="mapa-l__sub">Recorre la ciudad en 3D, encuentra a los aliados y mira cómo llegar.</span>
-        <span class="btn btn--amarillo">Abrir el mapa <i data-lucide="arrow-right"></i></span>
-      </span>
-      <small class="mapa-l__cred">© OpenStreetMap · Overture Maps · Microsoft · Google · Meta · Copernicus Sentinel · Fachadas aproximadas</small>
-    </a>
+    <div class="mapa-l__caja">
+      <div class="mapa-l__foto" id="mapa-l-foto">
+        <a class="mapa-l__abrir" href="Mapa.html" tabindex="-1" aria-hidden="true"></a>
+        <small class="mapa-l__cred">© OpenStreetMap · Overture Maps · Microsoft · Google · Meta · Copernicus Sentinel · Fachadas aproximadas</small>
+      </div>
+      <div class="mapa-l__txt">
+        <div><h2 class="display" id="mapa-l-t">Tus descuentos, en el mapa de Fusagasugá.</h2>
+        <p class="mapa-l__sub">Toca un logo para ver su descuento y cómo llegar.</p></div>
+        <a class="btn btn--amarillo" href="Mapa.html">Abrir el mapa <i data-lucide="arrow-right"></i></a>
+      </div>
+    </div>
   </section>
 
   <!-- ============================================================
@@ -464,7 +467,8 @@
        ============================================================ -->
   <!-- landing.js primero: la escena del inicio no espera a nadie. Los íconos
        cargan aparte y se pintan cuando lleguen. -->
-  <script defer src="landing.js?v=3"></script>
+  <script defer src="landing.js?v=4"></script>
+  <script type="module" src="mapa-inicio.js?v=1"></script>
   <script defer src="gesto-volver.js?v=1"></script>
   <script defer src="carrusel-auto.js?v=8"></script>
   <script defer src="app.js?v=35"></script>
