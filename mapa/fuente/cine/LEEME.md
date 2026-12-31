@@ -13,7 +13,7 @@ Los programas usan rutas de la máquina donde se hicieron: ajústalas antes de c
 4. El relieve (`mapa/r`) ya no está en la página: se saca del historial con
    `git archive 3f00277 mapa/r mapa/s`.
 5. `partes.sh` y `partes_oeste.sh`: llaman a `escena.py` 18 veces (el centro y el occidente, con la misma cámara).
-6. `unir.py`, `acabado.py`, `brillo.py`, `vista.py` y `vuelo.py`: une, da la luz, corta los cuadritos y hace el video.
+6. `unir.py`, `acabado.py`, `brillo.py` y `vista.py`: une, da la luz y corta los cuadritos.
 
 Si cambia la cámara de `escena.py`, hay que volver a correr `vista.py`: de ahí sale dónde cae cada pin.
 Es real: la silueta y la altura de cada edificio (la altura, medida por satélite, con un margen de un par de

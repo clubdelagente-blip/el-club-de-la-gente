@@ -715,6 +715,12 @@ em.ojo { color: var(--dorado); } em.mal { color: var(--rojo); }
 .ub-pie { grid-area: pie; padding: 14px 18px calc(18px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 11px; border-top: 1px solid var(--line); }
 .ub-pie p { margin: 0; font-size: 15px; line-height: 1.4; min-height: 42px; } .ub-pie p.mal { color: #B4491F; font-weight: 600; }
 .ub-pie { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.ub-sedes { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.ub-sedes[hidden], .ub-nombre[hidden] { display: none; }
+.ub-sedes button { flex: none; min-height: 42px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--line-2); background: #fff; font: 600 15px var(--cuerpo); color: var(--txt); cursor: pointer; }
+.ub-sedes button[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #fff; }
+.ub-nombre { display: grid; gap: 5px; font: 600 14px var(--cuerpo); color: var(--txt-60); }
+.ub-nombre input { height: 44px; padding: 0 13px; border: 1.5px solid var(--line-2); border-radius: 12px; font: 500 16px var(--cuerpo); color: var(--txt); background: #fff; min-width: 0; }
 .ub-pegar { display: flex; gap: 8px; }
 .ub-pegar .ad-btn { flex: none; padding-inline: 14px; }
 .ub-pegar input { flex: 1; min-width: 0; height: 46px; padding: 0 13px; border: 1.5px solid var(--line-2); border-radius: 12px; font: 500 16px var(--cuerpo); color: var(--txt); background: #fff; }
