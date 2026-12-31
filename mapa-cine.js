@@ -1,7 +1,7 @@
 /* ============================================================
    EL CLUB DE LA GENTE — La foto 3D de Fusagasugá
-   Es una imagen hecha en Blender con las calles, manzanas y edificios de
-   OpenStreetMap (mapa/fuente/cine). Aquí se calcula en qué punto de la
+   Es una imagen hecha en Blender con las siluetas y alturas reales de los
+   edificios (mapa/fuente/cine/LEEME.md dice de dónde salen). Aquí se calcula en qué punto de la
    imagen cae cada latitud y longitud: misma cámara, misma cuenta.
    MapLibre solo la mueve y la acerca; por eso se le pasan coordenadas de
    la imagen, no las reales.
@@ -11,7 +11,7 @@ const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + lat * rad / 2)) * R;
 let V;
 
 export async function cargarVista(base) {
-  const r = await fetch(base + "vista.json?v=2");
+  const r = await fetch(base + "vista.json?v=3");
   if (!r.ok) throw new Error("vista " + r.status);
   V = await r.json();
   return V;
@@ -62,8 +62,8 @@ export function estiloCine(base) {
     version: 8,
     glyphs: base + "letras/{fontstack}/{range}.pbf",
     sources: {
-      cine: { type: "raster", tiles: [base + "cine/{z}/{x}/{y}.webp?v=2"], tileSize: devicePixelRatio > 1.4 ? 128 : 256, minzoom: 2, maxzoom: 6, bounds: bordes().flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Copernicus Sentinel · SRTM. Casas y colores aproximados' },
-      nombres: { type: "geojson", data: base + "nombres.json?v=2" },
+      cine: { type: "raster", tiles: [base + "cine/{z}/{x}/{y}.webp?v=3"], tileSize: devicePixelRatio > 1.4 ? 128 : 256, minzoom: 2, maxzoom: 6, bounds: bordes().flat(), attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Overture Maps · Microsoft · Google Open Buildings · Meta/WRI · Copernicus Sentinel · SRTM. Fachadas y colores aproximados' },
+      nombres: { type: "geojson", data: base + "nombres.json?v=3" },
     },
     layers: [
       { id: "fondo", type: "background", paint: { "background-color": "#0B1410" } },
@@ -71,7 +71,9 @@ export function estiloCine(base) {
       { id: "calles", type: "symbol", source: "nombres", filter: de("calle"), minzoom: 4.5, layout: letra(z(4.5, 11, 6.2, 15), { "symbol-placement": "line", "symbol-spacing": 420, "text-padding": 6 }), paint: luz("#fff") },
       { id: "avenidas", type: "symbol", source: "nombres", filter: de("avenida"), minzoom: 3.7, layout: letra(z(3.7, 11, 6, 16), { "symbol-placement": "line", "symbol-spacing": 520 }), paint: luz("#FFDF8A") },
       { id: "barrios", type: "symbol", source: "nombres", filter: de("barrio"), minzoom: 3.3, maxzoom: 5.6, layout: letra(z(3.3, 11, 5, 15), { "text-max-width": 7, "text-padding": 10 }), paint: luz("#E9EFE6") },
-      { id: "lugares", type: "symbol", source: "nombres", filter: de("lugar"), minzoom: 2.6, layout: letra(z(2.6, 12, 5, 16), { "text-font": ["bricolage"], "text-max-width": 9, "text-anchor": "bottom", "text-offset": [0, -.5], "symbol-sort-key": ["get", "o"], "text-padding": 6 }), paint: luz("#FFD15C", 1.8) },
+      { id: "conjuntos", type: "symbol", source: "nombres", filter: de("conjunto"), minzoom: 4.6, layout: letra(z(4.6, 10.5, 6, 13), { "text-max-width": 7, "text-padding": 8 }), paint: luz("#D5E6D0") },
+      ...[[2, 5, z(5, 11.5, 6.2, 13.5), "#F3EBDD"], [1, 4, z(4, 11.5, 6, 15), "#FFE3A1"], [0, 2.6, z(2.6, 12, 5, 16), "#FFD15C"]].map(([v, desde, talla, color]) => (
+        { id: "lugares" + v, type: "symbol", source: "nombres", filter: ["all", de("lugar"), ["==", ["get", "v"], v]], minzoom: desde, layout: letra(talla, { "text-font": ["bricolage"], "text-max-width": 9, "text-anchor": "bottom", "text-offset": [0, -.5], "symbol-sort-key": ["get", "o"], "text-padding": 6 }), paint: luz(color, 1.8) })),
     ],
   };
 }

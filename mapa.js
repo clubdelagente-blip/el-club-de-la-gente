@@ -6,7 +6,7 @@
    van en "Sin punto en el mapa": no se publica dónde vive quien atiende en casa.
    ============================================================ */
 import { estadoPromo, promoVencida, tituloPromo, pctHtml, badgePromo } from "./promo-tarjeta.js?v=1";
-import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=3";
+import { cargarVista, enFoto, estiloCine, bordes, recuadro, zoomLleno } from "./mapa-cine.js?v=4";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

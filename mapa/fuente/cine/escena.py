@@ -3,7 +3,7 @@ import bpy,json,math,sys,random,time,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 T0=time.time();AN=int(sys.argv[1]);MU=int(sys.argv[2]);SAL=sys.argv[3];REC=[float(v) for v in sys.argv[4:8]]
-P='/tmp/claude-0/s/982362538703/scratchpad/cine/insumos/mapa/';D=json.load(open('d2.json'));rnd=random.Random(7);rs=np.random.RandomState(7)
+P='/tmp/claude-0/s/982362538703/scratchpad/cine/insumos/mapa/';D=json.load(open('d3.json'));rnd=random.Random(7);rs=np.random.RandomState(7)
 bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;col=sc.collection
 O=(-74.3650,4.3385);R=6378137;K=math.cos(math.radians(O[1]));mx=lambda lo:math.radians(lo)*R;my=lambda la:math.log(math.tan(math.pi/4+math.radians(la)/2))*R
 ox,oy=mx(O[0]),my(O[1])
@@ -80,27 +80,47 @@ TEJ=[lin(c) for c in('#A5583A','#8C4630','#B56B48','#7A4130','#9A5A42')];ZIN=[li
 VIS=lambda x,y:-7500<x<5500 and -3300<y<6500
 # ---------- casas
 import mathutils
+def comercio(q,top,h,c,d,n,u0,u1,v0,v1):
+    # local grande: vitrina y aviso encendidos en la fachada, claraboyas y equipos de aire en la cubierta
+    from shapely.geometry import Polygon,box as bx,Point;pg=Polygon(q).buffer(-2.5);k=len(q);hv=min(4.2,h*.6)
+    for j in range(k):
+        A,B=q[j],q[(j+1)%k];l=np.hypot(*(B-A))
+        if l<7:continue
+        e=(B-A)/l;o=np.array([e[1],-e[0]])*.12;P=lambda s,z:(*(A+e*s+o),z);ng=max(1,int(l/6))
+        for g in range(ng):
+            s0=l*g/ng+.5;s1=l*(g+1)/ng-.5;M.cara([P(s0,top-h+.5),P(s1,top-h+.5),P(s1,top-h+hv),P(s0,top-h+hv)],[(0,0)]*4,(1,.7,.35),4 if rnd.random()<.55 else 5)
+        M.cara([P(.3,top-.2),P(l-.3,top-.2),P(l-.3,top+.6),P(.3,top+.6)],[(0,-9)]*4,lin('#A9512F'),0)
+    if pg.is_empty:return
+    L_=u1-u0;A_=v1-v0;C=lambda u,v:d*u+n*v
+    def caja_(u,v,a,b,h_,cc,m):
+        B=[C(u-a,v-b),C(u+a,v-b),C(u+a,v+b),C(u-a,v+b)]
+        if not all(pg.contains(Point(*z)) for z in B):return
+        for j in range(4):M.cara([(*B[j],top),(*B[(j+1)%4],top),(*B[(j+1)%4],top+h_),(*B[j],top+h_)],[(0,-9)]*4,lin('#CFCBC2'),0)
+        M.cara([(*z,top+h_) for z in B],[(0,0)]*4,cc,m)
+    for u in np.arange(u0+7,u1-5,9.):
+        for v in ((v0+v1)/2,) if A_<34 else (v0+A_*.3,v0+A_*.7):caja_(u,v,1.6,min(5,A_*.14),.9,(.3,.4,.5),5)
+        if rnd.random()<.6:caja_(u+4.4,v0+A_*rnd.uniform(.15,.85),1.3,1.0,1.5,ZIN[1],3)
 cas=[c for c in D['casa'] if VIS(*c[0][0])];M=Malla();tanques=[];cen=[]
 for p,h,t,mm in cas:
     q=np.array(p);
     if ((q-np.roll(q,-1,0))[:,0]*0).size<3:continue
     a=sum(q[i-1][0]*q[i][1]-q[i][0]*q[i-1][1] for i in range(len(q)))/2
     if a<0:q=q[::-1];a=-a
-    c=q.mean(0);cen.append(c);z0=float(alt([c[0]],[c[1]])[0]);h=max(2.8,h);cp=PAR[rnd.randrange(len(PAR))] if mm!=99 else PAR[(0,2,2,1,4)[rnd.randrange(5)]];k=rnd.uniform(.8,1.1);cp=tuple(v*k for v in cp);des=rnd.randrange(400)*2.7
+    c=q.mean(0);cen.append(c);z0=float(alt([c[0]],[c[1]])[0]);h=max(2.8,h);cp=PAR[rnd.randrange(len(PAR))] if mm not in(97,98,99) else PAR[(0,2,2,1,4)[rnd.randrange(5)]];k=rnd.uniform(.8,1.1);cp=tuple(v*k for v in cp);des=rnd.randrange(400)*2.7
     e=np.roll(q,-1,0)-q;le=np.hypot(*e.T);i=int(le.argmax());d=e[i]/le[i];n=np.array([-d[1],d[0]]);uu=q@d;vv=q@n;u0,u1,v0,v1=uu.min(),uu.max(),vv.min(),vv.max();caja=(u1-u0)*(v1-v0)
-    gable=t in(0,1) and a>caja*.80 and v1-v0<22 and h<13
+    gable=(t in(0,1) and a>caja*.80 and v1-v0<22 and h<13) or(mm==97 and a>caja*.7)
     top=z0+h;per=0
     for j in range(len(q)):
         A,B=q[j],q[(j+1)%len(q)];l=le[j]
         if l<.05:continue
-        M.cara([(*A,z0-3),(*B,z0-3),(*B,top),(*A,top)],[(per+des,-3),(per+l+des,-3),(per+l+des,h),(per+des,h)],cp,0);per+=l
+        M.cara([(*A,z0-3),(*B,z0-3),(*B,top),(*A,top)],[(per+des,-3),(per+l+des,-3),(per+l+des,h),(per+des,h)] if mm!=98 else [(0,-9)]*4,cp,0);per+=l
     if gable:
         if u1-u0<v1-v0:d,n=n,-d;uu=q@d;vv=q@n;u0,u1,v0,v1=uu.min(),uu.max(),vv.min(),vv.max()
         al=.35;u0-=al;u1+=al;v0-=al;v1+=al;vm=(v0+v1)/2;hr=(v1-v0)/2*.42;P3=lambda u,v,z:(*(d*u+n*v),z);ct=TEJ[rnd.randrange(5)];k=rnd.uniform(.75,1.15);ct=tuple(v*k for v in ct);s=(v1-v0)/2*1.08
         M.cara([P3(u0,v0,top-.1),P3(u1,v0,top-.1),P3(u1,vm,top+hr),P3(u0,vm,top+hr)],[(u0,0),(u1,0),(u1,s),(u0,s)],ct,1);M.cara([P3(u1,v1,top-.1),P3(u0,v1,top-.1),P3(u0,vm,top+hr),P3(u1,vm,top+hr)],[(u1,0),(u0,0),(u0,s),(u1,s)],ct,1)
         M.cara([P3(u0+al,v1-al,top-.1),P3(u0+al,v0+al,top-.1),P3(u0+al,vm,top+hr)],[(0,-9)]*3,cp,0);M.cara([P3(u1-al,v0+al,top-.1),P3(u1-al,v1-al,top-.1),P3(u1-al,vm,top+hr)],[(0,-9)]*3,cp,0)
     else:
-        zin=t in(2,4) or(t<2 and rnd.random()<.6);ct=(ZIN if zin else PLA);ct=ct[rnd.randrange(4)]
+        zin=mm!=98 and(t in(2,4) or(t<2 and rnd.random()<.6));ct=(ZIN if zin else PLA);ct=ct[rnd.randrange(4)] if mm!=98 else lin('#D9D5CB')
         if t<2 and zin:ct=TEJ[rnd.randrange(5)]
         inc=.10 if zin else 0;pv=(vv-v0)*inc;M.cara([(*q[j],top+.05+pv[j]) for j in range(len(q))],[(uu[j],vv[j]) for j in range(len(q))],ct,2 if zin else 3)
         for j in range(len(q)):
@@ -108,12 +128,18 @@ for p,h,t,mm in cas:
             M.cara([(*A,top-.1),(*B,top-.1),(*B,top+b+pj),(*A,top+b+pv[j])],[(0,-9)]*4,cp,0)
             if not zin:
                 m_=c-(A+B)/2;m_=m_/max(np.hypot(*m_),.1)*.2;M.cara([(*(B+m_),top),(*(A+m_),top),(*(A+m_),top+.9),(*(B+m_),top+.9)],[(0,-9)]*4,cp,0);M.cara([(*A,top+.9),(*B,top+.9),(*(B+m_),top+.9),(*(A+m_),top+.9)],[(0,-9)]*4,cp,0)
-        if not zin and rnd.random()<.75:tanques.append((c[0]+rnd.uniform(-2,2),c[1]+rnd.uniform(-2,2),top))
-        if not zin and rnd.random()<.45 and a>60:
+        if mm==98:comercio(q,top,h,c,d,n,u0,u1,v0,v1)
+        if not zin and mm!=98 and rnd.random()<.75:tanques.append((c[0]+rnd.uniform(-2,2),c[1]+rnd.uniform(-2,2),top))
+        if not zin and mm!=98 and rnd.random()<.45 and a>60:
             w=1.7;x,y=c+d*rnd.uniform(-2,2);B=[(x-w,y-w),(x+w,y-w),(x+w,y+w),(x-w,y+w)]
             for j in range(4):M.cara([(*B[j],top),(*B[(j+1)%4],top),(*B[(j+1)%4],top+2.5),(*B[j],top+2.5)],[(0,-9)]*4,cp,0)
             M.cara([(*b,top+2.5) for b in B],[(0,0)]*4,ZIN[1],3)
-M.crea('casas',[m_pared(),m_techo('teja',1.25,.55,.85),m_techo('zinc',2.2,.35,.42),m_techo('placa',0,0,.9)]);cen=np.array(cen);print('casas',len(cen),'caras',len(M.f),round(time.time()-T0))
+    if mm==97:   # parroquia: torre con cubierta en punta al frente
+        w=2.3;q0=np.array([(u0+w+.6)*d+((v0+v1)/2+(v1-v0)*.28)*n]);x,y=q0[0];B=[np.array([x,y])+d*i*w+n*j*w for i,j in((-1,-1),(1,-1),(1,1),(-1,1))];zt=top+7.5
+        for j in range(4):
+            A,Bb=B[j],B[(j+1)%4];M.cara([(*A,z0-3),(*Bb,z0-3),(*Bb,zt),(*A,zt)],[(0,-9)]*4,PAR[2],0);M.cara([(*A,zt),(*Bb,zt),(x,y,zt+5)],[(0,0),(3,0),(1.5,3)],TEJ[0],1)
+            e_=(Bb-A)/(2*w);o_=np.array([e_[1],-e_[0]])*.06;m1=A+e_*w*.7+o_;m2=A+e_*w*1.3+o_;M.cara([(*m1,zt-3.4),(*m2,zt-3.4),(*m2,zt-1),(*m1,zt-1)],[(0,0)]*4,(1,.6,.25),4)
+M.crea('casas',[m_pared(),m_techo('teja',1.25,.55,.85),m_techo('zinc',2.2,.35,.42),m_techo('placa',0,0,.9),simple('luz',(1,.7,.35),.5,((1,.60,.22),3.2)),simple('claraboya',(.25,.35,.42),.12,((1,.75,.42),.5))]);cen=np.array(cen);print('casas',len(cen),'caras',len(M.f),round(time.time()-T0))
 # ---------- terreno
 gx=np.arange(-14000,14001,40.);gy=np.arange(-6000,17001,40.);X,Y=np.meshgrid(gx,gy);Z=alt(X.ravel(),Y.ravel())-.25;me=bpy.data.meshes.new('t');nx,ny=len(gx),len(gy);me.vertices.add(nx*ny);me.vertices.foreach_set('co',np.stack([X.ravel(),Y.ravel(),Z],1).astype('f').ravel());i=(np.arange(ny-1)[:,None]*nx+np.arange(nx-1)).ravel();L4=np.stack([i,i+1,i+nx+1,i+nx],1).ravel();me.loops.add(len(L4));me.loops.foreach_set('vertex_index',L4);me.polygons.add(len(i));me.polygons.foreach_set('loop_start',np.arange(len(i))*4);me.polygons.foreach_set('loop_total',np.full(len(i),4));me.polygons.foreach_set('use_smooth',np.ones(len(i),bool));me.update(calc_edges=True)
 g_=np.clip(F,0,1);l_=g_.mean(2,keepdims=True);v_=np.clip(verde[...,None]*9,0,1);ur=np.array([.46,.42,.36])*(.55+.5*l_);ve=np.array([.36,.44,.20])*(.5+1.1*l_);g_=(g_*.35+.65*(ur*(1-v_)+ve*v_))*(.95-.25*np.clip(l_-.45,0,1));Image.fromarray((np.clip(g_,0,1)*255).astype('uint8')).save('suelo.png');uv=me.uv_layers.new(name='uv');vx=X.ravel()[L4];vy=Y.ravel()[L4];W_,H_=fot.shape[1]*fr,fot.shape[0]*fr;uv.data.foreach_set('uv',np.stack([(vx-fx)/W_,1-(fy-vy)/H_],1).astype('f').ravel())
@@ -212,7 +238,20 @@ for p,sp,k in D['cancha']:
                 for g in range(7):bloque([cc+dd*u+nn*s_*v for u,v in((-aa*.36,v0+g*1.1),(aa*.36,v0+g*1.1),(aa*.36,v0+g*1.1+1.1),(-aa*.36,v0+g*1.1+1.1))],zz,zz+.8+g*.55,lin('#C9C2B4'),3)
                 if s_>0:bloque([cc+dd*u+nn*s_*v for u,v in((-aa*.30,v0+2),(aa*.30,v0+2),(aa*.30,v0+10),(-aa*.30,v0+10))],zz+9,zz+9.4,lin('#D8D8D2'),3)
                 for e_ in(-1,1):t0=cc+dd*e_*aa*.42+nn*s_*(v0+3);bloque([t0+np.array(o_) for o_ in((-.4,-.4),(.4,-.4),(.4,.4),(-.4,.4))],zz,zz+24,PLA[1],3);bloque([t0+np.array(o_) for o_ in((-2,-.5),(2,-.5),(2,.5),(-2,.5))],zz+23,zz+25,PLA[1],2)
-B_.crea('emblemas',[m_techo('muro',0,0,.8),bpy.data.materials['teja'],simple('vitral',(1,.6,.2),.4,((1,.55,.18),3)),m_techo('piedra',0,0,.85),agua,m_ruido('cancha',(.05,.13,.025),(.075,.18,.035),.2),simple('polvo',(.42,.14,.06)),simple('pista',(.35,.08,.045)),simple('placa2',(.07,.20,.26)),simple('raya',(.8,.8,.75))])
+for p in D['parqueo']:
+    q=np.array(p[:-1]);zz=float(alt(q[:,0],q[:,1]).max());B_.cara([(*v,zz+.1) for v in q],[(0,0)]*len(q),(0,0,0),10)
+    from shapely.geometry import Polygon as Pg_;g_=Pg_(p).buffer(-1.5);cc,dd,nn,aa,bb=marco(q);an_=math.atan2(nn[1],nn[0])
+    for v in np.arange(-bb/2+3.5,bb/2-2,8.):
+        for u in np.arange(-aa/2+2,aa/2-1,2.7):
+            z=cc+dd*u+nn*v
+            if rnd.random()<.55 and g_.contains(Pg_([z+nn*2+dd,z+nn*2-dd,z-nn*2-dd,z-nn*2+dd])):puntos.append((*z,an_))
+for x,y,m_ in D['gasolina']:
+    a_=[np.array([q[0],q[1]]) for q in D['via'] and [min((tuple(w_) for v_,k_ in D['via'] if k_ in GR for w_ in v_),key=lambda w_:math.dist(w_,(x,y)))]][0]-np.array([x,y]);e=a_/max(np.hypot(*a_),.1);f=np.array([-e[1],e[0]]);o_=np.array([x,y]);z=float(alt([x],[y])[0]);Q=lambda u,v,a,b:[o_+e*(u-a)+f*(v-b),o_+e*(u+a)+f*(v-b),o_+e*(u+a)+f*(v+b),o_+e*(u-a)+f*(v+b)]
+    cm=lin({'P':'#1F6B3A','T':'#C8342B','B':'#2E7D4F'}.get(m_[:1],'#C9A13B'));bloque(Q(0,0,5.5,9),z+5,z+6,cm,3);bloque(Q(0,0,5.2,8.7),z+6,z+6.1,lin('#E9E6DE'),3)
+    for v in(-6,6):
+        for u in(-3,3):bloque(Q(u,v,.25,.25),z-1,z+5,BL,3)
+    B_.cara([(*w_,z+4.95) for w_ in Q(0,0,4.6,8)],[(0,0)]*4,(1,.6,.25),2)
+B_.crea('emblemas',[m_techo('muro',0,0,.8),bpy.data.materials['teja'],simple('vitral',(1,.6,.2),.4,((1,.55,.18),3)),m_techo('piedra',0,0,.85),agua,m_ruido('cancha',(.05,.13,.025),(.075,.18,.035),.2),simple('polvo',(.42,.14,.06)),simple('pista',(.35,.08,.045)),simple('placa2',(.13,.34,.42)),simple('raya',(.8,.8,.75)),m_ruido('parqueo',(.05,.05,.054),(.09,.09,.092),.3,.7)])
 print('vías',round(time.time()-T0))
 # ---------- árboles
 def arbol(n,sem,r,h,palma=False):
@@ -256,8 +295,10 @@ for p,k in D['rio']:dr_.line(TP(p),fill=1,width=4)
 oc=nd.binary_dilation(np.array(oc)>0);n=2000000;x=np.r_[rs.uniform(-7500,5500,n),rs.uniform(-13000,13000,n)];y=np.r_[rs.uniform(-3200,6500,n),rs.uniform(-4000,14000,n)];gv=muestra(verde,x,y);lu=muestra(lum,x,y)
 i_=((by1-y)/re).astype(int);j_=((x-bx0)/re).astype(int);d_=(i_>=0)&(i_<oc.shape[0])&(j_>=0)&(j_<oc.shape[1]);lib=np.ones(len(x),bool);lib[d_]=~oc[i_[d_],j_[d_]]
 mac=nd.gaussian_filter(rs.rand(400,400),2.2);mac=(mac-mac.mean())/mac.std();gr=mac[((y+5000)/55).astype(int)%400,((x+15000)/55).astype(int)%400]
-pr=np.clip((gv-.035)*7,0,1)*np.clip((.56-lu)*4.5,0,1)*np.clip(.55+.5*gr,.05,1)+.045*((x>-2600)&(x<1500)&(y>-2000)&(y<1700))+.01;ok=lib&(rs.rand(len(x))<pr*np.where(np.arange(len(x))<n,.95,.6));x,y=x[ok],y[ok];z=alt(x,y)
-siembra('arboles',A,np.stack([x,y,z],1),rs.uniform(.75,1.6,len(x)),rs.uniform(0,6.28,len(x)));print('árboles',len(x),round(time.time()-T0))
+pr=np.clip((gv-.035)*7,0,1)*np.clip((.56-lu)*4.5,0,1)*np.clip(.55+.5*gr,.05,1)+.045*((x>-2600)&(x<1500)&(y>-2000)&(y<1700))+.01;fz=lambda lo,la:((mx(lo)-ox)*K,(my(la)-oy)*K)
+(zx0,zy0),(zx1,zy1)=fz(-74.46,4.305),fz(-74.30,4.46);ok=lib&(rs.rand(len(x))<pr*np.where(np.arange(len(x))<n,.95,.6))&~((x>zx0)&(x<zx1)&(y>zy0)&(y<zy1));x,y=x[ok],y[ok];AR=np.load('arboles.npz')
+es=np.r_[rs.uniform(.75,1.6,len(x)),np.clip(AR['h']/9.2*rs.uniform(.85,1.1,len(AR['h'])),.42,2.6)];x,y=np.r_[x,AR['x']],np.r_[y,AR['y']];z=alt(x,y)
+siembra('arboles',A,np.stack([x,y,z],1),es,rs.uniform(0,6.28,len(x)));print('árboles',len(x),round(time.time()-T0))
 # palmas en la Avenida Las Palmas
 pal=[]
 for p,nm,k in D['nom']:

@@ -57,6 +57,18 @@ const mismas = (v) => {
   const de = (id) => red.filter(r => r.id === id && r.t === v.t);
   const e = de(v.id); return e.length ? e : [...de(v.id + "n"), ...de(v.id + "e")];
 };
+let sitios = [];
+const limpio = (s) => llano(s).replace(/centro comercial|\bc\.?\s?c\b\.?/g, " cc ").replace(/[^a-z0-9]+/g, " ").replace(/\b(la|el|los|las)\b/g, " ").replace(/ +/g, " ").trim();
+/** lista: [[nombre, lng, lat], …] de lugares conocidos (mapa/sitios.json) */
+export function usarSitios(lista) { sitios = lista.map(([n, lng, lat]) => { const q = limpio(n); return { dicho: n, lng, lat, q, corto: q.replace(/^(cc|barrio|parque|hotel|iem|colegio|conjunto) /, "") }; }); }
+/** "La Querencia", "local 12 centro comercial Manila" -> el lugar, o null. */
+export function buscarSitio(texto) {
+  const t = limpio(texto); if (t.length < 3) return null;
+  const v = leerDireccion(texto), cc = /\bcc\b/.test(t);
+  if (v?.via.id && !cc) return null; // es una dirección
+  const tiene = (a, b) => ` ${a} `.includes(` ${b} `);
+  return sitios.find(s => s.q === t) || sitios.find(s => s.corto === t) || sitios.find(s => tiene(t, s.q)) || (cc && v?.via.id ? null : sitios.find(s => t.length > 3 && s.q.includes(t)) || null);
+}
 /** Devuelve { lat, lng, exacto, dicho } o null. exacto: encontró el cruce. */
 export function buscarDireccion(texto) {
   const d = red && leerDireccion(texto); if (!d) return null;

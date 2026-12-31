@@ -390,7 +390,7 @@ test("mapa: solo ubica a los aliados con local y abre su ficha", async () => {
   await g.waitForSelector(".pin");
   assert.equal(await g.locator(".pin").count(), 1);
   // La cuenta de la foto: esquina de la Plaza Mayor, medida en la imagen
-  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=3"); return m.enFoto(-74.36196, 4.34376); });
+  const d = await g.evaluate(async () => { const m = await import("./mapa-cine.js?v=4"); return m.enFoto(-74.36196, 4.34376); });
   assert.ok(d && Math.abs(d[0] - PLAZA[0]) < .3 && Math.abs(d[1] - PLAZA[1]) < .3, String(d));
   await g.locator('[data-a="a3"]').dispatchEvent("click");
   assert.ok((await g.locator("#mp-ficha .mp-acc").innerHTML()).includes("destination=4.26,-74.5"));
@@ -425,7 +425,12 @@ test("Admin: ubicar aliados guarda el punto, pasa al siguiente y marca los que n
   // Direcciones: el cruce y los metros; y lo que no se entiende se dice
   await g.locator("#ub-txt").fill("mi casa");
   await g.locator("#ub-ir").click();
-  await g.waitForFunction(() => /No entendí/.test(document.querySelector("#ub-msg").textContent));
+  await g.waitForFunction(() => /No encontré ese lugar/.test(document.querySelector("#ub-msg").textContent));
+  // Por nombre: el centro comercial queda debajo de la punta
+  await g.locator("#ub-txt").fill("La Querencia");
+  await g.locator("#ub-ir").click();
+  await g.waitForFunction(() => /C\.C\. La Querencia/.test(document.querySelector("#ub-msg").textContent));
+  if (process.env.CAPTURA) { await g.waitForTimeout(2500); await g.screenshot({ path: process.env.CAPTURA + "quer.png" }); }
   await g.locator("#ub-txt").fill("Cra. 7 #6-24");
   await g.locator("#ub-ir").click();
   await g.waitForFunction(() => /Carrera 7 con Calle 6/.test(document.querySelector("#ub-msg").textContent));

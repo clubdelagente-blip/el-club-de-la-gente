@@ -31,9 +31,10 @@ for n,l in N.items():
 for x,y,n,c in D['lugar']:
     a,b,w=px(x,y)
     if c in('neighbourhood','quarter','suburb') and w>0 and ok(a,b):f('barrio',n,dict(type='Point',coordinates=ll(a,b)))
-LU=[('Iglesia Nuestra Señora de Belén',386,616,36),('Plaza Mayor',338,585,6),('Estadio Fernando Mazuera',268,-462,14),('Universidad de Cundinamarca',-600,-375,12),('Hospital San Rafael',-722,-537,22),('Terminal de Transporte',-1465,723,6),('Parque Coburgo',511,42,10),('Plaza de Mercado',-19,404,10),('Casa de la Cultura',153,-143,8),('Coliseo Carlos Lleras',320,12,9),('Pueblito Fusagasugueño',-1320,814,6),('Cementerio',-85,1222,5),('Rotonda del Indio',-1390,-755,5)]
-for i,(n,x,y,z) in enumerate(LU):
-    a,b,w=px(x,y,z);f('lugar',n,dict(type='Point',coordinates=ll(a,b)),o=i)
+# lugares reales (real/lugares.py): v = desde qué tan lejos se ven
+for n,x,y,h,v,o in json.load(open('nombres_reales.json')):
+    a,b,w=px(x,y,h)
+    if w>0 and ok(a,b):f('conjunto' if v==3 else 'lugar',n,dict(type='Point',coordinates=ll(a,b)),v=v,o=o)
 json.dump(dict(type='FeatureCollection',features=F),open(M+'nombres.json','w'),ensure_ascii=False,separators=(',',':'));print('nombres',len(F),os.path.getsize(M+'nombres.json')//1024,'KB vista',os.path.getsize(M+'vista.json')//1024)
 if len(sys.argv)>1:
     im=Image.open(sys.argv[1]).convert('RGB').resize((A,L),Image.LANCZOS);shutil.rmtree(M+'cine',ignore_errors=True);tot=0;n=0
