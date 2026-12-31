@@ -482,7 +482,7 @@ test("mapa de la portada: los mismos logos, y cada uno abre su ficha", async () 
   await g.locator("#mapa").scrollIntoViewIfNeeded();
   await esperar(async () => await g.locator("#mapa .pin").count() === 4, "los logos en la portada");
   assert.equal(await tapados(g), 0);
-  assert.equal(await g.locator("#mapa .pin", { hasText: "Lejos" }).getAttribute("href"), "Mapa.html?aliado=a3");
+  assert.equal(await g.locator("#mapa .pin", { hasText: "Lejos" }).getAttribute("href"), "Mapa.html?desde=inicio&aliado=a3");
   await g.goto(U + "Mapa.html?aliado=a3");
   await esperar(async () => await g.locator("#mp-ficha h2").textContent().catch(() => "") === "Lejos", "abrir la ficha del aliado");
   await cerrar(v);
@@ -524,4 +524,17 @@ test("Admin: ubicar otra sede la guarda aparte y no cambia el local principal", 
   await esperar(() => v.de("aliados_sedes").some((p) => p.metodo === "DELETE"), "quitar la sede");
   assert.equal(v.de("aliados_ubicacion").length, 0);
   await cerrar(v);
+});
+
+test("mapa: quien llega de la portada o no tiene sesión no ve la barra de miembro", async () => {
+  for (const [entrarComo, ruta, barra] of [[undefined, "Mapa.html", false], [undefined, "Directorio.html", false], [MIEMBRO, "Mapa.html?desde=inicio", false], [MIEMBRO, "Mapa.html", true]]) {
+    const v = await abrir({ entrarComo }, VECINOS), g = v.pagina;
+    await g.goto(U + ruta);
+    if (ruta[0] === "M") await g.waitForSelector(".mp-item");
+    assert.equal(await g.locator(".barra-app").isVisible(), barra, ruta + " " + !!entrarComo);
+    if (ruta[0] === "M") assert.equal(await g.locator(".mp-logo").getAttribute("href"), barra ? "Directorio.html" : "index.html");
+    else assert.ok(await g.locator(".dir-top .logo").isVisible()); // para volver a la portada
+    if (process.env.CAPTURA) { await g.waitForTimeout(3500); await g.screenshot({ path: process.env.CAPTURA + (ruta[0] === "M" ? "vis" : "dir") + +!!entrarComo + +barra + ".png" }); }
+    await cerrar(v);
+  }
 });
