@@ -11,9 +11,11 @@
   var ISO_C = "M55.24 66.16C56.88 65.99 58.64 65.65 59.86 65.28C60.32 65.13 60.91 64.98 61.18 64.93C62.33 64.71 64.03 64.33 64.17 64.25C64.31 64.18 64.34 63.82 64.39 61.45C64.43 59.96 64.48 58.23 64.51 57.61C64.60 55.93 64.38 55.65 63.71 56.60C62.51 58.31 62.00 58.85 60.74 59.75C57.95 61.74 53.49 62.27 50.02 61.01C41.77 58.03 39.45 46.87 45.73 40.36C50.59 35.33 59.45 35.80 63.19 41.29C64.29 42.91 64.68 42.82 64.50 40.97C64.46 40.54 64.40 38.88 64.37 37.29C64.33 35.69 64.28 34.37 64.26 34.34C64.23 34.32 63.57 34.16 62.79 33.99C62.01 33.82 60.74 33.51 59.96 33.30C51.64 31.01 42.79 32.73 37.62 37.64C31.84 43.13 31.06 52.56 35.87 58.98C39.72 64.14 47.37 66.97 55.24 66.16Z";
 
   /* ---------- Visita: sin barra de miembro ----------
-     Quien no tiene sesión, o abre el mapa desde la portada, solo está mirando:
-     la barra de abajo (Tienda, Perfil…) es para miembros. */
-  var visita = !haySesion() || new URLSearchParams(location.search).get("desde") === "inicio";
+     Quien no tiene sesión solo está mirando: la barra de abajo (Tienda, Perfil…)
+     es para miembros. El mapa, además, solo la muestra si se abrió desde la app
+     (?app=1); desde la portada o un enlace suelto sale limpio aunque haya sesión. */
+  var visita = !haySesion() || (/Mapa/.test(location.pathname) && !/[?&]app=1/.test(location.search) &&
+    !/\/(Perfil|Directorio)/.test(document.referrer));
   if (visita) raiz.classList.add("visita");
   function haySesion() {
     try { return Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); }); } catch (e) { return false; }
