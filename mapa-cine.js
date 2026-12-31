@@ -70,9 +70,9 @@ export function estiloCine(base) {
       { id: "cine", type: "raster", source: "cine", paint: { "raster-fade-duration": 180 } },
       { id: "calles", type: "symbol", source: "nombres", filter: de("calle"), minzoom: 4.5, layout: letra(z(4.5, 11, 6.2, 15), { "symbol-placement": "line", "symbol-spacing": 420, "text-padding": 6 }), paint: luz("#fff") },
       { id: "avenidas", type: "symbol", source: "nombres", filter: de("avenida"), minzoom: 3.7, layout: letra(z(3.7, 11, 6, 16), { "symbol-placement": "line", "symbol-spacing": 520 }), paint: luz("#FFDF8A") },
-      { id: "barrios", type: "symbol", source: "nombres", filter: de("barrio"), minzoom: 2.7, maxzoom: 5.6, layout: letra(z(2.7, 11, 5, 15), { "text-max-width": 7, "text-padding": 10 }), paint: luz("#E9EFE6") },
+      { id: "barrios", type: "symbol", source: "nombres", filter: de("barrio"), minzoom: 2, maxzoom: 5.6, layout: letra(z(2, 10, 3.3, 11, 5, 15), { "text-max-width": 7, "text-padding": 10 }), paint: luz("#E9EFE6") },
       { id: "conjuntos", type: "symbol", source: "nombres", filter: de("conjunto"), minzoom: 4.6, layout: letra(z(4.6, 10.5, 6, 13), { "text-max-width": 7, "text-padding": 8 }), paint: luz("#D5E6D0") },
-      ...[[2, 5, z(5, 11.5, 6.2, 13.5), "#F3EBDD"], [1, 3.4, z(3.4, 11.5, 6, 15), "#FFE3A1"], [0, 2.6, z(2.6, 12, 5, 16), "#FFD15C"]].map(([v, desde, talla, color]) => (
+      ...[[2, 5, z(5, 11.5, 6.2, 13.5), "#F3EBDD"], [1, 3.4, z(3.4, 11.5, 6, 15), "#FFE3A1"], [0, 2, z(2.6, 12, 5, 16), "#FFD15C"]].map(([v, desde, talla, color]) => (
         { id: "lugares" + v, type: "symbol", source: "nombres", filter: ["all", de("lugar"), ["==", ["get", "v"], v]], minzoom: desde, layout: letra(talla, { "text-font": ["bricolage"], "text-max-width": 9, "text-anchor": "bottom", "text-offset": [0, -.5], "symbol-sort-key": ["get", "o"], "text-padding": 6 }), paint: luz(color, 1.8) })),
     ],
   };
