@@ -1,6 +1,7 @@
 /* ============================================================
    EL CLUB DE LA GENTE — Módulo 4 · Lógica de perfil/dashboard
    ============================================================ */
+import { leerColor } from './colores.js?v=1';
 import { comprimirImagen } from './imagen.js';
 // Usa el mismo cliente compartido que auth.js/checkout.js (con respaldo de
 // sesión en cookie) -- antes este archivo creaba su PROPIO cliente aparte,
@@ -168,10 +169,11 @@ function vincularColorHex(colorId, hexId, alCambiar) {
   hexInput.value = colorInput.value;
   colorInput.oninput = () => { hexInput.value = colorInput.value; if (alCambiar) alCambiar(); };
   hexInput.oninput = () => {
-    let v = hexInput.value.trim();
-    if (v && !v.startsWith("#")) v = "#" + v;
-    if (/^#[0-9a-fA-F]{6}$/.test(v)) { colorInput.value = v; if (alCambiar) alCambiar(); }
+    const v = leerColor(hexInput.value);
+    if (v) { colorInput.value = v; if (alCambiar) alCambiar(); }
   };
+  // Al salir del campo queda el código que de verdad se va a guardar.
+  hexInput.onchange = () => { hexInput.value = colorInput.value; };
 }
 
 /* ---------- TOAST ---------- */
@@ -2385,9 +2387,8 @@ function renderOrdenCategoriasCarta() {
   }));
   cont.querySelectorAll("[data-cat-color-hex]").forEach(input => input.addEventListener("input", () => {
     const i = +input.dataset.catColorHex;
-    let v = input.value.trim();
-    if (v && !v.startsWith("#")) v = "#" + v;
-    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+    const v = leerColor(input.value);
+    if (v) {
       _contaCategoriasOrdenCarta[i].color = v;
       const colorInput = cont.querySelector(`[data-cat-color="${i}"]`);
       if (colorInput) colorInput.value = v;
@@ -2605,7 +2606,7 @@ async function cargarContabilidadNegocio(negocioId) {
 
   const hace90Dias = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
   const [{ data: negocio }, { data: catsG }, { data: gastos }, { data: catsI }, { data: ingresos }, { data: cartaProd }, { data: cartaPed }, { data: modGrupos }, { data: modOpciones }, { data: modProdGrupos }, { data: mesas }, { data: comentarios }, { data: insumos }, { data: recetaItems }, { data: visitas }, { data: recetasPrimarias }, { data: recetasPrimariasInsumos }] = await Promise.all([
-    supabase.from("aliados").select("imagen_url, instagram, carta_color, carta_portada_url, carta_sellos_activo, carta_sellos_meta, carta_sellos_premio_tipo, carta_sellos_premio_desc, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_minimo, carta_domicilio_tiempo, carta_color_tarjeta, carta_color_borde, carta_color_pedido, carta_categorias_orden, carta_aviso_activo, carta_avisos, carta_aviso_color, carta_tipo_negocio, carta_precio_desde, carta_costo_operativo_pct, carta_margen_objetivo_pct, carta_bienvenida_mensaje").eq("id", negocioId).maybeSingle(),
+    supabase.from("aliados").select("imagen_url, instagram, carta_color, carta_portada_url, carta_sellos_activo, carta_sellos_meta, carta_sellos_premio_tipo, carta_sellos_premio_desc, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_minimo, carta_domicilio_tiempo, carta_color_tarjeta, carta_color_borde, carta_color_pedido, carta_categorias_orden, carta_aviso_activo, carta_avisos, carta_aviso_color, carta_tipo_negocio, carta_precio_desde, carta_costo_operativo_pct, carta_margen_objetivo_pct, carta_bienvenida_mensaje, direccion").eq("id", negocioId).maybeSingle(),
     supabase.from("negocio_categorias_gasto").select("*").eq("negocio_id", negocioId).order("nombre"),
     supabase.from("negocio_gastos").select("*, negocio_categorias_gasto(nombre)").eq("negocio_id", negocioId).order("fecha", { ascending: false }),
     supabase.from("negocio_categorias_ingreso").select("*").eq("negocio_id", negocioId).order("nombre"),
@@ -3769,6 +3770,7 @@ async function guardarPersonalizacionCarta(btnDisparado) {
   if (_contaNegocio) Object.assign(_contaNegocio, payload);
   const logoEl = document.getElementById("contaclub-logo");
   if (logoEl) logoEl.innerHTML = logoUrl ? `<img src="${esc(logoUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : "";
+  document.dispatchEvent(new CustomEvent("conta:marca", { detail: { negocio: _contaNegocio } }));
   toast("Carta personalizada ✓");
 }
 

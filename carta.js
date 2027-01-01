@@ -377,6 +377,12 @@ async function iniciar() {
     const igEl = $("#carta-instagram");
     if (igEl) { igEl.href = negocio.instagram; igEl.hidden = false; }
   }
+  const dirEl = $("#carta-direccion");
+  if (dirEl && negocio.direccion) {
+    dirEl.querySelector("span").textContent = negocio.direccion;
+    dirEl.href = /^https?:\/\//i.test(negocio.maps_url || "") ? negocio.maps_url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.direccion)}`;
+    dirEl.hidden = false;
+  }
   if (negocio.carta_color) document.documentElement.style.setProperty('--verde', negocio.carta_color);
   if (negocio.carta_color_tarjeta) document.documentElement.style.setProperty('--carta-tarjeta-bg', negocio.carta_color_tarjeta);
   if (negocio.carta_color_borde) document.documentElement.style.setProperty('--carta-tarjeta-borde', negocio.carta_color_borde);
