@@ -2863,7 +2863,7 @@ function avisarDatosConta() {
   document.dispatchEvent(new CustomEvent("conta:datos", { detail: {
     negocioId: _contaNegocioId, negocio: _contaNegocio, productos: _contaCartaProductos, pedidos: _contaCartaPedidos,
     ingresos: _contaIngresos, gastos: _contaGastos, mesas: _contaMesas, visitas: _contaVisitas,
-    nivel: _contaClubNivel, implPagada: _contaClubImplPagada, pruebaHasta: _contaClubPrueba, insumos: _contaInsumos,
+    nivel: _contaClubNivel, implPagada: _contaClubImplPagada, pruebaHasta: _contaClubPrueba, insumos: _contaInsumos, recetas: _contaRecetaItems,
     recargar: () => cargarContabilidadNegocio(_contaNegocioId),
   } }));
 }
@@ -4166,7 +4166,7 @@ async function guardarMargenObjetivoPct() {
 function cargarInsumos() {
   const list = $("#costos-insumos-list");
   if (!list) return;
-  if (!_contaInsumos.length) { list.innerHTML = `<p style="padding:8px 0">${esServicioOComercio() ? "Aún no has agregado nada. Pon lo que compras y cuánto te cuesta." : "Aún no tienes insumos. Agrega harina, queso, vasos... lo que uses para preparar tus productos."}</p>`; return; }
+  if (!_contaInsumos.length) { list.innerHTML = `<p style="padding:8px 0">${esServicioOComercio() ? "Aún no has agregado nada. Pon lo que compras y cuánto te cuesta." : "Aún no tienes insumos. Agrega lo que compras y usas para preparar tus productos."}</p>`; return; }
   const termino = _contaInsumosBusqueda.trim().toLowerCase();
   const insumosFiltrados = termino ? _contaInsumos.filter(i => i.nombre.toLowerCase().includes(termino)) : _contaInsumos;
   if (!insumosFiltrados.length) { list.innerHTML = `<p style="padding:8px 0">Ningún insumo coincide con "${esc(_contaInsumosBusqueda.trim())}".</p>`; return; }
