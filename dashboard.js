@@ -2463,18 +2463,28 @@ async function iniciarContaClubDashboard() {
     location.href = "login.html";
     return;
   }
-  const { data: negocio } = await supabase.from("aliados").select("id, nombre, imagen_url, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada").eq("user_id", session.user.id).maybeSingle();
+  const { data: negocio } = await supabase.from("aliados").select("id, nombre, imagen_url, contaclub_plan_id, contaclub_activo, contaclub_implementacion_pagada, contaclub_implementacion_comprobante_url, carta_tipo_negocio").eq("user_id", session.user.id).maybeSingle();
   if (!negocio) {
     const root = document.getElementById("contaclub-root");
     if (root) root.innerHTML = `<p style="padding:40px 20px;text-align:center;color:#c0392b">No encontramos un negocio vinculado a esta cuenta. Escríbenos si crees que es un error.</p>`;
     return;
   }
-  // Planes con mensualidad fija (Básico/Pro) nacen con esto en false (ver
-  // activacion.js) hasta que el Admin apruebe el comprobante del primer
-  // pago -- mientras tanto, nada del panel es visible, solo este mensaje.
-  // El asistente (empezar.html) muestra en qué va el pago y deja armar la
-  // carta mientras tanto.
-  if (negocio.contaclub_activo === false) { location.replace("empezar.html"); return; }
+  // Planes con mensualidad fija nacen inactivos hasta que el Admin aprueba el
+  // primer pago. Con el negocio ya elegido, el panel abre en espera (lo pinta
+  // panel.js) y no carga nada más. Sin elegir, falta el registro guiado; y si
+  // ya había pagado antes, es una renovación.
+  if (negocio.contaclub_activo === false) {
+    const { data: v } = await supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", negocio.id).maybeSingle();
+    if (negocio.contaclub_plan_id && v?.contaclub_pagado_hasta) { location.replace("pagar-implementacion.html"); return; }
+    if (!negocio.carta_tipo_negocio) { location.replace("empezar.html"); return; }
+    marcaContaClub(negocio);
+    const { data: plan } = negocio.contaclub_plan_id ? await supabase.from("contaclub_planes").select("nivel").eq("id", negocio.contaclub_plan_id).maybeSingle() : {};
+    document.dispatchEvent(new CustomEvent("conta:espera", { detail: { negocio, publica: plan?.nivel !== 1, revisar: async () => {
+      const { data } = await supabase.from("aliados").select("contaclub_activo").eq("id", negocio.id).maybeSingle();
+      return !!data?.contaclub_activo;
+    } } }));
+    return;
+  }
   _contaClubImplPagada = !!negocio.contaclub_implementacion_pagada;
   // Sin plan asignado todavía (recién registrado, Admin no lo ha
   // configurado) = acceso completo -- nunca se bloquea a nadie por un dato
@@ -2485,13 +2495,16 @@ async function iniciarContaClubDashboard() {
     if (plan?.nivel) _contaClubNivel = plan.nivel;
   }
   aplicarGatesContaClub();
+  marcaContaClub(negocio);
+  cargarContabilidadNegocio(negocio.id);
+}
+function marcaContaClub(negocio) {
   const nombreEl = document.getElementById("contaclub-negocio-nombre");
   if (nombreEl) nombreEl.textContent = negocio.nombre;
   const logoEl = document.getElementById("contaclub-logo");
   if (logoEl && negocio.imagen_url) logoEl.innerHTML = `<img src="${esc(negocio.imagen_url)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;
   const salirBtn = document.getElementById("contaclub-salir");
   if (salirBtn) salirBtn.addEventListener("click", async () => { await supabase.auth.signOut(); location.href = "login.html"; });
-  cargarContabilidadNegocio(negocio.id);
 }
 
 // Restricciones reales por plan de ContaClub (Básico/Pro/Premium) -- nunca
