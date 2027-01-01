@@ -10,6 +10,7 @@ import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
 import { subirPrivado } from './privado.js?v=1';
+import { obtenerEstilo, pintarEstilo } from './carta-estilos.js?v=1';
 
 // Esta carta es pública, sin login -- a propósito NO usa el cliente
 // compartido de supabase.js (ese guarda sesión en localStorage/cookies para
@@ -78,15 +79,35 @@ function renderBarra() {
 
 function renderQty(productoId) {
   const cantidad = carrito.get(productoId)?.cantidad || 0;
-  const el = document.querySelector(`[data-qty-n="${productoId}"]`);
-  if (el) el.textContent = cantidad;
-  const card = document.querySelector(`[data-carta-card="${productoId}"]`);
-  if (card) card.classList.toggle('en-carrito', cantidad > 0);
-  const qtyWrap = document.querySelector(`[data-qty-wrap="${productoId}"]`);
-  if (qtyWrap) qtyWrap.classList.toggle('en-uso', cantidad > 0);
+  // querySelectorAll: en los estilos que no son Reels, el mismo producto
+  // puede estar a la vez en la carta y en su detalle abierto.
+  document.querySelectorAll(`[data-qty-n="${productoId}"]`).forEach(el => { el.textContent = cantidad; });
+  document.querySelectorAll(`[data-carta-card="${productoId}"]`).forEach(el => el.classList.toggle('en-carrito', cantidad > 0));
+  document.querySelectorAll(`[data-qty-wrap="${productoId}"]`).forEach(el => el.classList.toggle('en-uso', cantidad > 0));
   const gridN = document.querySelector(`[data-gridview-qty-n="${productoId}"]`);
   if (gridN) { gridN.textContent = cantidad; gridN.hidden = cantidad === 0; }
 }
+
+// Van acá arriba y no junto a detectarGenero: iniciar() saluda al cliente que
+// ya se registró antes de llegar a esa parte, y la carta se quedaba en blanco.
+const GENERO_EXCEPCIONES_M_TERMINAN_A = new Set(["luca", "nicola"]);
+const GENERO_EXCEPCIONES_F_TERMINAN_O = new Set(["consuelo", "socorro", "amparo", "rosario"]);
+const GENERO_NOMBRES_F = new Set([
+  "carmen", "isabel", "soledad", "pilar", "mar", "flor", "luz", "paz", "esther", "ruth", "raquel",
+  "abigail", "itzel", "belen", "nieves", "dolores", "montserrat", "guadalupe", "noemi", "yanet",
+  "yaneth", "nohemi", "ingrid", "lilibeth", "scarlet", "jennifer", "jazmin", "yurani", "maite",
+  "nury", "mayerly", "leidy", "leidi", "shirley", "estefany", "britanny", "katherine", "heather",
+  "jennyfer", "elizabeth", "juli", "juliet", "marilyn", "evelyn", "carolyn", "lizeth", "yurley",
+  "deisy", "nidia", "gledys", "mabel", "isis", "iris", "eunice",
+]);
+const GENERO_NOMBRES_M = new Set([
+  "miguel", "rafael", "gabriel", "daniel", "samuel", "ismael", "abel", "ezequiel", "nicolas",
+  "andres", "carlos", "luis", "jesus", "tomas", "sebastian", "cristian", "esteban", "ivan", "ruben",
+  "oscar", "victor", "hector", "walter", "edgar", "omar", "cesar", "javier", "xavier", "angel",
+  "yeison", "yeferson", "brayan", "jonathan", "jhon", "jhonatan", "edwin", "elkin", "albeiro",
+  "deiby", "fabian", "duvan", "harold", "yesid", "alexander", "jair", "yair", "anderson", "wilmer",
+  "wilson", "nelson", "robinson", "harrison", "jefferson",
+]);
 
 // Cuando el negocio activó control de stock para un producto, no se puede
 // agregar más unidades de las que de verdad quedan -- el stock real lo cuida
@@ -264,12 +285,13 @@ async function iniciar() {
   // todavía no existan en la vista pública (se agregan en una migración
   // aparte) -- si faltan, simplemente no hay personalización, en vez de
   // que toda la carta se rompa por una columna que no existe aún.
-  const [{ data: negocio }, { data: productos }, { data: modGrupos }, { data: modOpciones }, { data: modProdGrupos }] = await Promise.all([
+  const [{ data: negocio }, { data: productos }, { data: modGrupos }, { data: modOpciones }, { data: modProdGrupos }, estilo] = await Promise.all([
     supabase.from("aliados_publico").select("*").eq("id", aliadoId).maybeSingle(),
     supabase.from("negocio_carta_productos").select("*").eq("negocio_id", aliadoId).eq("disponible", true).order("orden"),
     supabase.from("negocio_carta_grupos_mod").select("*").eq("negocio_id", aliadoId).order("orden"),
     supabase.from("negocio_carta_opciones_mod").select("*").eq("negocio_id", aliadoId).order("orden"),
     supabase.from("negocio_carta_producto_grupos").select("*").eq("negocio_id", aliadoId),
+    obtenerEstilo(supabase, aliadoId),
   ]);
 
   // Grupos de toppings por producto (ej. "Salsas" -> Chocolate/Arequipe/...),
@@ -293,14 +315,17 @@ async function iniciar() {
   // overlay tapa toda la pantalla, así que no hace falta pausar el resto
   // de esta función: si hace falta, bloquea la interacción sola hasta que
   // se resuelva; si no, aplicarIdentidadConocida() ya deja todo listo.
-  mostrarBienvenidaSiHaceFalta();
+  // En la vista previa del panel no sale: taparía justo lo que el negocio
+  // está mirando (y abrir su propio panel tampoco cuenta como una visita).
+  const esVistaPrevia = window.self !== window.top && new URLSearchParams(location.search).has("previa");
+  if (!esVistaPrevia) mostrarBienvenidaSiHaceFalta();
   aplicarIdentidadConocida();
 
   // Métricas del negocio (pestaña "Métricas" en Mi Contabilidad): una visita
   // = una carga de esta página, sin dato personal -- solo negocio_id + hora.
   // "Fire and forget": si falla (ej. sin internet), la carta sigue
   // funcionando igual, nunca bloquea nada.
-  supabase.from("negocio_carta_visitas").insert({ negocio_id: aliadoId }).then(() => {}, () => {});
+  if (!esVistaPrevia) supabase.from("negocio_carta_visitas").insert({ negocio_id: aliadoId }).then(() => {}, () => {});
 
   // Estilo "Desde $precio" + botón "Elegir" siempre visible (en vez del
   // stepper +/- para productos sin toppings) -- opcional, el negocio lo
@@ -417,7 +442,9 @@ async function iniciar() {
     // se duplican (cada producto vive en un solo lugar a la vez), así que
     // un producto deja de verse en su categoría normal apenas entra acá.
     const TOPE_DESTACADOS = 5;
-    const destacados = items
+    // Solo en Reels: en los demás estilos la carta se lee por secciones, y
+    // mover productos podría dejar una categoría vacía.
+    const destacados = (estilo === "reels" ? items : [])
       .filter(p => Number(p.contador_likes) > 0)
       .sort((a, b) => Number(b.contador_likes) - Number(a.contador_likes))
       .slice(0, TOPE_DESTACADOS);
@@ -437,134 +464,139 @@ async function iniciar() {
     // "Los más destacados", que no cuenta como categoría real del negocio).
     const gruposReales = grupos.filter(([cat]) => cat !== "Los más destacados");
     const mostrarPills = !(gruposReales.length === 1 && gruposReales[0][0] === "Otros");
-    // Un producto, una pantalla -- el feed es una lista PLANA (sin
-    // encabezados de categoría visibles, no caben en una pantalla completa
-    // a la vez), en el mismo orden que ya respeta la categorización del
-    // negocio; las cápsulas de arriba saltan a la categoría elegida, pero
-    // el scroll sigue corriendo natural hacia las siguientes -- nunca se
-    // "acaba" de golpe al terminar una categoría.
-    //
-    // Publicidad intermedia: se intercala una tarjeta cada CADA_N_PRODUCTOS
-    // con los avisos propios del negocio (carta_avisos, los que ya
-    // configura en Mi Contabilidad), con la insignia "Promoción". Usan la
-    // misma clase .carta-slide que un producto (mismo tamaño/scroll-snap),
-    // así que no rompen el conteo de nada: no forman parte de "items",
-    // solo se meten al HTML final.
-    const bolsaAnuncios = avisosValidos.map(a => avisoSlideHtml(a, negocio.carta_aviso_color || "#164a2c"));
-    const CADA_N_PRODUCTOS = 5;
-    const slidesHtml = [];
-    let contadorProductos = 0;
-    grupos.forEach(([cat, prods]) => {
-      prods.forEach(p => {
-        slidesHtml.push(feedSlideHtml(p, gruposPorProducto.has(p.id), cat, modoDesde));
-        contadorProductos++;
-        if (bolsaAnuncios.length && contadorProductos % CADA_N_PRODUCTOS === 0) {
-          const idx = (contadorProductos / CADA_N_PRODUCTOS - 1) % bolsaAnuncios.length;
-          slidesHtml.push(bolsaAnuncios[idx]);
+    if (estilo === "reels") {
+      // Un producto, una pantalla -- el feed es una lista PLANA (sin
+      // encabezados de categoría visibles, no caben en una pantalla completa
+      // a la vez), en el mismo orden que ya respeta la categorización del
+      // negocio; las cápsulas de arriba saltan a la categoría elegida, pero
+      // el scroll sigue corriendo natural hacia las siguientes -- nunca se
+      // "acaba" de golpe al terminar una categoría.
+      //
+      // Publicidad intermedia: se intercala una tarjeta cada CADA_N_PRODUCTOS
+      // con los avisos propios del negocio (carta_avisos, los que ya
+      // configura en Mi Contabilidad), con la insignia "Promoción". Usan la
+      // misma clase .carta-slide que un producto (mismo tamaño/scroll-snap),
+      // así que no rompen el conteo de nada: no forman parte de "items",
+      // solo se meten al HTML final.
+      const bolsaAnuncios = avisosValidos.map(a => avisoSlideHtml(a, negocio.carta_aviso_color || "#164a2c"));
+      const CADA_N_PRODUCTOS = 5;
+      const slidesHtml = [];
+      let contadorProductos = 0;
+      grupos.forEach(([cat, prods]) => {
+        prods.forEach(p => {
+          slidesHtml.push(feedSlideHtml(p, gruposPorProducto.has(p.id), cat, modoDesde));
+          contadorProductos++;
+          if (bolsaAnuncios.length && contadorProductos % CADA_N_PRODUCTOS === 0) {
+            const idx = (contadorProductos / CADA_N_PRODUCTOS - 1) % bolsaAnuncios.length;
+            slidesHtml.push(bolsaAnuncios[idx]);
+          }
+        });
+      });
+      grid.innerHTML = slidesHtml.join("");
+
+      // Cápsulas de categoría arriba -- saltan a la primera tarjeta de esa
+      // categoría (scrollIntoView, no esconden nada) y se resaltan solas
+      // según qué categoría esté en pantalla en cada momento del scroll.
+      const pillsEl = $("#carta-cat-pills");
+      if (pillsEl) {
+        if (mostrarPills && grupos.length > 1) {
+          pillsEl.innerHTML = grupos.map(([cat]) => {
+            const color = colorDeCategoria(cat);
+            return `<button type="button" class="carta-cat-pill${color ? " con-color" : ""}" data-filtro-cat="${esc(cat)}"${color ? ` style="--cat-color:${esc(color)}"` : ""}>${esc(cat)}</button>`;
+          }).join("");
+          pillsEl.querySelectorAll("[data-filtro-cat]").forEach(btn => btn.addEventListener("click", () => {
+            grid.querySelector(`.carta-slide[data-categoria="${CSS.escape(btn.dataset.filtroCat)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }));
+          pillsEl.querySelector("[data-filtro-cat]")?.classList.add("is-on");
+          const observerCat = new IntersectionObserver((entries) => {
+            const visible = entries.find(e => e.isIntersecting);
+            if (!visible) return;
+            const cat = visible.target.dataset.categoria;
+            pillsEl.querySelectorAll("[data-filtro-cat]").forEach(b => b.classList.toggle("is-on", b.dataset.filtroCat === cat));
+          }, { root: grid, threshold: 0.6 });
+          grid.querySelectorAll(".carta-slide").forEach(s => observerCat.observe(s));
+        } else {
+          pillsEl.innerHTML = "";
         }
-      });
-    });
-    grid.innerHTML = slidesHtml.join("");
-
-    // Cápsulas de categoría arriba -- saltan a la primera tarjeta de esa
-    // categoría (scrollIntoView, no esconden nada) y se resaltan solas
-    // según qué categoría esté en pantalla en cada momento del scroll.
-    const pillsEl = $("#carta-cat-pills");
-    if (pillsEl) {
-      if (mostrarPills && grupos.length > 1) {
-        pillsEl.innerHTML = grupos.map(([cat]) => {
-          const color = colorDeCategoria(cat);
-          return `<button type="button" class="carta-cat-pill${color ? " con-color" : ""}" data-filtro-cat="${esc(cat)}"${color ? ` style="--cat-color:${esc(color)}"` : ""}>${esc(cat)}</button>`;
-        }).join("");
-        pillsEl.querySelectorAll("[data-filtro-cat]").forEach(btn => btn.addEventListener("click", () => {
-          grid.querySelector(`.carta-slide[data-categoria="${CSS.escape(btn.dataset.filtroCat)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }));
-        pillsEl.querySelector("[data-filtro-cat]")?.classList.add("is-on");
-        const observerCat = new IntersectionObserver((entries) => {
-          const visible = entries.find(e => e.isIntersecting);
-          if (!visible) return;
-          const cat = visible.target.dataset.categoria;
-          pillsEl.querySelectorAll("[data-filtro-cat]").forEach(b => b.classList.toggle("is-on", b.dataset.filtroCat === cat));
-        }, { root: grid, threshold: 0.6 });
-        grid.querySelectorAll(".carta-slide").forEach(s => observerCat.observe(s));
-      } else {
-        pillsEl.innerHTML = "";
       }
-    }
 
-    // El texto (nombre/descripción/precio) de cada tarjeta se desvanece
-    // mientras no está CASI del todo en pantalla -- sin esto, se alcanza a
-    // ver la descripción de la tarjeta de arriba "colgando" todavía
-    // mientras entra la foto de la siguiente, dando la sensación de que
-    // chocan. IntersectionObserver (lo que se usaba antes acá) NO corre en
-    // cada frame del scroll -- tiene su propio retraso/throttling interno,
-    // así que el texto quedaba atrasado respecto a lo que ya se veía en
-    // pantalla ("la cola" subiendo lento). Esto en cambio recalcula la
-    // opacidad de cada tarjeta EN VIVO, en cada frame del scroll real
-    // (requestAnimationFrame), para que quede exactamente sincronizado con
-    // el dedo -- sin transición CSS de por medio, que también sumaría
-    // retraso.
-    let _textoRaf = null;
-    function actualizarOpacidadTextos() {
-      _textoRaf = null;
-      const gridRect = grid.getBoundingClientRect();
-      grid.querySelectorAll(".carta-slide").forEach(slide => {
-        const body = slide.querySelector(".carta-card__body");
-        if (!body) return;
-        const rect = slide.getBoundingClientRect();
-        const visible = Math.max(0, Math.min(rect.bottom, gridRect.bottom) - Math.max(rect.top, gridRect.top));
-        const ratio = gridRect.height ? visible / gridRect.height : 1;
-        // Se queda a opacidad plena hasta el 90% visible, y de ahí a 55%
-        // cae a 0 -- una ventana angosta a propósito, para que el texto
-        // desaparezca casi apenas la tarjeta empieza a moverse.
-        body.style.opacity = ratio >= 0.9 ? "1" : String(Math.max(0, (ratio - 0.55) / 0.35));
+      // El texto (nombre/descripción/precio) de cada tarjeta se desvanece
+      // mientras no está CASI del todo en pantalla -- sin esto, se alcanza a
+      // ver la descripción de la tarjeta de arriba "colgando" todavía
+      // mientras entra la foto de la siguiente, dando la sensación de que
+      // chocan. IntersectionObserver (lo que se usaba antes acá) NO corre en
+      // cada frame del scroll -- tiene su propio retraso/throttling interno,
+      // así que el texto quedaba atrasado respecto a lo que ya se veía en
+      // pantalla ("la cola" subiendo lento). Esto en cambio recalcula la
+      // opacidad de cada tarjeta EN VIVO, en cada frame del scroll real
+      // (requestAnimationFrame), para que quede exactamente sincronizado con
+      // el dedo -- sin transición CSS de por medio, que también sumaría
+      // retraso.
+      let _textoRaf = null;
+      function actualizarOpacidadTextos() {
+        _textoRaf = null;
+        const gridRect = grid.getBoundingClientRect();
+        grid.querySelectorAll(".carta-slide").forEach(slide => {
+          const body = slide.querySelector(".carta-card__body");
+          if (!body) return;
+          const rect = slide.getBoundingClientRect();
+          const visible = Math.max(0, Math.min(rect.bottom, gridRect.bottom) - Math.max(rect.top, gridRect.top));
+          const ratio = gridRect.height ? visible / gridRect.height : 1;
+          // Se queda a opacidad plena hasta el 90% visible, y de ahí a 55%
+          // cae a 0 -- una ventana angosta a propósito, para que el texto
+          // desaparezca casi apenas la tarjeta empieza a moverse.
+          body.style.opacity = ratio >= 0.9 ? "1" : String(Math.max(0, (ratio - 0.55) / 0.35));
+        });
+      }
+      grid.addEventListener("scroll", () => { if (!_textoRaf) _textoRaf = requestAnimationFrame(actualizarOpacidadTextos); }, { passive: true });
+      actualizarOpacidadTextos();
+
+      // Scroll infinito: al llegar al final del feed, vuelve al principio.
+      // Se clona la PRIMERA tarjeta y se pega al final como "centinela" -- en
+      // cuanto esa copia queda asentada a pantalla completa (scroll-snap ya
+      // terminó), se salta sin animación al inicio real del feed. Como el
+      // centinela es idéntico a la primera tarjeta de verdad (misma foto,
+      // mismo texto), el salto es imperceptible -- sus botones no tienen
+      // listeners propios (los selectores por id ya apuntan a la tarjeta real,
+      // que va primero en el DOM), pero eso no importa porque nunca se queda
+      // ahí el tiempo suficiente para tocarlos.
+      if (items.length > 1) {
+        const primeraSlide = grid.querySelector(".carta-slide");
+        if (primeraSlide) {
+          const centinela = primeraSlide.cloneNode(true);
+          centinela.setAttribute("data-carta-sentinel", "1");
+          grid.appendChild(centinela);
+          const observerLoop = new IntersectionObserver((entries) => {
+            entries.forEach(entry => { if (entry.isIntersecting) grid.scrollTop = 0; });
+          }, { root: grid, threshold: 0.98 });
+          observerLoop.observe(centinela);
+        }
+      }
+    } else {
+      pintarEstilo({
+        estilo, grid, grupos, mostrarPills, colorDeCategoria, modoDesde, negocio, estaAgotado,
+        tieneGrupos: (p) => gruposPorProducto.has(p.id),
+        avisos: negocio.carta_aviso_activo ? avisosValidos : [],
+        // El detalle de un producto es la misma tarjeta a pantalla completa de Reels.
+        detalleHtml: (p, cat) => feedSlideHtml(p, gruposPorProducto.has(p.id), cat, modoDesde),
+        enlazar: (raiz, p) => { enlazarProducto(raiz, p); renderQty(p.id); },
       });
     }
-    grid.addEventListener("scroll", () => { if (!_textoRaf) _textoRaf = requestAnimationFrame(actualizarOpacidadTextos); }, { passive: true });
-    actualizarOpacidadTextos();
 
-    // Scroll infinito: al llegar al final del feed, vuelve al principio.
-    // Se clona la PRIMERA tarjeta y se pega al final como "centinela" -- en
-    // cuanto esa copia queda asentada a pantalla completa (scroll-snap ya
-    // terminó), se salta sin animación al inicio real del feed. Como el
-    // centinela es idéntico a la primera tarjeta de verdad (misma foto,
-    // mismo texto), el salto es imperceptible -- sus botones no tienen
-    // listeners propios (los selectores por id ya apuntan a la tarjeta real,
-    // que va primero en el DOM), pero eso no importa porque nunca se queda
-    // ahí el tiempo suficiente para tocarlos.
-    if (items.length > 1) {
-      const primeraSlide = grid.querySelector(".carta-slide");
-      if (primeraSlide) {
-        const centinela = primeraSlide.cloneNode(true);
-        centinela.setAttribute("data-carta-sentinel", "1");
-        grid.appendChild(centinela);
-        const observerLoop = new IntersectionObserver((entries) => {
-          entries.forEach(entry => { if (entry.isIntersecting) grid.scrollTop = 0; });
-        }, { root: grid, threshold: 0.98 });
-        observerLoop.observe(centinela);
-      }
-    }
-
-    // "Me gusta" ya dados desde este celular (por negocio) -- para no dejar
-    // que el mismo aparato infle el contador a punta de toques repetidos, y
-    // para que el corazón salga lleno de entrada si ya le dio like antes.
-    let likesDados;
-    try { likesDados = new Set(JSON.parse(localStorage.getItem(`carta_likes_${aliadoId}`) || "[]")); } catch { likesDados = new Set(); }
-
-    items.forEach(p => {
+    function enlazarProducto(raiz, p) {
       const gruposProd = gruposPorProducto.get(p.id);
       if (gruposProd && gruposProd.length) {
-        grid.querySelector(`[data-personalizar="${p.id}"]`)?.addEventListener("click", () => abrirModalProducto(p, gruposProd));
+        raiz.querySelector(`[data-personalizar="${p.id}"]`)?.addEventListener("click", () => abrirModalProducto(p, gruposProd));
       } else if (modoDesde) {
         // Sin toppings que elegir -- el botón "Elegir" agrega 1 directo,
         // igual que hacía el "+" del stepper de siempre.
-        grid.querySelector(`[data-personalizar="${p.id}"]`)?.addEventListener("click", () => {
+        raiz.querySelector(`[data-personalizar="${p.id}"]`)?.addEventListener("click", () => {
           const eraNuevo = !carrito.get(p.id)?.cantidad;
           sumarProducto(p, 1);
           if (eraNuevo) preguntarAlgoMas();
         });
       } else {
-        grid.querySelector(`[data-qty-mas="${p.id}"]`)?.addEventListener("click", () => {
+        raiz.querySelector(`[data-qty-mas="${p.id}"]`)?.addEventListener("click", () => {
           // Solo pregunta "¿algo más?" cuando de verdad se agrega un
           // producto NUEVO al pedido -- no en cada toque de "+" para pedir
           // una segunda unidad del mismo, que sería molesto.
@@ -572,16 +604,17 @@ async function iniciar() {
           sumarProducto(p, 1);
           if (eraNuevo) preguntarAlgoMas();
         });
-        grid.querySelector(`[data-qty-menos="${p.id}"]`)?.addEventListener("click", () => sumarProducto(p, -1));
+        raiz.querySelector(`[data-qty-menos="${p.id}"]`)?.addEventListener("click", () => sumarProducto(p, -1));
       }
-      const likeBtn = grid.querySelector(`[data-like="${p.id}"]`);
+      const likeBtn = raiz.querySelector(`[data-like="${p.id}"]`);
       if (likeBtn) {
-        if (likesDados.has(p.id)) likeBtn.classList.add("is-liked");
+        if (yaDioLike(p.id)) likeBtn.classList.add("is-liked");
         likeBtn.addEventListener("click", () => darLike(p));
       }
-      grid.querySelector(`[data-comentar="${p.id}"]`)?.addEventListener("click", () => abrirComentarios(p));
-      grid.querySelector(`[data-compartir="${p.id}"]`)?.addEventListener("click", () => compartirProducto(p));
-    });
+      raiz.querySelector(`[data-comentar="${p.id}"]`)?.addEventListener("click", () => abrirComentarios(p));
+      raiz.querySelector(`[data-compartir="${p.id}"]`)?.addEventListener("click", () => compartirProducto(p));
+    }
+    items.forEach(p => enlazarProducto(grid, p));
 
     // Vista de cuadrícula (toggle debajo del logo): mismo catálogo que el
     // feed pero como grilla tipo Instagram para hojear rápido -- cada celda
@@ -621,19 +654,27 @@ async function iniciar() {
   // ---------- "Me gusta" real por producto: un toque suma 1 en la base de
   // datos vía una función segura (dar_like_producto) y queda marcado en
   // este celular para no dejar sumar de nuevo por accidente. ----------
+  // Ya le dio "me gusta" desde este celular: el corazón sale lleno de entrada
+  // y el mismo aparato no infla el contador a punta de toques repetidos.
+  function yaDioLike(id) {
+    try { return JSON.parse(localStorage.getItem(`carta_likes_${aliadoId}`) || "[]").includes(id); } catch { return false; }
+  }
   function darLike(p) {
-    const likeBtn = grid.querySelector(`[data-like="${p.id}"]`);
-    if (!likeBtn || likeBtn.classList.contains("is-liked")) return;
-    likeBtn.classList.add("is-liked");
-    const nEl = likeBtn.querySelector("[data-like-n]");
-    if (nEl) nEl.textContent = String((Number(nEl.textContent) || 0) + 1);
+    const likeBtns = [...document.querySelectorAll(`[data-like="${p.id}"]`)];
+    if (!likeBtns.length || likeBtns.some(b => b.classList.contains("is-liked"))) return;
+    p.contador_likes = (Number(p.contador_likes) || 0) + 1;
+    likeBtns.forEach(b => {
+      b.classList.add("is-liked");
+      const nEl = b.querySelector("[data-like-n]");
+      if (nEl) nEl.textContent = String(p.contador_likes);
+    });
     try {
       const key = `carta_likes_${aliadoId}`;
       const dados = new Set(JSON.parse(localStorage.getItem(key) || "[]"));
       dados.add(p.id);
       localStorage.setItem(key, JSON.stringify([...dados]));
     } catch {}
-    supabase.rpc("dar_like_producto", { p_producto_id: p.id }).catch(() => {});
+    supabase.rpc("dar_like_producto", { p_producto_id: p.id }).then(() => {}, () => {}); // .then: sin él, la consulta nunca sale
     pedirWhatsAppPuntos((wa) => sumarPuntos(wa, "like"));
   }
 
@@ -708,24 +749,6 @@ async function iniciar() {
   // o=masculino) + esa regla general como respaldo. Ante un nombre ambiguo
   // (termina en otra letra y no está en los diccionarios) se cae a un saludo
   // neutro en vez de arriesgarse a adivinar mal. ----------
-  const GENERO_EXCEPCIONES_M_TERMINAN_A = new Set(["luca", "nicola"]);
-  const GENERO_EXCEPCIONES_F_TERMINAN_O = new Set(["consuelo", "socorro", "amparo", "rosario"]);
-  const GENERO_NOMBRES_F = new Set([
-    "carmen", "isabel", "soledad", "pilar", "mar", "flor", "luz", "paz", "esther", "ruth", "raquel",
-    "abigail", "itzel", "belen", "nieves", "dolores", "montserrat", "guadalupe", "noemi", "yanet",
-    "yaneth", "nohemi", "ingrid", "lilibeth", "scarlet", "jennifer", "jazmin", "yurani", "maite",
-    "nury", "mayerly", "leidy", "leidi", "shirley", "estefany", "britanny", "katherine", "heather",
-    "jennyfer", "elizabeth", "juli", "juliet", "marilyn", "evelyn", "carolyn", "lizeth", "yurley",
-    "deisy", "nidia", "gledys", "mabel", "isis", "iris", "eunice",
-  ]);
-  const GENERO_NOMBRES_M = new Set([
-    "miguel", "rafael", "gabriel", "daniel", "samuel", "ismael", "abel", "ezequiel", "nicolas",
-    "andres", "carlos", "luis", "jesus", "tomas", "sebastian", "cristian", "esteban", "ivan", "ruben",
-    "oscar", "victor", "hector", "walter", "edgar", "omar", "cesar", "javier", "xavier", "angel",
-    "yeison", "yeferson", "brayan", "jonathan", "jhon", "jhonatan", "edwin", "elkin", "albeiro",
-    "deiby", "fabian", "duvan", "harold", "yesid", "alexander", "jair", "yair", "anderson", "wilmer",
-    "wilson", "nelson", "robinson", "harrison", "jefferson",
-  ]);
   function quitarAcentos(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, ""); }
   function detectarGenero(nombre) {
     const primero = quitarAcentos((nombre || "").trim().split(/\s+/)[0] || "").toLowerCase();

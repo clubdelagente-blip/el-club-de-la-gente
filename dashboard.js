@@ -1979,14 +1979,15 @@ let _tipoNegocioModalMostrado = false;
 // se esconde toda la sección de Mesas en vez de dejarla ahí sin usarla. Si
 // el negocio todavía no eligió tipo (o eligió "Otro"), se deja visible por
 // si acaso, ya que no se sabe si aplica o no.
+// "estilo" es la forma de mostrar la carta que se sugiere al empezar.
 const TIPOS_NEGOCIO_CARTA = {
-  restaurante: { nombre: "Restaurante", color: "#164a2c", categorias: ["Entradas", "Platos fuertes", "Postres", "Bebidas"], mesas: true },
-  heladeria:   { nombre: "Heladería", color: "#9d174d", categorias: ["Sabores", "Toppings", "Combos"], mesas: true },
-  cafeteria:   { nombre: "Cafetería / Panadería", color: "#92400e", categorias: ["Panes", "Pasteles", "Bebidas calientes", "Bebidas frías"], mesas: true },
-  estetica:    { nombre: "Belleza y estética", color: "#86198f", categorias: ["Servicios", "Paquetes", "Productos"], mesas: false },
-  barberia:    { nombre: "Barbería", color: "#1e3a5f", categorias: ["Cortes", "Combos", "Productos"], mesas: false },
-  tienda:      { nombre: "Tienda / Supermercado", color: "#14532d", categorias: ["Ofertas", "Nuevo"], mesas: false },
-  otro:        { nombre: "Otro", color: "#095544", categorias: [], mesas: true },
+  restaurante: { nombre: "Restaurante", estilo: "lista", color: "#164a2c", categorias: ["Entradas", "Platos fuertes", "Postres", "Bebidas"], mesas: true },
+  heladeria:   { nombre: "Heladería", estilo: "carrusel", color: "#9d174d", categorias: ["Sabores", "Toppings", "Combos"], mesas: true },
+  cafeteria:   { nombre: "Cafetería / Panadería", estilo: "carrusel", color: "#92400e", categorias: ["Panes", "Pasteles", "Bebidas calientes", "Bebidas frías"], mesas: true },
+  estetica:    { nombre: "Belleza y estética", estilo: "lista", color: "#86198f", categorias: ["Servicios", "Paquetes", "Productos"], mesas: false },
+  barberia:    { nombre: "Barbería", estilo: "lista", color: "#1e3a5f", categorias: ["Cortes", "Combos", "Productos"], mesas: false },
+  tienda:      { nombre: "Tienda / Supermercado", estilo: "vitrina", color: "#14532d", categorias: ["Ofertas", "Nuevo"], mesas: false },
+  otro:        { nombre: "Otro", estilo: "reels", color: "#095544", categorias: [], mesas: true },
 };
 
 // Modal de bienvenida, una sola vez por negocio (mientras carta_tipo_negocio
@@ -2011,6 +2012,12 @@ function abrirSelectorTipoNegocio() {
     const { error } = await supabase.from("aliados").update(payload).eq("id", _contaNegocioId);
     if (error) { toast("Error: " + error.message); btn.disabled = false; btn.textContent = "Continuar"; return; }
     if (_contaNegocio) Object.assign(_contaNegocio, payload);
+    // El estilo sugerido solo se pone si la carta está vacía: a quien ya tiene
+    // productos no se le cambia la forma en que sus clientes la conocen.
+    if (_estiloCartaListo && !_contaCartaProductos.length) {
+      const { error: errEstilo } = await supabase.from("aliados").update({ carta_estilo: cfg.estilo }).eq("id", _contaNegocioId);
+      if (!errEstilo) marcarEstiloCarta(cfg.estilo);
+    }
     cerrarModalTienda();
     toast(`Listo, dejamos tu carta lista para un negocio tipo ${cfg.nombre.toLowerCase()} ✓`);
     cargarContabilidadNegocio(_contaNegocioId);
@@ -2704,10 +2711,11 @@ async function cargarContabilidadNegocio(negocioId) {
   // toca la base de datos hasta que se le dé a "Guardar personalización".
   const previewIframe = $("#conta-carta-preview");
   if (previewIframe && !previewIframe.dataset.cargado) {
-    previewIframe.src = `Carta.html?aliado=${negocioId}`;
+    previewIframe.src = `Carta.html?aliado=${negocioId}&previa=1`;
     previewIframe.dataset.cargado = "1";
     previewIframe.addEventListener("load", aplicarPreviewCarta);
   }
+  cargarEstiloCarta(negocioId);
   const avisoActivoEl = $("#conta-carta-aviso-activo"); if (avisoActivoEl) avisoActivoEl.oninput = aplicarPreviewCarta;
   ["conta-carta-color", "conta-carta-color-tarjeta", "conta-carta-color-borde", "conta-carta-color-pedido", "conta-carta-aviso-color"].forEach(id => {
     vincularColorHex(id, id + "-hex", aplicarPreviewCarta);
@@ -3554,6 +3562,29 @@ function wireCartaHub() {
   $$("[data-carta-volver]").forEach(btn => btn.onclick = () => mostrarCartaSeccion(null));
 }
 
+// ---------- Estilo de la carta (Reels / Carrusel / Vitrina / Lista) ----------
+// Solo existe donde el HTML trae el selector (ContaClub). Se lee aparte del
+// resto de la configuración: si la columna carta_estilo todavía no está en la
+// base, el selector queda escondido y lo demás sigue funcionando igual.
+let _estiloCartaListo = false;
+async function cargarEstiloCarta(negocioId) {
+  const cont = $("#conta-carta-estilos");
+  if (!cont) return;
+  const { data, error } = await supabase.from("aliados").select("carta_estilo").eq("id", negocioId).maybeSingle();
+  _estiloCartaListo = !error && !!data;
+  cont.hidden = !_estiloCartaListo;
+  if (!_estiloCartaListo) return;
+  marcarEstiloCarta(data.carta_estilo);
+  cont.querySelectorAll('[name="carta-estilo"]').forEach(inp => inp.onchange = () => {
+    const iframe = $("#conta-carta-preview");
+    if (iframe) iframe.src = `Carta.html?aliado=${negocioId}&previa=1&estilo=${inp.value}`;
+  });
+}
+function marcarEstiloCarta(estilo) {
+  const inp = $(`#conta-carta-estilos [value="${estilo || "reels"}"]`);
+  if (inp) inp.checked = true;
+}
+
 async function guardarPersonalizacionCarta(btnDisparado) {
   // "Apariencia" y "Promociones y avisos" son dos pantallas distintas del
   // hub de Carta, pero un solo guardado -- cada una tiene su propio botón,
@@ -3600,6 +3631,8 @@ async function guardarPersonalizacionCarta(btnDisparado) {
     carta_domicilio_activo: domicilioActivo, carta_domicilio_valor: domicilioActivo ? domicilioValor : null,
     carta_domicilio_minimo: domicilioActivo ? domicilioMinimo : null, carta_domicilio_tiempo: domicilioTiempo,
   };
+  const estiloElegido = _estiloCartaListo && $('#conta-carta-estilos [name="carta-estilo"]:checked')?.value;
+  if (estiloElegido) payload.carta_estilo = estiloElegido;
   const { error } = await supabase.from("aliados").update(payload).eq("id", _contaNegocioId);
   if (btn) { btn.disabled = false; btn.textContent = textoOriginalBtn; }
   if (error) { toast("Error: " + error.message); return; }
