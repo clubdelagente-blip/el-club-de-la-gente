@@ -10,7 +10,7 @@ import { comprimirImagen } from './imagen.js';
 import { supabase } from './supabase.js';
 import { subirPrivado, abrirPrivados } from './privado.js?v=1';
 import { nombresMiembros } from './nombres.js';
-import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto } from './negocio-tipos.js?v=1';
+import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto, extrasDe } from './negocio-tipos.js?v=2';
 import { variantesDe, editarVariantes, textoVariante, nombreVariante, acabadas } from './variantes.js?v=1';
 abrirPrivados(supabase);
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
@@ -3523,7 +3523,7 @@ function abrirConstructorPedido() {
                 <span style="flex:1;min-width:0">${esc(o.nombre)}</span>
                 ${Number(o.precio_adicional) > 0 ? `<span style="color:#777">+${COP(o.precio_adicional)}</span>` : ""}
               </label>`).join("")}
-          </div>`).join("") : `<p style="color:#777;font-size:12.5px">Este producto no tiene toppings configurados.</p>`}
+          </div>`).join("") : `<p style="color:#777;font-size:12.5px">Este producto no tiene ${misExtras().corto}.</p>`}
       </div>
       <div style="display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 0;flex:none">
         <button type="button" id="cp-det-qty-menos" style="width:32px;height:32px;border-radius:50%;border:1px solid #ddd;background:#fff;font-weight:700;cursor:pointer">−</button>
@@ -3865,10 +3865,14 @@ function gestionarCategoriasNegocio(tipo) {
 // propio formulario, en vez de repetir la misma lista de salsas producto por
 // producto. "única" = el cliente elige exactamente 1 (obligatorio, como un
 // radio); "múltiple" = marca las que quiera (opcional, como checkboxes).
+const misExtras = () => extrasDe(_contaNegocio?.carta_tipo_negocio);
 function cargarModGrupos() {
   const list = $("#conta-mod-grupos-list");
   if (!list) return;
-  if (!_contaModGrupos.length) { list.innerHTML = `<p style="padding:8px 0">Aún no tienes grupos de toppings. Crea uno como "Salsas" o "Tamaño".</p>`; return; }
+  const ex = misExtras(), caja = list.closest(".card"), titulo = caja?.querySelector(".card__title"), ayuda = caja?.querySelector(":scope > p");
+  if (titulo) titulo.textContent = ex.titulo;
+  if (ayuda) ayuda.textContent = `Lo que tu cliente puede elegir: ${ex.ejemplos}. Lo creas una sola vez y lo marcas en los productos que lo usen.`;
+  if (!_contaModGrupos.length) { list.innerHTML = `<p style="padding:8px 0">Todavía no tienes ninguno. Crea el primero, por ejemplo "${esc(ex.grupo)}".</p>`; return; }
   const filaOpcion = (o) => `
     <div style="display:flex;align-items:center;gap:12px;padding:8px 0 8px 54px;border-bottom:1px solid #f3f3f3">
       ${o.imagen_url ? `<img src="${esc(o.imagen_url)}" alt="${esc(o.nombre)}" style="width:36px;height:36px;object-fit:cover;border-radius:8px;flex-shrink:0">` : `<div style="width:36px;height:36px;border-radius:8px;background:#f0faf4;flex-shrink:0"></div>`}
@@ -3882,7 +3886,7 @@ function cargarModGrupos() {
       <summary style="cursor:pointer;padding:12px 0;list-style:none;display:flex;align-items:center;gap:10px">
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;font-size:14px">${esc(g.nombre)}</div>
-          <div style="font-size:12px;color:#777">${g.tipo === "unica" ? "Selección única · obligatorio" : "Selección múltiple · opcional"} · ${opciones.length} opción${opciones.length === 1 ? "" : "es"}</div>
+          <div style="font-size:12px;color:#777">${g.tipo === "unica" ? "Elige una · obligatorio" : "Las que quiera · opcional"} · ${opciones.length} opción${opciones.length === 1 ? "" : "es"}</div>
         </div>
         <button data-ed-modgrupo="${g.id}" style="border:none;background:none;cursor:pointer;color:#777">${ic("pencil")}</button>
         <button data-rm-modgrupo="${g.id}" style="border:none;background:none;cursor:pointer;color:#c0392b">${ic("trash-2")}</button>
@@ -3913,19 +3917,19 @@ function abrirFormModGrupo(g = {}) {
         <input type="file" accept="image/*" class="mod-opcion-foto" style="display:none">
         <span class="mod-opcion-foto-preview" style="width:36px;height:36px;border-radius:8px;background:#f0faf4 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:15px;color:#999;${o.imagen_url ? `background-image:url('${esc(o.imagen_url)}')` : ""}">${o.imagen_url ? "" : "📷"}</span>
       </label>
-      <input class="cfg-input mod-opcion-nombre" type="text" value="${esc(o.nombre || "")}" placeholder="Ej: Chocolate" style="flex:1;min-width:110px">
+      <input class="cfg-input mod-opcion-nombre" type="text" value="${esc(o.nombre || "")}" placeholder="Ej: ${esc(misExtras().opcion)}" style="flex:1;min-width:110px">
       <input class="cfg-input mod-opcion-precio" type="text" inputmode="numeric" value="${o.precio_adicional ? Number(o.precio_adicional).toLocaleString("es-CO") : ""}" placeholder="$0 si va incluido" style="width:120px">
       <input type="hidden" class="mod-opcion-foto-url" value="${esc(o.imagen_url || "")}">
       <button type="button" class="mod-opcion-quitar" style="border:none;background:none;cursor:pointer;color:#c0392b;font-size:16px">✕</button>
     </div>`;
-  abrirModalTienda(g.id ? "Editar grupo" : "Nuevo grupo de toppings", `
-    <div class="cfg-campo"><label class="cfg-label">Nombre del grupo *</label><input class="cfg-input" id="modg-nombre" type="text" value="${esc(g.nombre || "")}" placeholder="Ej: Salsas, Tamaño, Sabor de helado"></div>
-    <div class="cfg-campo"><label class="cfg-label">Pregunta para el cliente <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input class="cfg-input" id="modg-pregunta" type="text" value="${esc(g.pregunta || "")}" placeholder='Ej: ¿Qué salsa quieres? -- si lo dejas vacío usamos "¿Quieres agregar ${esc(g.nombre || "esto")}?"'></div>
+  abrirModalTienda(g.id ? "Editar grupo" : `Nuevo grupo: ${misExtras().titulo.toLowerCase()}`, `
+    <div class="cfg-campo"><label class="cfg-label">Nombre del grupo *</label><input class="cfg-input" id="modg-nombre" type="text" value="${esc(g.nombre || "")}" placeholder="Ej: ${esc(misExtras().grupo)}"></div>
+    <div class="cfg-campo"><label class="cfg-label">Pregunta para el cliente <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input class="cfg-input" id="modg-pregunta" type="text" value="${esc(g.pregunta || "")}" placeholder='Ej: ${esc(misExtras().pregunta)}'></div>
     <div class="cfg-campo">
-      <label class="cfg-label">Tipo *</label>
+      <label class="cfg-label">¿Cuántas puede elegir el cliente? *</label>
       <select class="cfg-input" id="modg-tipo">
-        <option value="unica" ${g.tipo !== "multiple" ? "selected" : ""}>Selección única (el cliente elige exactamente 1, obligatorio)</option>
-        <option value="multiple" ${g.tipo === "multiple" ? "selected" : ""}>Selección múltiple (el cliente marca las que quiera, opcional)</option>
+        <option value="unica" ${g.tipo !== "multiple" ? "selected" : ""}>Elige una (obligatorio)</option>
+        <option value="multiple" ${g.tipo === "multiple" ? "selected" : ""}>Las que quiera (opcional)</option>
       </select>
     </div>
     <label class="cfg-label" style="display:block;margin-top:10px">Opciones <span style="font-weight:400;color:var(--tinta-45)">(deja el precio en $0 si va incluida sin costo extra; la foto es opcional)</span></label>
@@ -4687,7 +4691,7 @@ async function abrirFormProductoCarta(p = {}) {
       <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Baja sola cuando llega un pedido, y sube de nuevo si lo cancelas. Cuando llegue a 0, se muestra como "Agotado" y nadie lo puede pedir.</span>
     </div>
     ${_contaModGrupos.length ? `
-    <div class="cfg-campo"><label class="cfg-label">Grupos de toppings que usa este producto <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
+    <div class="cfg-campo"><label class="cfg-label">${esc(misExtras().titulo)} <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
       ${_contaModGrupos.map(g => `
         <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--tinta-60);margin-bottom:6px;cursor:pointer">
           <input type="checkbox" data-ccp-grupo value="${g.id}" ${p.id && _contaModProdGrupos.some(pg => pg.producto_id === p.id && pg.grupo_id === g.id) ? "checked" : ""}> ${esc(g.nombre)}
