@@ -1962,6 +1962,7 @@ let _contaAvisosCarta = [];
 // aplicarGatesContaClub() no restringe nada ahí.
 let _contaClubNivel = null;
 let _contaClubImplPagada = false;
+let _contaClubPrueba = null; // último día de la prueba gratis, si la tiene
 let _cartaPedidosRealtimeCh = null;
 let _audioCtxPedido = null;
 let _pedidosNuevosSinVer = 0;
@@ -2473,15 +2474,30 @@ async function iniciarContaClubDashboard() {
   // primer pago. Con el negocio ya elegido, el panel abre en espera (lo pinta
   // panel.js) y no carga nada más. Sin elegir, falta el registro guiado; y si
   // ya había pagado antes, es una renovación.
-  if (negocio.contaclub_activo === false) {
-    const { data: v } = await supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", negocio.id).maybeSingle();
-    if (negocio.contaclub_plan_id && v?.contaclub_pagado_hasta) { location.replace("pagar-implementacion.html"); return; }
+  const [{ data: v }, { data: pr }] = await Promise.all([
+    supabase.from("aliados").select("contaclub_pagado_hasta").eq("id", negocio.id).maybeSingle(),
+    supabase.from("aliados").select("contaclub_prueba_hasta").eq("id", negocio.id).maybeSingle(),
+  ]);
+  const pagadoHasta = v?.contaclub_pagado_hasta || null, pruebaHasta = pr?.contaclub_prueba_hasta || null;
+  const { data: plan } = negocio.contaclub_plan_id ? await supabase.from("contaclub_planes").select("nivel, mensualidad").eq("id", negocio.contaclub_plan_id).maybeSingle() : {};
+  // Misma cuenta que contaclub_prueba_abierta en la base: con el comprobante
+  // enviado hay 3 días más mientras se revisa. Se mira acá porque la base
+  // suspende una vez al día y la prueba puede terminar antes.
+  const enPrueba = (comprobante) => {
+    if (!pruebaHasta) return false;
+    const fin = new Date(pruebaHasta + "T12:00:00Z");
+    if (!pagadoHasta && comprobante) fin.setUTCDate(fin.getUTCDate() + 3);
+    return new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }) <= fin.toISOString().slice(0, 10);
+  };
+  const probando = enPrueba(negocio.contaclub_implementacion_comprobante_url);
+  const pruebaVencida = !!pruebaHasta && !pagadoHasta && !probando && !(plan && plan.mensualidad == null);
+  if (negocio.contaclub_activo === false || pruebaVencida) {
+    if (negocio.contaclub_plan_id && pagadoHasta) { location.replace("pagar-implementacion.html"); return; }
     if (!negocio.carta_tipo_negocio) { location.replace("empezar.html"); return; }
     marcaContaClub(negocio);
-    const { data: plan } = negocio.contaclub_plan_id ? await supabase.from("contaclub_planes").select("nivel").eq("id", negocio.contaclub_plan_id).maybeSingle() : {};
-    document.dispatchEvent(new CustomEvent("conta:espera", { detail: { negocio, publica: plan?.nivel !== 1, revisar: async () => {
-      const { data } = await supabase.from("aliados").select("contaclub_activo").eq("id", negocio.id).maybeSingle();
-      return !!data?.contaclub_activo;
+    document.dispatchEvent(new CustomEvent("conta:espera", { detail: { negocio, publica: plan?.nivel !== 1, pruebaHasta, revisar: async () => {
+      const { data } = await supabase.from("aliados").select("contaclub_activo, contaclub_pagado_hasta").eq("id", negocio.id).maybeSingle();
+      return !!data?.contaclub_activo && (!pruebaVencida || !!data.contaclub_pagado_hasta);
     } } }));
     return;
   }
@@ -2489,11 +2505,9 @@ async function iniciarContaClubDashboard() {
   // Sin plan asignado todavía (recién registrado, Admin no lo ha
   // configurado) = acceso completo -- nunca se bloquea a nadie por un dato
   // que todavía no existe.
-  _contaClubNivel = 2;
-  if (negocio.contaclub_plan_id) {
-    const { data: plan } = await supabase.from("contaclub_planes").select("nivel").eq("id", negocio.contaclub_plan_id).maybeSingle();
-    if (plan?.nivel) _contaClubNivel = plan.nivel;
-  }
+  // En la prueba gratis se abre todo el Premium (nivel 3).
+  _contaClubNivel = probando ? 3 : plan?.nivel || 2;
+  _contaClubPrueba = probando && !pagadoHasta ? pruebaHasta : null;
   aplicarGatesContaClub();
   marcaContaClub(negocio);
   cargarContabilidadNegocio(negocio.id);
@@ -2511,8 +2525,9 @@ function marcaContaClub(negocio) {
 // corre para el dashboard del Club (_contaClubNivel sigue null ahí). Nivel
 // 1 = Básico: sin carta pública/QR (apariencia, mesas, promociones y
 // avisos, comentarios) ni Métricas, pero SÍ catálogo de productos (lo
-// necesita "Nuevo pedido" en mostrador) y Fidelización. Costos se bloquea
-// aparte, por haber pagado o no la implementación, sin importar el plan.
+// necesita "Nuevo pedido" en mostrador) y Fidelización. Nivel 3 = Premium:
+// Costos, Inventario, Caja y Equipo. Costos también lo conserva quien pagó la
+// antigua implementación.
 function aplicarGatesContaClub() {
   if (_contaClubNivel === null) return;
   const sinCartaPublica = _contaClubNivel === 1;
@@ -2528,7 +2543,8 @@ function aplicarGatesContaClub() {
   const metricasBtn = $('[data-contasub="metricas"]');
   if (metricasBtn) metricasBtn.style.display = sinCartaPublica ? "none" : "";
   const costosBtn = $('[data-contasub="costos"]');
-  if (costosBtn) costosBtn.style.display = _contaClubImplPagada ? "" : "none";
+  if (costosBtn) costosBtn.style.display = _contaClubNivel >= 3 || _contaClubImplPagada ? "" : "none";
+  ["inventario", "caja", "equipo"].forEach(id => { const b = $(`[data-contasub="${id}"]`); if (b) b.style.display = _contaClubNivel >= 3 ? "" : "none"; });
 
   const hub = $("#carta-hub");
   if (hub) {
@@ -2579,7 +2595,7 @@ async function cargarContabilidadNegocio(negocioId) {
   $$("#contasub-nav [data-contasub]").forEach(b => {
     b.onclick = () => {
       $$("#contasub-nav [data-contasub]").forEach(x => x.classList.toggle("is-on", x === b));
-      ["inicio", "balance", "pedido", "fidelizacion", "carta", "gasto", "costos", "metricas"].forEach(s => { const el = $(`#contasub-${s}`); if (el) el.style.display = s === b.dataset.contasub ? "" : "none"; });
+      ["inicio", "balance", "pedido", "fidelizacion", "carta", "gasto", "costos", "metricas", "inventario", "caja", "equipo"].forEach(s => { const el = $(`#contasub-${s}`); if (el) el.style.display = s === b.dataset.contasub ? "" : "none"; });
       // Siempre entra al hub de "Carta", nunca dejado a mitad de una
       // sección de la visita anterior -- más predecible.
       if (b.dataset.contasub === "carta") mostrarCartaSeccion(null);
@@ -2846,7 +2862,8 @@ function avisarDatosConta() {
   document.dispatchEvent(new CustomEvent("conta:datos", { detail: {
     negocioId: _contaNegocioId, negocio: _contaNegocio, productos: _contaCartaProductos, pedidos: _contaCartaPedidos,
     ingresos: _contaIngresos, gastos: _contaGastos, mesas: _contaMesas, visitas: _contaVisitas,
-    nivel: _contaClubNivel, implPagada: _contaClubImplPagada,
+    nivel: _contaClubNivel, implPagada: _contaClubImplPagada, pruebaHasta: _contaClubPrueba, insumos: _contaInsumos,
+    recargar: () => cargarContabilidadNegocio(_contaNegocioId),
   } }));
 }
 
@@ -4757,6 +4774,18 @@ function facturaMesaHtml(peds) {
   </div>`;
 }
 
+// La caja necesita saber cómo pagaron. Si el pedido no lo dice, se pregunta
+// (solo en ContaClub). Devuelve null si se cierra sin elegir.
+function pedirMetodoPago(total) {
+  if (_contaClubNivel === null) return Promise.resolve(undefined);
+  return new Promise(listo => {
+    abrirModalTienda("¿Cómo pagó?", `<p style="margin:0 0 16px;font-size:15px">Total: <b>${COP(total)}</b></p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button type="button" class="btn btn--primario" data-metodo-cobro="efectivo" style="justify-content:center">Efectivo</button><button type="button" class="btn" data-metodo-cobro="transferencia" style="justify-content:center">Transferencia</button></div>`);
+    let elegido = null;
+    $$("[data-metodo-cobro]").forEach(b => { b.onclick = () => { elegido = b.dataset.metodoCobro; cerrarModalTienda(); }; });
+    const m = $("#modal-tienda"), t = setInterval(() => { if (!m || m.style.display === "none") { clearInterval(t); listo(elegido); } }, 80);
+  });
+}
+
 async function cargarCartaPedidos() {
   const list = $("#conta-carta-pedidos-list");
   if (!list) return;
@@ -4820,8 +4849,10 @@ async function cargarCartaPedidos() {
     const id = btn.dataset.pagarCcped;
     const ped = pedidos.find(x => x.id === id);
     if (!ped) return;
+    const metodo = ped.metodo_pago || await pedirMetodoPago(ped.monto_total);
+    if (metodo === null) return;
     btn.disabled = true;
-    const { error: errUpd } = await supabase.from("negocio_carta_pedidos").update({ pagado: true, pagado_at: new Date().toISOString() }).eq("id", id);
+    const { error: errUpd } = await supabase.from("negocio_carta_pedidos").update({ pagado: true, pagado_at: new Date().toISOString(), ...(metodo ? { metodo_pago: metodo } : {}) }).eq("id", id);
     if (errUpd) { toast("Error: " + errUpd.message); btn.disabled = false; return; }
     await supabase.from("negocio_ingresos").insert({
       negocio_id: _contaNegocioId, origen: "carta", pedido_id: id,
@@ -4839,16 +4870,18 @@ async function cargarCartaPedidos() {
     // hay que volver a cobrarlo ni duplicar su ingreso acá.
     const peds = todos.filter(p => !p.pagado);
     if (!peds.length) { toast("Ya no queda nada pendiente de pago en esta mesa"); return; }
-    if (!confirm(`¿Cobrar lo que falta de la mesa? Se marcan ${peds.length} pedido(s) como pagados y se registra un solo ingreso.`)) return;
+    const metodo = await pedirMetodoPago(peds.reduce((s, p) => s + Number(p.monto_total || 0), 0));
+    if (metodo === null) return;
+    if (metodo === undefined && !confirm(`¿Cobrar lo que falta de la mesa? Se marcan ${peds.length} pedido(s) como pagados y se registra un solo ingreso.`)) return;
     btn.disabled = true;
     const ids = peds.map(p => p.id);
-    const { error: errUpd } = await supabase.from("negocio_carta_pedidos").update({ pagado: true, pagado_at: new Date().toISOString() }).in("id", ids);
+    const { error: errUpd } = await supabase.from("negocio_carta_pedidos").update({ pagado: true, pagado_at: new Date().toISOString(), ...(metodo ? { metodo_pago: metodo } : {}) }).in("id", ids);
     if (errUpd) { toast("Error: " + errUpd.message); btn.disabled = false; return; }
     const itemsCombinados = peds.flatMap(p => (Array.isArray(p.items) ? p.items : []).map(it => ({ ...it, cliente: p.cliente_nombre })));
     const totalCombinado = peds.reduce((s, p) => s + Number(p.monto_total || 0), 0);
     await supabase.from("negocio_ingresos").insert({
       negocio_id: _contaNegocioId, origen: "carta",
-      descripcion: `Mesa ${peds[0].mesa_nombre || ""} · ${peds.length} pedido(s)`,
+      descripcion: `${/^mesa/i.test(peds[0].mesa_nombre || "") ? "" : "Mesa "}${peds[0].mesa_nombre || ""} · ${peds.length} pedido(s)`,
       items: itemsCombinados, monto: totalCombinado, fecha: contaFechaISO(new Date()),
     });
     // Solo se cierra la sesión si ya no queda ningún pedido de esa mesa sin

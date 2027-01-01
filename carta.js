@@ -305,6 +305,15 @@ async function iniciar() {
     gruposPorProducto.get(pg.producto_id).push(g);
   });
 
+  // ContaClub: con la prueba gratis terminada y sin pagar, la carta descansa.
+  // Si la función no existe (Club, o sin esa migración), sigue como siempre.
+  const { data: cartaActiva, error: errActiva } = negocio ? await supabase.rpc("contaclub_carta_activa", { p_negocio: aliadoId }) : {};
+  if (negocio && !errActiva && cartaActiva === false) {
+    if (nombreEl) nombreEl.textContent = negocio.nombre;
+    if (vacio) { vacio.hidden = false; vacio.querySelector("p").textContent = `${negocio.nombre} tiene su carta en pausa. Pregunta en el local por lo que hay hoy.`; }
+    return;
+  }
+
   if (!negocio) {
     if (nombreEl) nombreEl.textContent = "Carta no encontrada";
     if (vacio) { vacio.hidden = false; vacio.querySelector("p").textContent = "No encontramos este negocio."; }

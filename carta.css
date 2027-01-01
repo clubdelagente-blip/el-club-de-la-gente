@@ -219,6 +219,11 @@ body { background: #0b0b0c; position: relative; }
 }
 
 .carta-vacio { text-align: center; padding: 60px 20px; color: #fff; font-size: 14.5px; }
+/* Sin nada que mostrar, el feed vacío ocupaba toda la pantalla y dejaba el
+   aviso escondido más abajo. */
+.carta-feed:empty:has(+ .carta-vacio:not([hidden])) { display: none; }
+.carta-feed:empty + .carta-vacio:not([hidden]) { position: fixed; inset: 0; z-index: 60; background: #0b0b0c; display: grid; place-items: center; padding: 20px 28px; font-size: 18px; line-height: 1.5; box-sizing: border-box; }
+.carta-feed:empty + .carta-vacio:not([hidden]) p { max-width: 30ch; margin: 0; text-wrap: balance; }
 
 /* ---------- Feed a pantalla completa, tipo Reels/TikTok: un producto por
    pantalla, deslizando verticalmente con scroll-snap nativo (sin librería,
