@@ -11,6 +11,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
 import { subirPrivado } from './privado.js?v=1';
 import { obtenerEstilo, pintarEstilo } from './carta-estilos.js?v=1';
+import { variantesDe, elegirVariante, textoVariante } from './variantes.js?v=1';
 
 // Esta carta es pública, sin login -- a propósito NO usa el cliente
 // compartido de supabase.js (ese guarda sesión en localStorage/cookies para
@@ -304,6 +305,9 @@ async function iniciar() {
     if (!gruposPorProducto.has(pg.producto_id)) gruposPorProducto.set(pg.producto_id, []);
     gruposPorProducto.get(pg.producto_id).push(g);
   });
+  // Con tallas o colores también hay que elegir antes, aunque no tenga toppings.
+  (productos || []).forEach(p => { if (variantesDe(p) && !gruposPorProducto.has(p.id)) gruposPorProducto.set(p.id, []); });
+  if ((productos || []).some(variantesDe)) document.querySelector('#carta-sheet-form [placeholder*="cebolla"]')?.setAttribute("placeholder", "Ej: es para regalo, tocar el timbre…");
 
   // ContaClub: con la prueba gratis terminada y sin pagar, la carta descansa.
   // Si la función no existe (Club, o sin esa migración), sigue como siempre.
@@ -594,7 +598,7 @@ async function iniciar() {
 
     function enlazarProducto(raiz, p) {
       const gruposProd = gruposPorProducto.get(p.id);
-      if (gruposProd && gruposProd.length) {
+      if (gruposProd) {
         raiz.querySelector(`[data-personalizar="${p.id}"]`)?.addEventListener("click", () => abrirModalProducto(p, gruposProd));
       } else if (modoDesde) {
         // Sin toppings que elegir -- el botón "Elegir" agrega 1 directo,
@@ -647,7 +651,7 @@ async function iniciar() {
         const addBtn = gridViewGrid.querySelector(`[data-gridview-add="${p.id}"]`);
         if (!addBtn) return;
         const gruposProd = gruposPorProducto.get(p.id);
-        if (gruposProd && gruposProd.length) {
+        if (gruposProd) {
           addBtn.addEventListener("click", () => abrirModalProducto(p, gruposProd));
         } else {
           addBtn.addEventListener("click", () => {
@@ -965,6 +969,10 @@ async function iniciar() {
   const modQtyNEl = $("#carta-mod-qty-n");
   const modAgregarBtn = $("#carta-mod-agregar");
   const modResumenEl = $("#carta-mod-resumen");
+  const modVariantesEl = document.createElement("div");
+  modGruposEl?.before(modVariantesEl);
+  let modVariante = null; // el selector de talla y color, si el producto tiene
+  const llevaVariante = (id, vid) => [...carrito.values()].filter(x => x.producto_id === id && x.variante === vid).reduce((s, x) => s + x.cantidad, 0);
   let modProductoActual = null;
   let modGruposActual = [];
   let modSeleccion = new Map(); // grupo_id -> Set(opcion_id)
@@ -1000,7 +1008,10 @@ async function iniciar() {
     if (modQtyNEl) modQtyNEl.textContent = String(modQty);
     const faltante = modGruposActual.find(g => !modGrupoCompleto(g));
     if (!modAgregarBtn) return;
-    if (faltante) {
+    if (modVariante && !modVariante.elegida()) {
+      modAgregarBtn.disabled = true;
+      modAgregarBtn.textContent = `Elige ${modVariante.falta()}`;
+    } else if (faltante) {
       modAgregarBtn.disabled = true;
       modAgregarBtn.textContent = `Elige "${faltante.nombre}" para continuar`;
     } else {
@@ -1083,6 +1094,12 @@ async function iniciar() {
     modSeleccion = new Map();
     modQty = 1;
     modAbiertos = 1;
+    const variantes = variantesDe(p);
+    modVariantesEl.innerHTML = "";
+    modVariante = variantes ? elegirVariante(modVariantesEl, variantes, {
+      lleva: (vid) => llevaVariante(p.id, vid),
+      alCambiar: () => { modQty = Math.max(1, Math.min(modQty, modVariante.libres())); pintarModal(); },
+    }) : null;
     if (modNombreEl) modNombreEl.textContent = p.nombre;
     if (modDescEl) { modDescEl.textContent = p.descripcion || ""; modDescEl.hidden = !p.descripcion; }
     renderModGrupos();
@@ -1094,12 +1111,15 @@ async function iniciar() {
   $("#carta-mod-cerrar")?.addEventListener("click", cerrarModalProducto);
   modOverlay?.addEventListener("click", (e) => { if (e.target === modOverlay) cerrarModalProducto(); });
   $("#carta-mod-qty-mas")?.addEventListener("click", () => {
-    if (modQty < stockDisponible(modProductoActual)) { modQty++; pintarModal(); }
+    if (modVariante && !modVariante.elegida()) return;
+    if (modQty < (modVariante ? modVariante.libres() : stockDisponible(modProductoActual))) { modQty++; pintarModal(); }
   });
   $("#carta-mod-qty-menos")?.addEventListener("click", () => { if (modQty > 1) { modQty--; pintarModal(); } });
   modAgregarBtn?.addEventListener("click", () => {
     if (!modProductoActual) return;
-    const modificadores = [];
+    const variante = modVariante?.elegida();
+    if (modVariante && !variante) return;
+    const modificadores = variante ? textoVariante(variante) : [];
     let extra = 0;
     modGruposActual.forEach(g => {
       const sel = modSeleccion.get(g.id) || new Set();
@@ -1116,8 +1136,9 @@ async function iniciar() {
       nombre: modProductoActual.nombre,
       precio: Number(modProductoActual.precio) + extra,
       cantidad: modQty,
+      ...(variante ? { variante: variante.id } : {}),
       modificadores,
-      modText: modificadores.map(m => m.opcion).join(", "),
+      modText: modificadores.map(m => variante && m.grupo === "Talla" ? `Talla ${m.opcion}` : m.opcion).join(", "),
     });
     renderBarra();
     cerrarModalProducto();
@@ -1768,13 +1789,52 @@ async function iniciar() {
 
   // ---------- Resumen / checkout ----------
   const overlay = $("#carta-overlay");
-  const abrirResumen = async () => {
+  // Antes de pagar se mira si la talla sigue ahí: otra persona pudo llevarse la
+  // última. Ajusta el pedido y devuelve qué cambió.
+  async function revisarTallas() {
+    const ids = [...new Set([...carrito.values()].filter(x => x.variante).map(x => x.producto_id))];
+    if (!ids.length) return "";
+    const { data } = await supabase.from("negocio_carta_productos").select("*").in("id", ids);
+    const cambios = [];
+    (data || []).forEach(p => {
+      const local = items.find(x => x.id === p.id);
+      if (local) { local.variantes = p.variantes; local.stock_cantidad = p.stock_cantidad; }
+      const libres = new Map((variantesDe(p) || []).map(v => [v.id, Number(v.n) || 0]));
+      carrito.forEach((it, k) => {
+        if (it.producto_id !== p.id || !it.variante) return;
+        const quedan = libres.get(it.variante) || 0, cual = `${it.nombre} (${it.modificadores.filter(m => ["Talla", "Color"].includes(m.grupo)).map(m => m.opcion).join(", ")})`;
+        if (quedan < it.cantidad) {
+          cambios.push(quedan ? `Solo ${quedan === 1 ? "queda 1" : `quedan ${quedan}`} de ${cual}. Ajustamos la cantidad.` : `Se acabó ${cual}. La quitamos de tu pedido.`);
+          if (quedan) it.cantidad = quedan; else carrito.delete(k);
+        }
+        libres.set(it.variante, Math.max(0, quedan - it.cantidad));
+      });
+    });
+    if (cambios.length) renderBarra();
+    return cambios.join("\n");
+  }
+  function pintarLineas() {
     const { total } = totalCarrito();
-    const itemsHtml = [...carrito.values()].map(it => `
-      <div class="carta-sheet__item"><span>${it.cantidad}× ${esc(it.nombre)}${it.modText ? `<br><small style="color:var(--tinta-45);font-weight:400">${esc(it.modText)}</small>` : ""}</span><span>${COP(it.precio * it.cantidad)}</span></div>`).join("");
-    const cont = $("#carta-sheet-items"); if (cont) cont.innerHTML = itemsHtml;
+    const cont = $("#carta-sheet-items"); if (!cont) return;
+    cont.innerHTML = [...carrito].map(([k, it]) => `
+      <div class="carta-sheet__item"><span>${it.cantidad}× ${esc(it.nombre)}${it.modText ? `<br><small style="color:var(--tinta-45);font-weight:400">${esc(it.modText)}</small>` : ""}</span><span>${COP(it.precio * it.cantidad)}${it.variante ? `<button type="button" class="carta-sheet__quitar" data-quitar-linea="${esc(k)}" aria-label="Quitar ${esc(it.nombre)}, ${esc(it.modText)}">Quitar</button>` : ""}</span></div>`).join("");
     const totSpan = $("#carta-sheet-total"); if (totSpan) totSpan.textContent = COP(total);
     sincronizarMontoPago();
+  }
+  // Una talla equivocada se quita acá: no tiene un − en su tarjeta.
+  $("#carta-sheet-items")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-quitar-linea]");
+    if (!b || _cartaEnviando) return;
+    carrito.delete(b.dataset.quitarLinea);
+    renderBarra();
+    if (!carrito.size) { overlay.hidden = true; return; }
+    pintarLineas();
+    actualizarTotalEntrega();
+  });
+  const abrirResumen = async () => {
+    const cambios = await revisarTallas();
+    if (cambios) { alert(cambios); if (!carrito.size) return; }
+    pintarLineas();
     // Reinicia la elección de método de pago (y de alcance, si hay mesa) en
     // cada pedido nuevo -- no debe quedar pegada la del pedido anterior.
     // Si había un reto de pago al azar en pantalla, también se limpia (no
@@ -1918,6 +1978,7 @@ async function iniciar() {
       items: [...carrito.values()].map(it => ({
         producto_id: it.producto_id, nombre: it.nombre, precio: it.precio, cantidad: it.cantidad,
         ...(it.modificadores?.length ? { modificadores: it.modificadores } : {}),
+        ...(it.variante ? { variante: it.variante } : {}),
       })),
       monto_total: totalItems + feeDomicilio,
       estado: "pendiente",
@@ -1929,7 +1990,12 @@ async function iniciar() {
     const { error } = await supabase.from("negocio_carta_pedidos").insert(payload);
     btn.disabled = false; btn.textContent = sinPagoPropio ? "Enviar pedido" : "Ya pagué";
     _cartaEnviando = false;
-    if (error) { alert("No pudimos enviar tu pedido. Intenta de nuevo."); return; }
+    if (error) {
+      const cambios = await revisarTallas();
+      if (cambios) { alert(`${cambios}\n\nRevisa tu pedido antes de enviarlo.`); if (carrito.size) { pintarLineas(); actualizarTotalEntrega(); } else overlay.hidden = true; return; }
+      alert("No pudimos enviar tu pedido. Intenta de nuevo.");
+      return;
+    }
     carrito.clear();
     items.forEach(p => renderQty(p.id));
     renderBarra();

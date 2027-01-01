@@ -11,6 +11,7 @@ import { supabase } from './supabase.js';
 import { subirPrivado, abrirPrivados } from './privado.js?v=1';
 import { nombresMiembros } from './nombres.js';
 import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto } from './negocio-tipos.js?v=1';
+import { variantesDe, editarVariantes, textoVariante, nombreVariante, acabadas } from './variantes.js?v=1';
 abrirPrivados(supabase);
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
 // Llave pública VAPID de notificaciones push -- no es secreta, viaja al
@@ -3352,7 +3353,7 @@ function datosTomarPedido() {
   const hoy = contaFechaISO(new Date());
   return {
     negocioId: _contaNegocioId, tipo: _contaNegocio?.carta_tipo_negocio,
-    productos: _contaCartaProductos.filter(p => p.disponible !== false).map(p => ({ id: p.id, nombre: p.nombre, precio: Number(p.precio) || 0, categoria: p.categoria, foto: p.imagen_url, quedan: p.stock_activo ? Math.max(0, p.stock_cantidad ?? 0) : null })),
+    productos: _contaCartaProductos.filter(p => p.disponible !== false).map(p => ({ id: p.id, nombre: p.nombre, precio: Number(p.precio) || 0, categoria: p.categoria, foto: p.imagen_url, variantes: variantesDe(p), quedan: p.stock_activo ? Math.max(0, p.stock_cantidad ?? 0) : null })),
     grupos: _contaModGrupos.map(g => ({ id: g.id, nombre: (g.pregunta || "").trim() || g.nombre, unica: g.tipo === "unica",
       productos: _contaModProdGrupos.filter(x => x.grupo_id === g.id).map(x => x.producto_id),
       opciones: _contaModOpciones.filter(o => o.grupo_id === g.id).map(o => ({ id: o.id, nombre: o.nombre, precio: Number(o.precio_adicional) || 0 })) })),
@@ -3362,10 +3363,12 @@ function datosTomarPedido() {
       const r = await guardarPedidoManual({
         items: x.items.map(it => {
           const modificadores = it.opciones.map(id => { const o = _contaModOpciones.find(y => y.id === id), g = _contaModGrupos.find(y => y.id === o?.grupo_id); return o && { grupo: g?.nombre, opcion: o.nombre, precio_adicional: Number(o.precio_adicional) || 0 }; }).filter(Boolean);
-          return { producto_id: it.id, nombre: it.nombre, precio: it.precio, cantidad: it.cantidad, ...(modificadores.length ? { modificadores } : {}) };
+          const variante = it.variante && variantesDe(_contaCartaProductos.find(p => p.id === it.id))?.find(v => v.id === it.variante);
+          if (variante) modificadores.unshift(...textoVariante(variante));
+          return { producto_id: it.id, nombre: it.nombre, precio: it.precio, cantidad: it.cantidad, ...(modificadores.length ? { modificadores } : {}), ...(it.variante ? { variante: it.variante } : {}) };
         }),
         nota: x.nota, whatsapp: x.whatsapp, cliente: x.cliente, metodo: x.metodo, mesa: x.mesa,
-      });
+      }).catch(e => { cargarContabilidadNegocio(_contaNegocioId); throw e; }); // lo que queda pudo cambiar
       cargarContabilidadNegocio(_contaNegocioId);
       return r;
     },
@@ -4577,7 +4580,8 @@ async function cargarCartaProductos() {
         ${p.stock_activo ? `
         <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
           <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:${agotado ? "#fdecea" : stockBajo ? "#fef3c7" : "var(--crema-2)"};color:${agotado ? "#c0392b" : stockBajo ? "#b45309" : "#777"}">${agotado ? "Agotado" : stockBajo ? `⚠️ Quedan ${p.stock_cantidad}` : `Stock: ${p.stock_cantidad ?? 0}`}</span>
-          <input type="number" min="0" data-stock-rapido="${p.id}" value="${p.stock_cantidad ?? 0}" style="width:60px;padding:4px 6px;border:1px solid var(--linea-fuerte);border-radius:6px;font-size:12px" title="Ajustar stock rápido">
+          ${variantesDe(p) ? `<span style="font-size:12.5px;color:#666">${acabadas(p).length ? `Se acabó: ${esc(acabadas(p).slice(0, 3).map(nombreVariante).join(" · "))}${acabadas(p).length > 3 ? ` y ${acabadas(p).length - 3} más` : ""}` : `${variantesDe(p).length} tallas y colores`}</span>`
+          : `<input type="number" min="0" data-stock-rapido="${p.id}" value="${p.stock_cantidad ?? 0}" style="width:60px;padding:4px 6px;border:1px solid var(--linea-fuerte);border-radius:6px;font-size:12px" title="Ajustar stock rápido">`}
         </div>` : ""}
       </div>
       <button data-ed-ccp="${p.id}" style="border:none;background:none;cursor:pointer;color:#777">${ic("pencil")}</button>
@@ -4635,7 +4639,18 @@ async function cargarCartaProductos() {
   }));
 }
 
-function abrirFormProductoCarta(p = {}) {
+// Tallas y colores: solo donde se venden cosas, y solo si la base ya tiene la
+// columna (en El Club no existe).
+let _contaHayVariantes = null;
+async function puedeTenerVariantes(p) {
+  if (variantesDe(p)) return true;
+  if (tipoNegocio(_contaNegocio?.carta_tipo_negocio).familia !== "comercio" || !_contaNegocio?.carta_tipo_negocio) return false;
+  if (_contaHayVariantes === null) _contaHayVariantes = !(await supabase.from("negocio_carta_productos").select("variantes").limit(1)).error;
+  return _contaHayVariantes;
+}
+
+async function abrirFormProductoCarta(p = {}) {
+  const conVariantes = await puedeTenerVariantes(p), variantesAntes = variantesDe(p);
   abrirModalTienda(p.id ? "Editar producto" : "Agregar producto", `
     <div class="cfg-campo"><label class="cfg-label">Nombre *</label><input class="cfg-input" id="ccp-nombre" type="text" value="${esc(p.nombre || "")}" placeholder="Ej: Hamburguesa clásica"></div>
     <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="ccp-desc" rows="2">${esc(p.descripcion || "")}</textarea></div>
@@ -4659,10 +4674,14 @@ function abrirFormProductoCarta(p = {}) {
     <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--tinta-60);margin:4px 0 8px;cursor:pointer">
       <input type="checkbox" id="ccp-disponible" ${p.disponible === false ? "" : "checked"}> Disponible en la carta
     </label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--tinta-60);margin:4px 0 8px;cursor:pointer">
+    ${conVariantes ? `<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--tinta-60);margin:4px 0 8px;cursor:pointer">
+      <input type="checkbox" id="ccp-variantes-activo" ${variantesAntes ? "checked" : ""}> Viene en tallas o colores
+    </label>
+    <div id="ccp-variantes" ${variantesAntes ? "" : "hidden"}></div>` : ""}
+    <label id="ccp-stock-fila" style="display:${variantesAntes ? "none" : "flex"};align-items:center;gap:8px;font-size:13.5px;color:var(--tinta-60);margin:4px 0 8px;cursor:pointer">
       <input type="checkbox" id="ccp-stock-activo" ${p.stock_activo ? "checked" : ""}> Controlar cuántos tengo disponibles (stock)
     </label>
-    <div class="cfg-campo" id="ccp-stock-campo" ${p.stock_activo ? "" : "hidden"}>
+    <div class="cfg-campo" id="ccp-stock-campo" ${p.stock_activo && !variantesAntes ? "" : "hidden"}>
       <label class="cfg-label">Cantidad disponible</label>
       <input class="cfg-input" id="ccp-stock-cantidad" type="number" min="0" value="${p.stock_cantidad ?? ""}" placeholder="Ej: 12">
       <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Baja sola cuando llega un pedido, y sube de nuevo si lo cancelas. Cuando llegue a 0, se muestra como "Agotado" y nadie lo puede pedir.</span>
@@ -4717,9 +4736,18 @@ function abrirFormProductoCarta(p = {}) {
   $("#ccp-stock-activo")?.addEventListener("change", (e) => {
     const campo = $("#ccp-stock-campo"); if (campo) campo.hidden = !e.target.checked;
   });
+  const editorVariantes = conVariantes ? editarVariantes($("#ccp-variantes"), variantesAntes) : null;
+  $("#ccp-variantes-activo")?.addEventListener("change", (e) => {
+    const si = e.target.checked;
+    $("#ccp-variantes").hidden = !si;
+    $("#ccp-stock-fila").style.display = si ? "none" : "flex";
+    $("#ccp-stock-campo").hidden = si || !$("#ccp-stock-activo").checked;
+  });
   $("#ccp-save")?.addEventListener("click", async () => {
     const btn = $("#ccp-save");
     const resetBtn = () => { btn.disabled = false; btn.textContent = p.id ? "Guardar cambios" : "Agregar producto"; };
+    const usaVariantes = $("#ccp-variantes-activo")?.checked || false, variantes = usaVariantes ? editorVariantes.leer() : null;
+    if (usaVariantes && !variantes.length) { toast("Escribe cuántas tienes de cada talla o color"); return; }
     const nombre = $("#ccp-nombre")?.value.trim();
     const precio = valorMoneda($("#ccp-precio"));
     if (!nombre) { toast("El nombre es obligatorio"); return; }
@@ -4734,6 +4762,12 @@ function abrirFormProductoCarta(p = {}) {
       categoria: $("#ccp-categoria")?.value.trim() || null, imagen_url: imagenUrl, disponible: $("#ccp-disponible")?.checked ?? true,
       stock_activo: stockActivo, stock_cantidad: stockActivo ? (parseInt($("#ccp-stock-cantidad")?.value) || 0) : null,
     };
+    if (usaVariantes) {
+      // Si no se tocaron, no se mandan: mientras tanto pudo entrar una venta.
+      delete payload.stock_activo; delete payload.stock_cantidad;
+      const foto = (l) => JSON.stringify((l || []).map(v => [v.id, v.talla || "", v.color || "", Number(v.n)]).sort());
+      if (foto(variantes) !== foto(variantesAntes)) payload.variantes = variantes;
+    } else if (variantesAntes) payload.variantes = null;
     const { data: guardado, error } = p.id
       ? await supabase.from("negocio_carta_productos").update(payload).eq("id", p.id).select().single()
       : await supabase.from("negocio_carta_productos").insert(payload).select().single();

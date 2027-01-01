@@ -407,6 +407,7 @@ body { background: #0b0b0c; position: relative; }
 .carta-sheet { background: var(--carta-pedido-bg); width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 28px 22px 34px; max-height: 86vh; overflow-y: auto; position: relative; }
 .carta-sheet__cerrar { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--crema-2); font-size: 15px; cursor: pointer; }
 .carta-sheet__titulo { font-family: var(--display); font-size: 22px; font-weight: 600; margin-bottom: 14px; }
+.carta-sheet__quitar { display: block; margin: 0 -8px 0 auto; padding: 8px; border: 0; background: none; color: var(--tinta-60); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .carta-sheet__item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea); font-size: 13.5px; }
 .carta-sheet__total { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 16px; padding: 14px 0; margin-bottom: 10px; }
 .carta-campo { margin-bottom: 14px; }
