@@ -233,6 +233,14 @@
    renderDesgloseUtilidad en dashboard.js). Un solo valor (%), no varias
    categorías -- acá sí tiene sentido lo redondo (un velocímetro), a
    diferencia de comparar categorías entre sí (ahí gana la barra). */
+.desglose { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 14px; padding: 10px 0; font-size: 14.5px; }
+.desglose__n { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 16px; }
+.desglose__barra { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: var(--crema-2); overflow: hidden; }
+.desglose__barra b { display: block; height: 100%; border-radius: 99px; animation: desglose-crece .7s cubic-bezier(.16,1,.3,1); }
+@keyframes desglose-crece { from { width: 0; } }
+.desglose--total { border-top: 1.5px solid var(--linea); margin-top: 6px; padding-top: 14px; font-weight: 700; } .desglose--total .desglose__n { font-size: 20px; }
+.desglose__nota { margin-top: 12px; font-size: 13px; line-height: 1.5; color: #7a5a10; background: #fdf3d9; border-radius: 10px; padding: 10px 12px; }
+@media (prefers-reduced-motion: reduce) { .desglose__barra b { animation: none; } }
 .conta-gauge { position: relative; width: 84px; height: 84px; border-radius: 50%; flex: none; }
 .conta-gauge::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--crema); }
 .conta-gauge__n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17px; color: var(--tinta); }

@@ -10,6 +10,7 @@ import { comprimirImagen } from './imagen.js';
 import { supabase } from './supabase.js';
 import { subirPrivado, abrirPrivados } from './privado.js?v=1';
 import { nombresMiembros } from './nombres.js';
+import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto } from './negocio-tipos.js?v=1';
 abrirPrivados(supabase);
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
 // Llave pública VAPID de notificaciones push -- no es secreta, viaja al
@@ -1979,16 +1980,12 @@ let _tipoNegocioModalMostrado = false;
 // se esconde toda la sección de Mesas en vez de dejarla ahí sin usarla. Si
 // el negocio todavía no eligió tipo (o eligió "Otro"), se deja visible por
 // si acaso, ya que no se sabe si aplica o no.
-// "estilo" es la forma de mostrar la carta que se sugiere al empezar.
-const TIPOS_NEGOCIO_CARTA = {
-  restaurante: { nombre: "Restaurante", estilo: "lista", color: "#164a2c", categorias: ["Entradas", "Platos fuertes", "Postres", "Bebidas"], mesas: true },
-  heladeria:   { nombre: "Heladería", estilo: "carrusel", color: "#9d174d", categorias: ["Sabores", "Toppings", "Combos"], mesas: true },
-  cafeteria:   { nombre: "Cafetería / Panadería", estilo: "carrusel", color: "#92400e", categorias: ["Panes", "Pasteles", "Bebidas calientes", "Bebidas frías"], mesas: true },
-  estetica:    { nombre: "Belleza y estética", estilo: "lista", color: "#86198f", categorias: ["Servicios", "Paquetes", "Productos"], mesas: false },
-  barberia:    { nombre: "Barbería", estilo: "lista", color: "#1e3a5f", categorias: ["Cortes", "Combos", "Productos"], mesas: false },
-  tienda:      { nombre: "Tienda / Supermercado", estilo: "vitrina", color: "#14532d", categorias: ["Ofertas", "Nuevo"], mesas: false },
-  otro:        { nombre: "Otro", estilo: "reels", color: "#095544", categorias: [], mesas: true },
-};
+// Los tipos viven en negocio-tipos.js: también los usa el asistente de ContaClub.
+const TIPOS_NEGOCIO_CARTA = TIPOS_NEGOCIO;
+// "Receta" solo tiene sentido en negocios de comida; en los demás es un costo.
+const esServicioOComercio = () => ["servicio", "comercio"].includes(tipoNegocio(_contaNegocio?.carta_tipo_negocio).familia);
+const nombreReceta = () => esServicioOComercio() ? "costo" : "receta final";
+const vozNegocio = () => tipoNegocio(_contaNegocio?.carta_tipo_negocio).voz;
 
 // Modal de bienvenida, una sola vez por negocio (mientras carta_tipo_negocio
 // siga sin elegir) -- al confirmar, guarda el tipo Y aplica de una vez el
@@ -2067,7 +2064,10 @@ async function descargarImagenComoArchivo(url, nombreArchivo) {
   window.open(url, "_blank");
 }
 
-function contaFechaISO(d) { return d.toISOString().slice(0, 10); }
+// Fecha del celular, no la de Londres: con toISOString, en Colombia el día
+// cambiaba a las 7 p. m. -- se escondían los pedidos pendientes y las ventas de
+// la noche quedaban anotadas al día siguiente.
+function contaFechaISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 function contaEnRango(fechaISO, desde, hasta) { return !!fechaISO && fechaISO >= desde && fechaISO <= hasta; }
 
 // Devuelve el rango de fechas del periodo elegido (día/semana/mes/rango) y
@@ -2092,8 +2092,8 @@ function calcularRangoConta() {
   if (_contaPeriodo === "rango") {
     const desde = _contaRangoDesde || contaFechaISO(hoy);
     const hasta = _contaRangoHasta || contaFechaISO(hoy);
-    const dias = Math.max(1, Math.round((new Date(hasta) - new Date(desde)) / 86400000) + 1);
-    const hastaAntD = new Date(desde); hastaAntD.setDate(hastaAntD.getDate() - 1);
+    const dias = Math.max(1, Math.round((new Date(hasta + "T00:00:00") - new Date(desde + "T00:00:00")) / 86400000) + 1);
+    const hastaAntD = new Date(desde + "T00:00:00"); hastaAntD.setDate(hastaAntD.getDate() - 1);
     const desdeAntD = new Date(hastaAntD); desdeAntD.setDate(desdeAntD.getDate() - dias + 1);
     return { desde, hasta, desdeAnt: contaFechaISO(desdeAntD), hastaAnt: contaFechaISO(hastaAntD) };
   }
@@ -2259,6 +2259,7 @@ async function refrescarListaCartaPedidos(negocioId) {
   const { data } = await supabase.from("negocio_carta_pedidos").select("*").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(100);
   _contaCartaPedidos = data || [];
   cargarCartaPedidos();
+  avisarDatosConta();
 }
 
 // Suscripción en vivo a pedidos nuevos de la carta -- apenas alguien manda
@@ -2471,18 +2472,9 @@ async function iniciarContaClubDashboard() {
   // Planes con mensualidad fija (Básico/Pro) nacen con esto en false (ver
   // activacion.js) hasta que el Admin apruebe el comprobante del primer
   // pago -- mientras tanto, nada del panel es visible, solo este mensaje.
-  if (negocio.contaclub_activo === false) {
-    const root = document.getElementById("contaclub-root");
-    if (root) root.innerHTML = `
-      <div style="max-width:420px;margin:60px auto;padding:0 20px;text-align:center">
-        <h2 style="font-family:'Space Grotesk',sans-serif;margin-bottom:10px">Tu cuenta está pendiente de activación</h2>
-        <p style="color:#5C6C61;line-height:1.5;margin-bottom:20px">Ya recibimos tu registro. Estamos revisando tu comprobante de pago -- en cuanto lo confirmemos, tu panel queda disponible.</p>
-        <a href="pagar-implementacion.html" style="color:#0E6B52;font-weight:600;text-decoration:none">Ver de nuevo los datos de pago</a>
-        <div style="margin-top:28px"><button type="button" id="contaclub-root-salir" style="border:none;background:none;color:#5C6C61;cursor:pointer;font-size:13px;text-decoration:underline">Salir</button></div>
-      </div>`;
-    document.getElementById("contaclub-root-salir")?.addEventListener("click", async () => { await supabase.auth.signOut(); location.href = "login.html"; });
-    return;
-  }
+  // El asistente (empezar.html) muestra en qué va el pago y deja armar la
+  // carta mientras tanto.
+  if (negocio.contaclub_activo === false) { location.replace("empezar.html"); return; }
   _contaClubImplPagada = !!negocio.contaclub_implementacion_pagada;
   // Sin plan asignado todavía (recién registrado, Admin no lo ha
   // configurado) = acceso completo -- nunca se bloquea a nadie por un dato
@@ -2511,7 +2503,7 @@ async function iniciarContaClubDashboard() {
 function aplicarGatesContaClub() {
   if (_contaClubNivel === null) return;
   const sinCartaPublica = _contaClubNivel === 1;
-  ["apariencia", "mesas", "promos", "comentarios"].forEach(id => {
+  ["apariencia", "cobros", "mesas", "promos", "comentarios"].forEach(id => {
     const fila = $(`[data-carta-ir="${id}"]`);
     // Mismo motivo que ya explica cargarMesas() más abajo: .carta-fila/
     // .cc-hub-fila fijan su propio "display" en la hoja de estilos, así que
@@ -2533,7 +2525,7 @@ function aplicarGatesContaClub() {
         hint = document.createElement("p");
         hint.id = "carta-hub-nivel-hint";
         hint.style.cssText = "font-size:12.5px;color:var(--tinta-45);margin:0 0 14px";
-        hint.textContent = "Apariencia, Mesas, Promociones y avisos, y Comentarios están disponibles desde el plan Pro.";
+        hint.textContent = "El diseño de la carta, los cobros, las mesas, las promociones y los comentarios están disponibles desde el plan Pro.";
         hub.insertBefore(hint, hub.children[1] || null);
       }
       hint.style.display = "";
@@ -2574,7 +2566,7 @@ async function cargarContabilidadNegocio(negocioId) {
   $$("#contasub-nav [data-contasub]").forEach(b => {
     b.onclick = () => {
       $$("#contasub-nav [data-contasub]").forEach(x => x.classList.toggle("is-on", x === b));
-      ["balance", "pedido", "fidelizacion", "carta", "gasto", "costos", "metricas"].forEach(s => { const el = $(`#contasub-${s}`); if (el) el.style.display = s === b.dataset.contasub ? "" : "none"; });
+      ["inicio", "balance", "pedido", "fidelizacion", "carta", "gasto", "costos", "metricas"].forEach(s => { const el = $(`#contasub-${s}`); if (el) el.style.display = s === b.dataset.contasub ? "" : "none"; });
       // Siempre entra al hub de "Carta", nunca dejado a mitad de una
       // sección de la visita anterior -- más predecible.
       if (b.dataset.contasub === "carta") mostrarCartaSeccion(null);
@@ -2583,7 +2575,7 @@ async function cargarContabilidadNegocio(negocioId) {
 
   const hace90Dias = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
   const [{ data: negocio }, { data: catsG }, { data: gastos }, { data: catsI }, { data: ingresos }, { data: cartaProd }, { data: cartaPed }, { data: modGrupos }, { data: modOpciones }, { data: modProdGrupos }, { data: mesas }, { data: comentarios }, { data: insumos }, { data: recetaItems }, { data: visitas }, { data: recetasPrimarias }, { data: recetasPrimariasInsumos }] = await Promise.all([
-    supabase.from("aliados").select("imagen_url, instagram, carta_color, carta_portada_url, carta_sellos_activo, carta_sellos_meta, carta_sellos_premio_tipo, carta_sellos_premio_desc, tienda_llave_pago, carta_color_tarjeta, carta_color_borde, carta_color_pedido, carta_categorias_orden, carta_aviso_activo, carta_avisos, carta_aviso_color, carta_tipo_negocio, carta_precio_desde, carta_costo_operativo_pct, carta_margen_objetivo_pct, carta_bienvenida_mensaje").eq("id", negocioId).maybeSingle(),
+    supabase.from("aliados").select("imagen_url, instagram, carta_color, carta_portada_url, carta_sellos_activo, carta_sellos_meta, carta_sellos_premio_tipo, carta_sellos_premio_desc, tienda_llave_pago, tienda_llave_qr_url, carta_domicilio_activo, carta_domicilio_valor, carta_domicilio_minimo, carta_domicilio_tiempo, carta_color_tarjeta, carta_color_borde, carta_color_pedido, carta_categorias_orden, carta_aviso_activo, carta_avisos, carta_aviso_color, carta_tipo_negocio, carta_precio_desde, carta_costo_operativo_pct, carta_margen_objetivo_pct, carta_bienvenida_mensaje").eq("id", negocioId).maybeSingle(),
     supabase.from("negocio_categorias_gasto").select("*").eq("negocio_id", negocioId).order("nombre"),
     supabase.from("negocio_gastos").select("*, negocio_categorias_gasto(nombre)").eq("negocio_id", negocioId).order("fecha", { ascending: false }),
     supabase.from("negocio_categorias_ingreso").select("*").eq("negocio_id", negocioId).order("nombre"),
@@ -2625,12 +2617,12 @@ async function cargarContabilidadNegocio(negocioId) {
   // típicas para que no arranque vacío -- solo pasa una vez, porque en la
   // siguiente carga ya no estarán vacías.
   if (!_contaCategoriasGasto.length) {
-    const defaults = ["Inventario", "Nómina", "Arriendo", "Servicios públicos", "Transporte", "Publicidad", "Mantenimiento", "Otros"].map(nombre => ({ negocio_id: negocioId, nombre }));
+    const defaults = tipoNegocio(_contaNegocio.carta_tipo_negocio).gastos.map(({ nombre }) => ({ negocio_id: negocioId, nombre }));
     const { data: creadas } = await supabase.from("negocio_categorias_gasto").insert(defaults).select();
     _contaCategoriasGasto = creadas || [];
   }
   if (!_contaCategoriasIngreso.length) {
-    const defaults = ["Ventas", "Servicios", "Otros"].map(nombre => ({ negocio_id: negocioId, nombre }));
+    const defaults = tipoNegocio(_contaNegocio.carta_tipo_negocio).ingresos.map(nombre => ({ negocio_id: negocioId, nombre }));
     const { data: creadas } = await supabase.from("negocio_categorias_ingreso").insert(defaults).select();
     _contaCategoriasIngreso = creadas || [];
   }
@@ -2732,6 +2724,7 @@ async function cargarContabilidadNegocio(negocioId) {
   const btnPersonalizar = $("#conta-carta-personalizar-guardar"); if (btnPersonalizar) btnPersonalizar.onclick = () => guardarPersonalizacionCarta(btnPersonalizar);
   const btnPromosGuardar = $("#conta-carta-promos-guardar"); if (btnPromosGuardar) btnPromosGuardar.onclick = () => guardarPersonalizacionCarta(btnPromosGuardar);
   const btnFidelizacionGuardar = $("#conta-fidelizacion-guardar"); if (btnFidelizacionGuardar) btnFidelizacionGuardar.onclick = () => guardarPersonalizacionCarta(btnFidelizacionGuardar);
+  $$("[data-carta-guardar]").forEach(b => { b.onclick = () => guardarPersonalizacionCarta(b); });
   wireCartaHub();
   const inputLogo = $("#conta-carta-logo");
   if (inputLogo) inputLogo.onchange = async (e) => {
@@ -2827,8 +2820,21 @@ async function cargarContabilidadNegocio(negocioId) {
 
   if (!_contaNegocio.carta_tipo_negocio && !_tipoNegocioModalMostrado) {
     _tipoNegocioModalMostrado = true;
+    // En ContaClub, una cuenta sin nada armado pasa por el asistente.
+    if (document.getElementById("contaclub-root") && !_contaCartaProductos.length) { location.replace("empezar.html"); return; }
     abrirSelectorTipoNegocio();
   }
+  avisarDatosConta();
+}
+
+// Le pasa los datos ya cargados a quien quiera dibujar algo con ellos (la
+// pestaña Inicio de ContaClub, panel.js) sin volver a consultarlos.
+function avisarDatosConta() {
+  document.dispatchEvent(new CustomEvent("conta:datos", { detail: {
+    negocioId: _contaNegocioId, negocio: _contaNegocio, productos: _contaCartaProductos, pedidos: _contaCartaPedidos,
+    ingresos: _contaIngresos, gastos: _contaGastos, mesas: _contaMesas, visitas: _contaVisitas,
+    nivel: _contaClubNivel, implPagada: _contaClubImplPagada,
+  } }));
 }
 
 // Debajo de "Productos de mi carta", un recordatorio chiquito con las
@@ -2840,7 +2846,7 @@ function mostrarSugerenciaCategorias() {
   const cfg = TIPOS_NEGOCIO_CARTA[_contaNegocio.carta_tipo_negocio];
   if (cfg && cfg.categorias.length) {
     el.hidden = false;
-    el.textContent = `💡 Para un negocio tipo ${cfg.nombre.toLowerCase()}, te recomendamos usar categorías como: ${cfg.categorias.join(", ")}.`;
+    el.textContent = `Categorías que suelen funcionar en tu tipo de negocio: ${cfg.categorias.join(", ")}.`;
   } else {
     el.hidden = true;
   }
@@ -2870,36 +2876,69 @@ function ajustarTamanoStat(el) {
 // cierre del día o contaEnRango excluye el último día del periodo entero.
 function calcularCostoVentasPeriodo(desde, hasta) {
   const pct = Number(_contaNegocio.carta_costo_operativo_pct) || 0;
-  const hastaConHora = `${hasta}T23:59:59`;
   return _contaCartaPedidos
-    .filter(p => p.estado !== "cancelado" && contaEnRango(p.created_at, desde, hastaConHora))
+    .filter(p => p.estado !== "cancelado" && contaEnRango(contaFechaISO(new Date(p.created_at)), desde, hasta))
     .reduce((total, p) => {
       const items = Array.isArray(p.items) ? p.items : [];
       return total + items.reduce((s, it) => s + (Number(it.cantidad) || 0) * costoInsumosProducto(it.producto_id) * (1 + pct / 100), 0);
     }, 0);
 }
 
-// Desglose "Ingresos -> Costo de ventas -> Utilidad bruta -> Gastos ->
-// Utilidad neta", para que se entienda de dónde sale la utilidad neta (el
-// stat de arriba) en vez de solo ver el número final. El último renglón
-// (utilidad neta) es el mismo valor que #conta-stat-balance -- misma
-// cuenta, dos lugares.
-function renderDesgloseUtilidad(ingresos, costoVentas, gastos) {
+// De lo que vendiste a lo que te quedó, con el orden propio de cada tipo de
+// negocio: primero se resta lo que cuesta vender (insumos, mercancía o
+// comisiones, según el tipo) y después los gastos fijos. El último renglón es
+// el mismo valor que #conta-stat-balance: misma cuenta, dos lugares.
+function renderDesgloseUtilidad(ingresos, costoVentas, gastosPeriodo) {
   const cont = $("#conta-utilidad-desglose");
   if (!cont) return;
-  const utilidadBruta = ingresos - costoVentas;
-  const utilidadNeta = utilidadBruta - gastos;
+  const suma = (lista) => lista.reduce((s, g) => s + Number(g.monto || 0), 0);
+  const directos = suma(gastosPeriodo.filter(g => esCostoDirecto(g.negocio_categorias_gasto?.nombre)));
+  const fijos = suma(gastosPeriodo) - directos;
+  const utilidadBruta = ingresos - costoVentas - directos;
+  const utilidadNeta = utilidadBruta - fijos;
+  const de = (v) => ingresos > 0 ? Math.max(0, Math.min(100, v / ingresos * 100)) : 0;
   const fila = (label, valor, o = {}) => `
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:${o.grande ? "16px 0 4px" : "10px 0"};${o.borde ? "border-top:1.5px solid var(--linea-fuerte);margin-top:4px" : ""}">
-      <span style="font-size:${o.grande ? "14.5px" : "13px"};font-weight:${o.grande ? 700 : 600};color:${o.muted ? "var(--tinta-60)" : "var(--tinta)"}">${esc(label)}</span>
-      <span style="font-family:var(--cuerpo);font-variant-numeric:tabular-nums;letter-spacing:-.01em;font-size:${o.grande ? "26px" : "16px"};font-weight:400;color:${o.color || "var(--tinta)"};white-space:nowrap">${o.signo || ""}${COP(Math.abs(valor))}</span>
+    <div class="desglose${o.total ? " desglose--total" : ""}">
+      <span>${esc(label)}</span>
+      <span class="desglose__n" style="color:${o.color || "inherit"}">${o.signo || (valor < 0 ? "− " : "")}${COP(Math.abs(valor))}</span>
+      ${o.barra == null ? "" : `<i class="desglose__barra"><b style="width:${o.barra}%;background:${o.tono}"></b></i>`}
     </div>`;
   cont.innerHTML =
-    fila("Ingresos", ingresos) +
-    fila("Costo de ventas (tus recetas)", costoVentas, { signo: "− ", muted: true, color: "#c0392b" }) +
-    fila("Utilidad bruta", utilidadBruta, { borde: true }) +
-    fila("Gastos operativos", gastos, { signo: "− ", muted: true, color: "#c0392b" }) +
-    fila("Utilidad neta", utilidadNeta, { borde: true, grande: true, color: utilidadNeta >= 0 ? "var(--verde)" : "#c0392b" });
+    fila("Ventas", ingresos, { barra: ingresos > 0 ? 100 : 0, tono: "var(--verde)" }) +
+    (costoVentas ? fila(esServicioOComercio() ? "Costo de lo que vendiste" : "Costo según tus recetas", costoVentas, { signo: "− ", barra: de(costoVentas), tono: "#D97757" }) : "") +
+    fila(vozNegocio().directo, directos, { signo: "− ", barra: de(directos), tono: "#D97757" }) +
+    fila("Ganancia antes de gastos fijos", utilidadBruta, { total: true }) +
+    fila("Gastos fijos y otros", fijos, { signo: "− ", barra: de(fijos), tono: "#EAB749" }) +
+    fila("Lo que te quedó", utilidadNeta, { total: true, color: utilidadNeta >= 0 ? "var(--verde)" : "#c0392b" }) +
+    (costoVentas && directos ? `<p class="desglose__nota">Ojo: estás restando el costo de cada venta y también las compras de ${esc(vozNegocio().directo.toLowerCase())}. Si son las mismas cosas, se están contando dos veces.</p>` : "");
+  // Lo que conviene mirar en este tipo de negocio.
+  const claves = $("#conta-claves");
+  if (claves) claves.innerHTML = clavesDelNegocio(ingresos, costoVentas + directos).map(k => `
+    <div class="clave"><span>${esc(k.t)}</span><strong>${esc(k.v)}</strong><small>${esc(k.d)}</small></div>`).join("");
+}
+function clavesDelNegocio(ingresos, directo) {
+  const { desde, hasta } = calcularRangoConta();
+  const ventas = _contaIngresos.filter(i => contaEnRango(i.fecha, desde, hasta) && Array.isArray(i.items) && i.items.length);
+  const total = ventas.reduce((s, i) => s + Number(i.monto || 0), 0);
+  const unidades = ventas.reduce((s, i) => s + i.items.reduce((x, it) => x + (Number(it.cantidad) || 0), 0), 0);
+  const conteo = new Map();
+  ventas.forEach(i => i.items.forEach(it => conteo.set(it.nombre, (conteo.get(it.nombre) || 0) + (Number(it.cantidad) || 0))));
+  const top = [...conteo.entries()].sort((a, b) => b[1] - a[1])[0];
+  const { familia, voz } = tipoNegocio(_contaNegocio?.carta_tipo_negocio);
+  const promedio = ventas.length ? COP(Math.round(total / ventas.length)) : "—";
+  const peso = { t: `${voz.directo} sobre ventas`, v: ingresos > 0 && directo > 0 ? `${Math.round(directo / ingresos * 100)}%` : "—", d: "De cada $100 que vendes, esto se va en lo que cuesta vender" };
+  if (familia === "servicio") return [
+    { t: "Servicios atendidos", v: unidades ? String(unidades) : "—", d: "En este periodo" },
+    { t: "Promedio por cliente", v: promedio, d: "Lo que paga cada persona" }, peso];
+  if (familia === "comercio") {
+    const porAcabarse = _contaCartaProductos.filter(p => p.stock_activo && (p.stock_cantidad ?? 0) <= 3).length;
+    return [
+      { t: "Promedio por compra", v: promedio, d: ventas.length ? `${(unidades / ventas.length).toLocaleString("es-CO", { maximumFractionDigits: 1 })} productos por compra` : "Aún sin ventas" },
+      { t: "Por agotarse", v: String(porAcabarse), d: "Productos con 3 unidades o menos" }, peso];
+  }
+  return [
+    { t: "Promedio por pedido", v: promedio, d: ventas.length ? `${ventas.length} pedido${ventas.length === 1 ? "" : "s"} en este periodo` : "Aún sin pedidos" },
+    { t: "Lo que más sale", v: top ? top[0] : "—", d: top ? `${top[1]} vendidos` : "Aún sin pedidos" }, peso];
 }
 function renderGaugeMargen(margenPct) {
   const cont = $("#conta-margen-gauge");
@@ -2932,7 +2971,7 @@ function renderContabilidadNegocioUI() {
   const elBal = $("#conta-stat-balance"); if (elBal) elBal.textContent = COP(balance);
   const elRent = $("#conta-stat-rentabilidad"); if (elRent) elRent.textContent = rentabilidad.toFixed(1) + "%";
   [elIng, elGas, elBal, elRent].forEach(ajustarTamanoStat);
-  renderDesgloseUtilidad(totalIngresos, costoVentas, totalGastos);
+  renderDesgloseUtilidad(totalIngresos, costoVentas, gastosPeriodo);
   renderGaugeMargen(rentabilidad);
 
   const chartWrap = $("#conta-chart-wrap");
@@ -3065,12 +3104,12 @@ function siguienteFechaGasto(fechaISO, frecuencia) {
   if (frecuencia === "semanal") d.setDate(d.getDate() + 7);
   else if (frecuencia === "anual") d.setFullYear(d.getFullYear() + 1);
   else d.setMonth(d.getMonth() + 1); // mensual (por defecto)
-  return d.toISOString().slice(0, 10);
+  return contaFechaISO(d);
 }
 async function renovarGastosRecurrentes() {
   const originales = _contaGastos.filter(g => g.recurrente && !g.gasto_origen_id);
   if (!originales.length) return;
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = contaFechaISO(new Date());
   const nuevas = [];
   originales.forEach(original => {
     const familia = [original, ..._contaGastos.filter(g => g.gasto_origen_id === original.id)];
@@ -3135,7 +3174,7 @@ function abrirFormGastoNegocio(g = {}) {
     <div class="cfg-campo"><label class="cfg-label">Proveedor / Descripción</label><input class="cfg-input" id="cg-proveedor" type="text" value="${esc(g.proveedor || "")}" placeholder="Ej: Arriendo local, insumos..."></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="cfg-campo"><label class="cfg-label">Monto (COP)</label><input class="cfg-input" id="cg-monto" type="text" inputmode="numeric" value="${g.monto ? Number(g.monto).toLocaleString("es-CO") : ""}" placeholder="Ej: 62.000"></div>
-      <div class="cfg-campo"><label class="cfg-label">Fecha</label><input class="cfg-input" id="cg-fecha" type="date" value="${g.fecha || new Date().toISOString().slice(0, 10)}"></div>
+      <div class="cfg-campo"><label class="cfg-label">Fecha</label><input class="cfg-input" id="cg-fecha" type="date" value="${g.fecha || contaFechaISO(new Date())}"></div>
     </div>
     <div class="cfg-campo"><label class="cfg-label">Método de pago</label>
       <select class="cfg-input" id="cg-metodo">
@@ -3245,7 +3284,7 @@ function abrirConstructorPedido() {
     <div class="cfg-campo" id="cp-mesa-campo">
       <label class="cfg-label">¿Es para una mesa? <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label>
       <select class="cfg-input" id="cp-mesa">
-        <option value="">No -- venta de mostrador</option>
+        <option value="">No, venta de mostrador</option>
         ${_contaMesas.map(m => `<option value="${m.id}">${esc(m.nombre)}</option>`).join("")}
       </select>
       <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Si alguien de esa mesa ya pidió por el QR, este pedido se junta con el de ella y entre los dos arman la cuenta completa de la mesa.</span>
@@ -3530,7 +3569,7 @@ function abrirConstructorPedido() {
     await supabase.from("negocio_ingresos").insert({
       negocio_id: _contaNegocioId, origen: "manual", pedido_id: pedido.id,
       descripcion: items.map(it => `${it.cantidad}× ${it.nombre}`).join(", "),
-      items, monto: total, fecha: ahora.slice(0, 10),
+      items, monto: total, fecha: contaFechaISO(new Date()),
     });
     // Una venta manual de mostrador nunca pasa por el trigger de stock de
     // los pedidos por QR, así que acá hay que descontarlo a mano -- si no,
@@ -3656,7 +3695,7 @@ function abrirFormIngresoNegocio(i = {}) {
     <div class="cfg-campo"><label class="cfg-label">Descripción</label><input class="cfg-input" id="ci-desc" type="text" value="${esc(i.descripcion || "")}" placeholder="Ej: Venta de mostrador"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div class="cfg-campo"><label class="cfg-label">Monto (COP)</label><input class="cfg-input" id="ci-monto" type="text" inputmode="numeric" value="${i.monto ? Number(i.monto).toLocaleString("es-CO") : ""}" placeholder="Ej: 62.000"></div>
-      <div class="cfg-campo"><label class="cfg-label">Fecha</label><input class="cfg-input" id="ci-fecha" type="date" value="${i.fecha || new Date().toISOString().slice(0, 10)}"></div>
+      <div class="cfg-campo"><label class="cfg-label">Fecha</label><input class="cfg-input" id="ci-fecha" type="date" value="${i.fecha || contaFechaISO(new Date())}"></div>
     </div>
     <div class="cfg-campo"><label class="cfg-label">Nota (opcional)</label><textarea class="cfg-input" id="ci-nota" rows="2">${esc(i.nota || "")}</textarea></div>
     <button class="btn btn--primario" id="ci-save" data-id="${i.id || ""}" style="margin-top:8px">${i.id ? "Guardar cambios" : "Agregar ingreso"}</button>
@@ -4039,7 +4078,7 @@ async function guardarMargenObjetivoPct() {
 function cargarInsumos() {
   const list = $("#costos-insumos-list");
   if (!list) return;
-  if (!_contaInsumos.length) { list.innerHTML = `<p style="padding:8px 0">Aún no tienes insumos. Agrega harina, queso, vasos... lo que uses para preparar tus productos.</p>`; return; }
+  if (!_contaInsumos.length) { list.innerHTML = `<p style="padding:8px 0">${esServicioOComercio() ? "Aún no has agregado nada. Pon lo que compras y cuánto te cuesta." : "Aún no tienes insumos. Agrega harina, queso, vasos... lo que uses para preparar tus productos."}</p>`; return; }
   const termino = _contaInsumosBusqueda.trim().toLowerCase();
   const insumosFiltrados = termino ? _contaInsumos.filter(i => i.nombre.toLowerCase().includes(termino)) : _contaInsumos;
   if (!insumosFiltrados.length) { list.innerHTML = `<p style="padding:8px 0">Ningún insumo coincide con "${esc(_contaInsumosBusqueda.trim())}".</p>`; return; }
@@ -4161,8 +4200,8 @@ function cargarCostosProductos() {
         <div style="font-size:12px;color:#777">Precio ${COP(precio)}${tieneReceta ? ` · Costo ${COP(costoTotal)}` : ""}</div>
         ${precioSugerido != null ? `<div style="font-size:12px;color:var(--verde);font-weight:600">Precio sugerido para ${(margenObjetivo * 100).toFixed(0)}% de margen: ${COP(precioSugerido)}</div>` : ""}
       </div>
-      <span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:${colorMargen}22;color:${colorMargen};white-space:nowrap">${margenPct != null ? `${margenPct.toFixed(0)}% margen` : "Sin receta"}</span>
-      <button data-ed-receta="${p.id}" class="btn" style="padding:7px 12px;font-size:12px">${tieneReceta ? "Editar receta final" : "Armar receta final"}</button>
+      <span style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:${colorMargen}22;color:${colorMargen};white-space:nowrap">${margenPct != null ? `${margenPct.toFixed(0)}% margen` : esServicioOComercio() ? "Sin costo" : "Sin receta"}</span>
+      <button data-ed-receta="${p.id}" class="btn" style="padding:7px 12px;font-size:12px">${tieneReceta ? "Editar" : "Armar"} ${nombreReceta()}</button>
     </div>`;
   }).join("");
   list.querySelectorAll("[data-ed-receta]").forEach(btn => btn.addEventListener("click", () => {
@@ -4174,12 +4213,12 @@ function cargarCostosProductos() {
 function abrirFormReceta(p) {
   if (!_contaInsumos.length) { toast("Primero agrega al menos un insumo"); return; }
   const itemsActuales = _contaRecetaItems.filter(r => r.producto_id === p.id);
-  abrirModalTienda(`Receta final de "${p.nombre}"`, `
-    <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">¿Qué insumos (o recetas primarias) usa este producto y cuánto de cada uno?</p>
+  abrirModalTienda(`${esServicioOComercio() ? "Costo" : "Receta final"} de "${p.nombre}"`, `
+    <p style="font-size:12.5px;color:var(--tinta-60);margin-bottom:14px">${esServicioOComercio() ? "¿Qué compraste para venderlo o qué gastas al hacerlo, y cuánto?" : "¿Qué insumos (o recetas primarias) usa este producto y cuánto de cada uno?"}</p>
     <div id="receta-filas">${itemsActuales.length ? itemsActuales.map(r => filaRecetaInsumoHtml(r, true)).join("") : filaRecetaInsumoHtml({}, true)}</div>
     <button type="button" class="btn" id="receta-add" style="margin-bottom:14px">+ Agregar</button>
     <div id="receta-costo-preview" style="font-size:13px;font-weight:600;color:var(--tinta);margin-bottom:14px"></div>
-    <button class="btn btn--primario" id="receta-save" data-id="${p.id}">Guardar receta final</button>
+    <button class="btn btn--primario" id="receta-save" data-id="${p.id}">Guardar ${nombreReceta()}</button>
   `);
   const editor = configurarEditorReceta({ contenedorId: "receta-filas", addId: "receta-add", previewId: "receta-costo-preview", obtenerPrecio: () => Number(p.precio) || 0, incluirPrimarias: true });
   $("#receta-save")?.addEventListener("click", async () => {
@@ -4191,10 +4230,10 @@ function abrirFormReceta(p) {
       const { error } = await supabase.from("negocio_carta_producto_insumos").insert(
         filas.map(f => ({ negocio_id: _contaNegocioId, producto_id: p.id, insumo_id: f.insumo_id, receta_primaria_id: f.receta_primaria_id, cantidad_usada: f.cantidad_usada }))
       );
-      if (error) { toast("Error: " + error.message); btn.disabled = false; btn.textContent = "Guardar receta final"; return; }
+      if (error) { toast("Error: " + error.message); btn.disabled = false; btn.textContent = `Guardar ${nombreReceta()}`; return; }
     }
     cerrarModalTienda();
-    toast("Receta final guardada ✓");
+    toast(esServicioOComercio() ? "Costo guardado ✓" : "Receta final guardada ✓");
     cargarContabilidadNegocio(_contaNegocioId);
   });
 }
@@ -4714,7 +4753,7 @@ async function cargarCartaPedidos() {
   // reinicia la vista cada día sin cambiar nada del historial (Balance/
   // Métricas siguen viendo todos los pedidos, nunca se borra nada).
   const hoy = contaFechaISO(new Date());
-  const pedidos = _contaCartaPedidos.filter(p => p.estado !== "cancelado" && !(p.estado === "entregado" && p.pagado) && p.created_at?.slice(0, 10) === hoy);
+  const pedidos = _contaCartaPedidos.filter(p => p.estado !== "cancelado" && !(p.estado === "entregado" && p.pagado) && p.created_at && contaFechaISO(new Date(p.created_at)) === hoy);
   if (!pedidos.length) { list.innerHTML = `<p style="padding:8px 0">No tienes pedidos activos de hoy.</p>`; return; }
 
   const sueltos = pedidos.filter(p => !p.mesa_sesion_id);
@@ -4774,7 +4813,7 @@ async function cargarCartaPedidos() {
     await supabase.from("negocio_ingresos").insert({
       negocio_id: _contaNegocioId, origen: "carta", pedido_id: id,
       descripcion: `Pedido carta · ${ped.cliente_nombre}`,
-      items: ped.items, monto: ped.monto_total, fecha: new Date().toISOString().slice(0, 10),
+      items: ped.items, monto: ped.monto_total, fecha: contaFechaISO(new Date()),
     });
     toast("Pedido marcado como pagado ✓");
     cargarContabilidadNegocio(_contaNegocioId);
@@ -4797,7 +4836,7 @@ async function cargarCartaPedidos() {
     await supabase.from("negocio_ingresos").insert({
       negocio_id: _contaNegocioId, origen: "carta",
       descripcion: `Mesa ${peds[0].mesa_nombre || ""} · ${peds.length} pedido(s)`,
-      items: itemsCombinados, monto: totalCombinado, fecha: new Date().toISOString().slice(0, 10),
+      items: itemsCombinados, monto: totalCombinado, fecha: contaFechaISO(new Date()),
     });
     // Solo se cierra la sesión si ya no queda ningún pedido de esa mesa sin
     // pagar -- si alguien todavía no ha pagado lo suyo, la mesa sigue abierta.
