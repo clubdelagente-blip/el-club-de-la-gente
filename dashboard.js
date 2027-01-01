@@ -2859,6 +2859,7 @@ async function cargarContabilidadNegocio(negocioId) {
 // Le pasa los datos ya cargados a quien quiera dibujar algo con ellos (la
 // pestaña Inicio de ContaClub, panel.js) sin volver a consultarlos.
 function avisarDatosConta() {
+  window.ccRefrescarPedido?.(datosTomarPedido());
   document.dispatchEvent(new CustomEvent("conta:datos", { detail: {
     negocioId: _contaNegocioId, negocio: _contaNegocio, productos: _contaCartaProductos, pedidos: _contaCartaPedidos,
     ingresos: _contaIngresos, gastos: _contaGastos, mesas: _contaMesas, visitas: _contaVisitas,
@@ -3288,6 +3289,89 @@ function gruposDeProducto(productoId) {
   }));
 }
 
+// Guarda un pedido que digita el propio negocio. Con metodo queda pagado y
+// entra a las cuentas de una vez; sin metodo queda por cobrar en "Pedidos".
+// Con mesa se une a la sesión abierta de esa mesa, la misma que usa el QR.
+async function guardarPedidoManual({ items, nota = null, whatsapp = null, cliente = null, metodo = null, mesa = null }) {
+  const total = items.reduce((s, it) => s + it.precio * it.cantidad, 0);
+  // Si el cliente da su WhatsApp (ya registrado antes con el QR de
+  // Cliente.html, o uno nuevo), esta venta también cuenta para su tarjeta
+  // de sellos -- sellos_carta_estado cuenta pedidos por (negocio_id,
+  // cliente_whatsapp), sin importar si vinieron de la carta o de acá.
+  let clienteNombre = cliente || (mesa ? mesa.nombre : "Mostrador");
+  if (whatsapp && !cliente) {
+    const { data } = await supabase.from("negocio_carta_clientes").select("nombre").eq("negocio_id", _contaNegocioId).eq("whatsapp", whatsapp).maybeSingle();
+    if (data?.nombre) clienteNombre = data.nombre;
+  }
+  // Se mira cuánto hay justo antes de guardar: otra persona pudo vender lo último.
+  const cuantos = new Map();
+  items.forEach(it => cuantos.set(it.producto_id, (cuantos.get(it.producto_id) || 0) + it.cantidad));
+  const conStock = _contaCartaProductos.filter(p => p.stock_activo && cuantos.has(p.id)).map(p => p.id);
+  let quedan = [];
+  if (conStock.length) {
+    const { data, error } = await supabase.from("negocio_carta_productos").select("id, nombre, stock_cantidad").in("id", conStock);
+    if (error) throw error;
+    quedan = data || [];
+    const falta = quedan.find(p => (p.stock_cantidad ?? 0) < cuantos.get(p.id));
+    if (falta) throw new Error(`Solo quedan ${falta.stock_cantidad ?? 0} de ${falta.nombre}`);
+  }
+  let sesion = null;
+  if (mesa) {
+    const { data, error } = await supabase.rpc("abrir_o_unir_sesion_mesa", { p_mesa_id: mesa.id });
+    if (error || !data) throw new Error("No pudimos abrir la mesa. Intenta de nuevo.");
+    sesion = data;
+  }
+  const { data: pedido, error } = await supabase.from("negocio_carta_pedidos").insert({
+    negocio_id: _contaNegocioId, cliente_nombre: clienteNombre, cliente_whatsapp: whatsapp, nota, items, monto_total: total,
+    estado: "pendiente", origen: "manual",
+    ...(metodo ? { pagado: true, pagado_at: new Date().toISOString(), metodo_pago: metodo } : {}),
+    ...(mesa ? { mesa_id: mesa.id, mesa_sesion_id: sesion, mesa_nombre: mesa.nombre } : {}),
+  }).select().single();
+  if (error) throw error;
+  if (metodo) await supabase.from("negocio_ingresos").insert({
+    negocio_id: _contaNegocioId, origen: "manual", pedido_id: pedido.id,
+    descripcion: items.map(it => `${it.cantidad}× ${it.nombre}`).join(", "),
+    items, monto: total, fecha: contaFechaISO(new Date()),
+  });
+  // Se fija lo que queda (no se resta), así da igual si la base ya lo descontó.
+  for (const p of quedan) await supabase.from("negocio_carta_productos").update({ stock_cantidad: p.stock_cantidad - cuantos.get(p.id) }).eq("id", p.id);
+  return { total };
+}
+// Al cancelar un pedido digitado acá vuelven las unidades que se descontaron.
+async function devolverStockManual(ped) {
+  if (ped?.origen !== "manual" || !Array.isArray(ped.items)) return async () => {};
+  const cuantos = new Map();
+  ped.items.forEach(it => cuantos.set(it.producto_id, (cuantos.get(it.producto_id) || 0) + Number(it.cantidad || 0)));
+  const ids = _contaCartaProductos.filter(p => p.stock_activo && cuantos.has(p.id)).map(p => p.id);
+  if (!ids.length) return async () => {};
+  const { data } = await supabase.from("negocio_carta_productos").select("id, stock_cantidad").in("id", ids);
+  return async () => { for (const p of data || []) await supabase.from("negocio_carta_productos").update({ stock_cantidad: (p.stock_cantidad ?? 0) + cuantos.get(p.id) }).eq("id", p.id); };
+}
+// La carta en la forma que pide la pantalla de ContaClub (tomar-pedido.js).
+function datosTomarPedido() {
+  const hoy = contaFechaISO(new Date());
+  return {
+    negocioId: _contaNegocioId, tipo: _contaNegocio?.carta_tipo_negocio,
+    productos: _contaCartaProductos.filter(p => p.disponible !== false).map(p => ({ id: p.id, nombre: p.nombre, precio: Number(p.precio) || 0, categoria: p.categoria, foto: p.imagen_url, quedan: p.stock_activo ? Math.max(0, p.stock_cantidad ?? 0) : null })),
+    grupos: _contaModGrupos.map(g => ({ id: g.id, nombre: (g.pregunta || "").trim() || g.nombre, unica: g.tipo === "unica",
+      productos: _contaModProdGrupos.filter(x => x.grupo_id === g.id).map(x => x.producto_id),
+      opciones: _contaModOpciones.filter(o => o.grupo_id === g.id).map(o => ({ id: o.id, nombre: o.nombre, precio: Number(o.precio_adicional) || 0 })) })),
+    mesas: _contaMesas.map(m => ({ id: m.id, nombre: m.nombre })),
+    debe: (mesa) => _contaCartaPedidos.filter(p => p.mesa_id === mesa.id && !p.pagado && p.estado !== "cancelado" && p.created_at && contaFechaISO(new Date(p.created_at)) === hoy).reduce((s, p) => s + Number(p.monto_total || 0), 0),
+    enviar: async (x) => {
+      const r = await guardarPedidoManual({
+        items: x.items.map(it => {
+          const modificadores = it.opciones.map(id => { const o = _contaModOpciones.find(y => y.id === id), g = _contaModGrupos.find(y => y.id === o?.grupo_id); return o && { grupo: g?.nombre, opcion: o.nombre, precio_adicional: Number(o.precio_adicional) || 0 }; }).filter(Boolean);
+          return { producto_id: it.id, nombre: it.nombre, precio: it.precio, cantidad: it.cantidad, ...(modificadores.length ? { modificadores } : {}) };
+        }),
+        nota: x.nota, whatsapp: x.whatsapp, cliente: x.cliente, metodo: x.metodo, mesa: x.mesa,
+      });
+      cargarContabilidadNegocio(_contaNegocioId);
+      return r;
+    },
+  };
+}
+
 // Constructor de venta manual ("Nuevo pedido") -- usa el catálogo de la
 // Carta (_contaCartaProductos) para que nunca haya precios distintos entre
 // lo que se vende por QR y lo que se vende desde el mostrador.
@@ -3306,6 +3390,8 @@ function gruposDeProducto(productoId) {
 // cliente.
 function abrirConstructorPedido() {
   if (!_contaCartaProductos.length) { toast("Agrega productos a tu carta antes de crear un pedido"); return; }
+  // ContaClub tiene su propia pantalla (tomar-pedido.js); guarda igual que esta.
+  if (window.ccTomarPedido) { window.ccTomarPedido(datosTomarPedido()); return; }
   const carritoPos = []; // { id, producto_id, nombre, precioUnit, cantidad, modificadores }
   let metodoPagoPos = "efectivo"; // arranca en efectivo -- el caso más común de mostrador, para no sumar un click extra al 90% de las ventas
 
@@ -3574,44 +3660,16 @@ function abrirConstructorPedido() {
     const btn = $("#cp-pos-cobrar");
     if (!carritoPos.length) return;
     btn.disabled = true; btn.textContent = "Guardando…";
-    const items = carritoPos.map(it => ({
-      producto_id: it.producto_id, nombre: it.nombre, precio: it.precioUnit, cantidad: it.cantidad,
-      ...(it.modificadores.length ? { modificadores: it.modificadores } : {}),
-    }));
-    const total = items.reduce((s, it) => s + it.precio * it.cantidad, 0);
-    const nota = $("#cp-pos-nota")?.value.trim() || null;
-    // Si el cliente da su WhatsApp (ya registrado antes con el QR de
-    // Cliente.html, o uno nuevo), esta venta también cuenta para su tarjeta
-    // de sellos -- sellos_carta_estado cuenta pedidos por (negocio_id,
-    // cliente_whatsapp), sin importar si vinieron de la carta o de acá.
-    const wa = $("#cp-pos-whatsapp")?.value.trim().replace(/\D/g, "") || null;
-    let clienteNombre = "Mostrador";
-    if (wa) {
-      const { data: cliente } = await supabase.from("negocio_carta_clientes").select("nombre").eq("negocio_id", _contaNegocioId).eq("whatsapp", wa).maybeSingle();
-      if (cliente?.nombre) clienteNombre = cliente.nombre;
-    }
-    const ahora = new Date().toISOString();
-    const { data: pedido, error } = await supabase.from("negocio_carta_pedidos").insert({
-      negocio_id: _contaNegocioId, cliente_nombre: clienteNombre, cliente_whatsapp: wa, nota, items, monto_total: total,
-      estado: "pendiente", origen: "manual", pagado: true, pagado_at: ahora, metodo_pago: metodoPagoPos,
-    }).select().single();
-    if (error) { toast("Error: " + error.message); btn.disabled = false; renderCart(); return; }
-    await supabase.from("negocio_ingresos").insert({
-      negocio_id: _contaNegocioId, origen: "manual", pedido_id: pedido.id,
-      descripcion: items.map(it => `${it.cantidad}× ${it.nombre}`).join(", "),
-      items, monto: total, fecha: contaFechaISO(new Date()),
-    });
-    // Una venta manual de mostrador nunca pasa por el trigger de stock de
-    // los pedidos por QR, así que acá hay que descontarlo a mano -- si no,
-    // el stock quedaría desactualizado para cualquier negocio que también
-    // venda de mostrador.
-    for (const it of items) {
-      const prod = _contaCartaProductos.find(p => p.id === it.producto_id);
-      if (prod?.stock_activo) {
-        const nuevoStock = Math.max((prod.stock_cantidad ?? 0) - it.cantidad, 0);
-        await supabase.from("negocio_carta_productos").update({ stock_cantidad: nuevoStock }).eq("id", prod.id);
-      }
-    }
+    try {
+      await guardarPedidoManual({
+        items: carritoPos.map(it => ({
+          producto_id: it.producto_id, nombre: it.nombre, precio: it.precioUnit, cantidad: it.cantidad,
+          ...(it.modificadores.length ? { modificadores: it.modificadores } : {}),
+        })),
+        nota: $("#cp-pos-nota")?.value.trim() || null, metodo: metodoPagoPos,
+        whatsapp: $("#cp-pos-whatsapp")?.value.trim().replace(/\D/g, "") || null,
+      });
+    } catch (e) { toast("Error: " + e.message); btn.disabled = false; renderCart(); return; }
     cerrarModalTienda();
     toast("Pedido registrado ✓");
     cargarContabilidadNegocio(_contaNegocioId);
@@ -4841,7 +4899,10 @@ async function cargarCartaPedidos() {
   }));
   list.querySelectorAll("[data-cancelar-ccped]").forEach(btn => btn.addEventListener("click", async () => {
     if (!confirm("¿Cancelar este pedido?")) return;
-    await supabase.from("negocio_carta_pedidos").update({ estado: "cancelado" }).eq("id", btn.dataset.cancelarCcped);
+    const devolver = await devolverStockManual(pedidos.find(x => x.id === btn.dataset.cancelarCcped));
+    const { error } = await supabase.from("negocio_carta_pedidos").update({ estado: "cancelado" }).eq("id", btn.dataset.cancelarCcped);
+    if (error) { toast("Error: " + error.message); return; }
+    await devolver();
     toast("Pedido cancelado");
     cargarContabilidadNegocio(_contaNegocioId);
   }));
