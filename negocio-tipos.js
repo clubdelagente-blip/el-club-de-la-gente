@@ -29,7 +29,7 @@ export const TIPOS_NEGOCIO = {
     categorias: ["Panes", "Pasteles", "Bebidas calientes", "Bebidas frías"],
     gastos: [d("Café e insumos"), d("Harinas y horneado"), d("Empaques"), g("Nómina"), g("Gas"), ...FIJOS], ingresos: ["Ventas en mostrador", "Encargos", "Domicilios", "Otros"] },
   heladeria: { familia: "comida", nombre: "Heladería o postres", estilo: "carrusel", color: "#9d174d", mesas: true,
-    categorias: ["Sabores", "Toppings", "Combos"],
+    categorias: ["Helados", "Malteadas", "Postres", "Bebidas"],
     gastos: [d("Helado e insumos"), d("Frutas y toppings"), d("Vasos y empaques"), g("Nómina"), ...FIJOS], ingresos: ["Ventas en mostrador", "Domicilios", "Eventos", "Otros"] },
   ropa: { familia: "comercio", nombre: "Ropa y accesorios", estilo: "vitrina", color: "#1d3557", mesas: false,
     categorias: ["Nuevo", "Mujer", "Hombre", "Accesorios"],
@@ -50,18 +50,20 @@ Object.values(TIPOS_NEGOCIO).forEach(t => { t.voz = FAMILIAS[t.familia]; });
 
 // Lo que el cliente elige o le suma a un producto. Es la misma herramienta para
 // todos; cambia el nombre y los ejemplos: "toppings" es de heladería.
-const x = (titulo, corto, ejemplos, grupo, pregunta, opcion) => ({ titulo, corto, ejemplos, grupo, pregunta, opcion });
+// "sugeridas" son las opciones que se ofrecen al crear el primer grupo; "unica", si
+// de ese grupo se escoge una sola.
+const x = (titulo, corto, ejemplos, grupo, pregunta, opcion, sugeridas = [], unica = false) => ({ titulo, corto, ejemplos, grupo, pregunta, opcion, sugeridas, unica });
 const EXTRAS = {
-  restaurante: x("Adiciones y términos", "adiciones", "el término de la carne, el acompañante o las adiciones", "Término de la carne", "¿En qué término la quieres?", "Tres cuartos"),
-  bar: x("Mezcladores y tamaños", "opciones", "el mezclador, el tamaño o las adiciones", "Mezclador", "¿Con qué lo quieres?", "Soda"),
-  cafeteria: x("Tamaños y adiciones", "adiciones", "el tamaño, la leche o las adiciones", "Tamaño", "¿De qué tamaño?", "Vaso grande"),
-  heladeria: x("Toppings y salsas", "toppings", "los toppings, las salsas o el tamaño", "Toppings", "¿Qué toppings quieres?", "Chispas de chocolate"),
-  barberia: x("Extras del servicio", "extras", "las cejas, el diseño o el lavado", "Extras", "¿Quieres agregar algo más?", "Cejas"),
-  estetica: x("Extras del servicio", "extras", "la decoración, la hidratación o el largo del cabello", "Extras", "¿Quieres agregar algo más?", "Hidratación"),
+  restaurante: x("Adiciones y términos", "adiciones", "el término de la carne, el acompañante o las adiciones", "Término de la carne", "¿En qué término la quieres?", "Tres cuartos", ["Medio", "Tres cuartos", "Bien asada"], true),
+  bar: x("Mezcladores y tamaños", "opciones", "el mezclador, el tamaño o las adiciones", "Mezclador", "¿Con qué lo quieres?", "Soda", ["Soda", "Agua tónica", "Jugo de naranja", "Solo con hielo"], true),
+  cafeteria: x("Tamaños y adiciones", "adiciones", "el tamaño, la leche o las adiciones", "Tamaño", "¿De qué tamaño?", "Vaso grande", ["Vaso pequeño", "Vaso mediano", "Vaso grande"], true),
+  heladeria: x("Toppings y salsas", "toppings", "los toppings, las salsas o el tamaño", "Toppings", "¿Qué toppings quieres?", "Chispas de chocolate", ["Chispas de chocolate", "Galleta triturada", "Fresas", "Arequipe", "Crema chantillí", "Maní"]),
+  barberia: x("Extras del servicio", "extras", "las cejas, el diseño o el lavado", "Extras", "¿Quieres agregar algo más?", "Cejas", ["Cejas", "Diseño", "Lavado", "Mascarilla"]),
+  estetica: x("Extras del servicio", "extras", "la decoración, la hidratación o el largo del cabello", "Extras", "¿Quieres agregar algo más?", "Hidratación", ["Hidratación", "Decoración de uñas", "Cabello largo"]),
   ropa: x("Extras", "extras", "el empaque de regalo o el estampado. Las tallas y los colores van en cada producto", "Empaque", "¿Es para regalo?", "Empaque de regalo"),
   tienda: x("Extras", "extras", "el empaque o la presentación", "Presentación", "¿Cuál presentación quieres?", "Paquete x 6"),
 };
-const EXTRAS_GENERAL = x("Opciones y adiciones", "opciones", "el tamaño, las salsas o las adiciones", "Tamaño", "¿De qué tamaño?", "Grande");
+const EXTRAS_GENERAL = x("Opciones y adiciones", "opciones", "el tamaño, las salsas o las adiciones", "Tamaño", "¿De qué tamaño?", "Grande", ["Pequeño", "Mediano", "Grande"], true);
 export const extrasDe = (clave) => EXTRAS[clave] || EXTRAS_GENERAL;
 
 // Sin tipo elegido: la organización que ya tenían todas las cuentas.

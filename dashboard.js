@@ -11,7 +11,7 @@ import { comprimirImagen } from './imagen.js';
 import { supabase } from './supabase.js';
 import { subirPrivado, abrirPrivados } from './privado.js?v=1';
 import { nombresMiembros } from './nombres.js';
-import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto, extrasDe } from './negocio-tipos.js?v=2';
+import { TIPOS_NEGOCIO, tipoNegocio, esCostoDirecto, extrasDe } from './negocio-tipos.js?v=3';
 import { variantesDe, editarVariantes, textoVariante, nombreVariante, acabadas } from './variantes.js?v=1';
 abrirPrivados(supabase);
 const SUPABASE_URL = "https://egwaedadpqfwnbfosiao.supabase.co";
@@ -2321,7 +2321,8 @@ function configurarRecuperacionPedidosCarta() {
 // Categorías distintas ya usadas en los productos de la carta (sin "Otros",
 // que siempre va al final sin excepción, no tiene sentido ordenarla a mano).
 function categoriasDisponiblesCarta() {
-  const set = new Set();
+  // Las que el negocio creó de primero también cuentan, aunque sigan vacías.
+  const set = new Set((Array.isArray(_contaNegocio.carta_categorias_orden) ? _contaNegocio.carta_categorias_orden : []).map(catOrdenNombre).filter(Boolean));
   _contaCartaProductos.forEach(p => { const c = (p.categoria || "").trim(); if (c) set.add(c); });
   return [...set];
 }
@@ -2864,7 +2865,7 @@ function avisarDatosConta() {
   window.ccRefrescarPedido?.(datosTomarPedido());
   document.dispatchEvent(new CustomEvent("conta:datos", { detail: {
     negocioId: _contaNegocioId, negocio: _contaNegocio, productos: _contaCartaProductos, pedidos: _contaCartaPedidos,
-    ingresos: _contaIngresos, gastos: _contaGastos, mesas: _contaMesas, visitas: _contaVisitas,
+    ingresos: _contaIngresos, gastos: _contaGastos, mesas: _contaMesas, visitas: _contaVisitas, grupos: _contaModGrupos,
     nivel: _contaClubNivel, implPagada: _contaClubImplPagada, pruebaHasta: _contaClubPrueba, insumos: _contaInsumos, recetas: _contaRecetaItems,
     recargar: () => cargarContabilidadNegocio(_contaNegocioId),
   } }));
@@ -3888,7 +3889,7 @@ function cargarModGrupos() {
       <summary style="cursor:pointer;padding:12px 0;list-style:none;display:flex;align-items:center;gap:10px">
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;font-size:14px">${esc(g.nombre)}</div>
-          <div style="font-size:12px;color:#777">${g.tipo === "unica" ? "Elige una · obligatorio" : "Las que quiera · opcional"} · ${opciones.length} opción${opciones.length === 1 ? "" : "es"}</div>
+          <div style="font-size:12px;color:#777">${g.tipo === "unica" ? "Elige una · obligatorio" : "Las que quiera · opcional"} · ${opciones.length} ${opciones.length === 1 ? "opción" : "opciones"}</div>
         </div>
         <button data-ed-modgrupo="${g.id}" style="border:none;background:none;cursor:pointer;color:#777">${ic("pencil")}</button>
         <button data-rm-modgrupo="${g.id}" style="border:none;background:none;cursor:pointer;color:#c0392b">${ic("trash-2")}</button>
@@ -4663,7 +4664,7 @@ async function abrirFormProductoCarta(p = {}) {
     <div class="cfg-campo"><label class="cfg-label">Precio (COP) *</label><input class="cfg-input" id="ccp-precio" type="text" inputmode="numeric" value="${p.precio ? Number(p.precio).toLocaleString("es-CO") : ""}" placeholder="Ej: 18.000"></div>
     <div class="cfg-campo"><label class="cfg-label">Categoría <span style="font-weight:400;color:var(--tinta-45)">(para agrupar en la carta, ej. "Entradas", "Platos fuertes")</span></label>
       <input class="cfg-input" id="ccp-categoria" type="text" list="ccp-categorias-list" value="${esc(p.categoria || "")}" placeholder="Ej: Platos fuertes">
-      <datalist id="ccp-categorias-list">${[...new Set(_contaCartaProductos.map(x => (x.categoria || "").trim()).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+      <datalist id="ccp-categorias-list">${categoriasDisponiblesCarta().map(c => `<option value="${esc(c)}">`).join("")}</datalist>
     </div>
     <div class="cfg-campo"><label class="cfg-label">Foto</label>
       <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
