@@ -60,7 +60,7 @@ body { background: #0b0b0c; position: relative; }
 }
 .carta-grid-toggle svg { width: 18px; height: 18px; }
 .carta-grid-toggle:active { transform: scale(.9); }
-.carta-grid-toggle.is-on { background: var(--verde); }
+.carta-grid-toggle.is-on { background: var(--verde); color: var(--sobre-verde, #fff); }
 .carta-mesa-pill {
   pointer-events: none; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 100px;
   background: rgba(16,18,17,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -104,7 +104,7 @@ body { background: #0b0b0c; position: relative; }
 .carta-sellos-card__sello { aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.12); border: 1.5px solid rgba(255,255,255,.3); overflow: hidden; }
 .carta-sellos-card__sello svg { width: 17px; height: 17px; color: #fff; opacity: .4; }
 .carta-sellos-card__sello.is-on { background: #fff; border-color: #fff; }
-.carta-sellos-card__sello.is-on svg { color: var(--verde); opacity: 1; }
+.carta-sellos-card__sello.is-on svg { color: var(--verde-texto, var(--verde)); opacity: 1; }
 .carta-sellos-card__sello img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .35; filter: grayscale(.4); }
 .carta-sellos-card__sello.is-on img { opacity: 1; filter: none; }
 .carta-sellos-card__pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-top: 1px solid rgba(255,255,255,.22); padding-top: 12px; }
@@ -205,12 +205,12 @@ body { background: #0b0b0c; position: relative; }
 }
 .carta-gridview-item__add {
   position: absolute; right: 6px; bottom: 6px; width: 27px; height: 27px; border-radius: 50%; border: none;
-  background: var(--verde); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--verde); color: var(--sobre-verde, #fff); display: flex; align-items: center; justify-content: center; cursor: pointer;
   box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .12s;
 }
 .carta-gridview-item__add:active { transform: scale(.88); }
 .carta-gridview-item__n {
-  position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--verde);
+  position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--verde-texto, var(--verde));
   font-family: var(--cuerpo); font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 3px;
 }
 .carta-gridview-item__n[hidden] { display: none; }
@@ -245,7 +245,7 @@ body { background: #0b0b0c; position: relative; }
    barra fija de categorías (siempre encima del feed) durante la transición
    del scroll entre tarjetas. */
 .carta-anuncio__badge { display: inline-block; background: rgba(255,255,255,.18); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 100px; margin-bottom: 8px; }
-.carta-anuncio__badge--promo { background: var(--verde); }
+.carta-anuncio__badge--promo { background: var(--verde); color: var(--sobre-verde, #fff); }
 .carta-slide.agotada .carta-card__img, .carta-slide.agotada .carta-card__ph { filter: grayscale(.5) brightness(.6); }
 
 /* En computador el Reel va al centro, vertical como en el celular: a lo ancho,
@@ -288,7 +288,7 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 .carta-qty.en-uso .mas-texto { display: none; }
 .carta-qty .mas-icono { display: none; }
 .carta-qty.en-uso .mas-icono { display: inline; }
-.carta-qty button, .carta-card__personalizar { height: 52px; flex: none; border-radius: 16px; border: none; background: var(--verde); color: #fff; font: 600 16.5px/1 var(--carta-fuente, var(--cuerpo)); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 24px; white-space: nowrap; transition: transform .15s; }
+.carta-qty button, .carta-card__personalizar { height: 52px; flex: none; border-radius: 16px; border: none; background: var(--verde); color: var(--sobre-verde, #fff); font: 600 16.5px/1 var(--carta-fuente, var(--cuerpo)); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 24px; white-space: nowrap; transition: transform .15s; }
 .carta-qty.en-uso button[data-qty-mas], .carta-qty button[data-qty-menos] { width: 52px; padding: 0; font-size: 23px; font-weight: 500; }
 .carta-qty button:active, .carta-card__personalizar:active { transform: scale(.95); }
 .carta-qty .carta-qty__menos { background: transparent; }
@@ -339,14 +339,14 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 .carta-mod-opcion__marca { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid #AEBBB4; background: #fff; color: transparent; flex: none; display: grid; place-items: center; transition: background .2s, border-color .2s; }
 .carta-mod-opcion__marca svg { width: 15px; } .carta-mod-opcion.is-on .carta-mod-opcion__marca svg { animation: cartaMarca .3s cubic-bezier(.3,1.5,.6,1); } @keyframes cartaMarca { from { transform: scale(.2); } }
 .es-radio .carta-mod-opcion__marca { border-radius: 50%; } .es-check .carta-mod-opcion__marca { border-radius: 8px; }
-.carta-mod-opcion.is-on .carta-mod-opcion__marca { border-color: var(--verde); background: var(--verde); color: #fff; }
+.carta-mod-opcion.is-on .carta-mod-opcion__marca { border-color: var(--verde); background: var(--verde); color: var(--sobre-verde, #fff); }
 .carta-mod-opcion__nombre { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; } .carta-mod-opcion.is-on .carta-mod-opcion__nombre { font-weight: 600; }
 .carta-mod-opcion__precio { font-size: 15px; font-weight: 500; color: #55635C; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .carta-mod-opciones.con-fotos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 0; border-radius: 0; overflow: visible; }
 .con-fotos .carta-mod-opcion { position: relative; display: grid; grid-template-rows: auto 1fr auto; align-items: start; gap: 0; min-height: 0; padding: 0 0 10px; border: 0; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1.5px #E2E8E4; }
 .con-fotos .carta-mod-opcion.is-on { box-shadow: inset 0 0 0 2.5px var(--verde); }
 .carta-mod-opcion__foto { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px 16px 0 0; } .con-fotos .is-on .carta-mod-opcion__foto { position: relative; z-index: -1; }
-.carta-mod-opcion__letra { display: grid; place-items: center; background: color-mix(in srgb, var(--verde) 14%, #fff); color: var(--verde); font-size: 30px; font-weight: 700; }
+.carta-mod-opcion__letra { display: grid; place-items: center; background: color-mix(in srgb, var(--verde) 14%, #fff); color: var(--verde-texto, var(--verde)); font-size: 30px; font-weight: 700; }
 .con-fotos .carta-mod-opcion { z-index: 0; } .con-fotos .carta-mod-opcion__marca { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border-color: #fff; background: rgba(12,16,14,.3); }
 .con-fotos .carta-mod-opcion__nombre { padding: 9px 10px 0; font-size: 14.5px; line-height: 1.2; } .con-fotos .carta-mod-opcion__precio { padding: 3px 10px 0; font-size: 14px; }
 .carta-mod-sheet :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; } .carta-mod-opciones:not(.con-fotos) .carta-mod-opcion:focus-visible { outline-offset: -4px; border-radius: 16px; }
@@ -402,7 +402,7 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 .carta-barra__items { display: block; font-size: 13.5px; color: rgba(255,255,255,.78); }
 .carta-barra__total { display: block; font: 700 20px/1.2 var(--carta-titulo, 'Plus Jakarta Sans', var(--cuerpo)); letter-spacing: -.015em; color: #fff; font-variant-numeric: tabular-nums; }
 .carta-barra .btn { min-height: 48px; border-radius: 14px; }
-.carta-barra .btn, .carta-barra .btn:hover, .carta-mod-footer .btn, .carta-mod-footer .btn:hover { background: var(--verde); border-color: var(--verde); box-shadow: none; transform: none; }
+.carta-barra .btn, .carta-barra .btn:hover, .carta-mod-footer .btn, .carta-mod-footer .btn:hover { background: var(--verde); color: var(--sobre-verde, #fff); border-color: var(--verde); box-shadow: none; transform: none; }
 
 .carta-overlay { position: fixed; inset: 0; background: rgba(2,27,26,.55); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
 /* display:flex le gana al estilo por defecto del atributo "hidden" -- sin
@@ -422,7 +422,7 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 
 .carta-metodo-pago { display: flex; gap: 10px; }
 .carta-metodo-btn { flex: 1; padding: 13px 10px; border: 1.5px solid var(--linea-fuerte); border-radius: 10px; background: #fff; font-family: var(--cuerpo); font-size: 13.5px; font-weight: 600; color: var(--tinta); cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
-.carta-metodo-btn.is-on { background: var(--verde); border-color: var(--verde); color: #fff; }
+.carta-metodo-btn.is-on { background: var(--verde); border-color: var(--verde); color: var(--sobre-verde, #fff); }
 .carta-pago-detalle { background: var(--crema-2); border-radius: 14px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--linea); }
 .carta-pago-detalle p { font-size: 13px; color: var(--tinta-70, var(--tinta-60)); line-height: 1.6; margin: 0 0 10px; }
 .carta-pago-detalle .carta-campo:last-child { margin-bottom: 0; }
@@ -433,15 +433,15 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 /* Selector compuesto a propósito -- ".carta-pago-detalle p" (más abajo) le
    ganaba por especificidad a ".carta-pago-monto" sola y dejaba el monto en
    13px sin que se notara el motivo con solo mirar esta regla. */
-.carta-pago-detalle .carta-pago-monto { font-family: var(--display); font-size: 52px; font-weight: 800; color: var(--verde); margin: 0 !important; line-height: 1; word-break: break-word; }
-.carta-pago-monto-copiar { flex: none; padding: 9px 16px; border-radius: 100px; border: 1.5px solid var(--verde); background: #fff; color: var(--verde); font-family: var(--cuerpo); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.carta-pago-detalle .carta-pago-monto { font-family: var(--display); font-size: 52px; font-weight: 800; color: var(--verde-texto, var(--verde)); margin: 0 !important; line-height: 1; word-break: break-word; }
+.carta-pago-monto-copiar { flex: none; padding: 9px 16px; border-radius: 100px; border: 1.5px solid var(--verde); background: #fff; color: var(--verde-texto, var(--verde)); font-family: var(--cuerpo); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 #carta-pago-qr { display: block; width: 160px; height: 160px; margin: 0 auto 10px; border-radius: 10px; border: 1px solid var(--linea-fuerte); background: #fff; object-fit: contain; }
 #carta-pago-qr[hidden] { display: none; }
 #carta-pago-qr-descargar { display: flex; margin: 0 auto 14px; }
 #carta-pago-qr-descargar[hidden] { display: none; }
 
 .carta-exito { text-align: center; padding: 20px 0; }
-.carta-exito__check { width: 56px; height: 56px; border-radius: 50%; background: var(--verde-soft); color: var(--verde); font-size: 26px; font-weight: 700; display: grid; place-items: center; margin: 0 auto 16px; }
+.carta-exito__check { width: 56px; height: 56px; border-radius: 50%; background: var(--verde-soft); color: var(--verde-texto, var(--verde)); font-size: 26px; font-weight: 700; display: grid; place-items: center; margin: 0 auto 16px; }
 .carta-exito h3 { font-family: var(--display); font-size: 20px; margin-bottom: 8px; }
 .carta-exito p { font-size: 13.5px; color: var(--tinta-60); line-height: 1.6; }
 
@@ -450,7 +450,7 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 .carta-masalgo-overlay { position: fixed; inset: 0; background: rgba(2,27,26,.6); z-index: 57; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .carta-masalgo-overlay[hidden] { display: none; }
 .carta-masalgo-caja { background: #fff; width: 100%; max-width: 340px; border-radius: 20px; padding: 26px 24px; text-align: center; }
-.carta-masalgo-caja .check { width: 46px; height: 46px; border-radius: 50%; background: var(--verde-soft); color: var(--verde); font-size: 22px; display: grid; place-items: center; margin: 0 auto 14px; }
+.carta-masalgo-caja .check { width: 46px; height: 46px; border-radius: 50%; background: var(--verde-soft); color: var(--verde-texto, var(--verde)); font-size: 22px; display: grid; place-items: center; margin: 0 auto 14px; }
 .carta-masalgo-caja h3 { font-family: var(--display); font-size: 18px; margin-bottom: 6px; }
 .carta-masalgo-caja p { font-size: 13px; color: var(--tinta-60); margin-bottom: 18px; }
 .carta-masalgo-botones { display: flex; flex-direction: column; gap: 10px; }
@@ -472,7 +472,7 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
    la hoja al abrir el teclado (mismo motivo por el que .carta-campo input
    ya usa 16px arriba). */
 .carta-comentario-form textarea { width: 100%; padding: 13px 14px; border: 1px solid var(--linea-fuerte); border-radius: 10px; font-family: var(--cuerpo); font-size: 16px; box-sizing: border-box; resize: vertical; min-height: 64px; }
-.carta-comentario-aviso { font-size: 12px; color: var(--verde); margin-top: 8px; display: none; }
+.carta-comentario-aviso { font-size: 12px; color: var(--verde-texto, var(--verde)); margin-top: 8px; display: none; }
 .carta-comentario-aviso.mostrar { display: block; }
 
 /* ---------- Bienvenida: la primera vez que alguien abre la carta de un
@@ -507,7 +507,7 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
   transition: border-color .15s, transform .12s, background .15s;
 }
 .carta-bienvenida-opt:active { transform: scale(.96); }
-.carta-bienvenida-opt--primaria { background: var(--verde); border-color: var(--verde); color: #fff; }
+.carta-bienvenida-opt--primaria { background: var(--verde); border-color: var(--verde); color: var(--sobre-verde, #fff); }
 .carta-bienvenida-opt__ic { font-size: 26px; }
 .carta-bienvenida-form { margin-top: 18px; text-align: left; }
 .carta-bienvenida-hint { font-size: 12px; color: var(--tinta-60); line-height: 1.55; margin: 0 0 14px; background: var(--verde-soft); padding: 10px 12px; border-radius: 10px; }
@@ -522,12 +522,12 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
    convención de .style.display por si el día de mañana alguna sí lo hace. ---------- */
 .carta-reto-aviso { font-size: 14px; font-weight: 700; color: var(--tinta); margin-bottom: 14px; text-align: center; }
 .carta-reto-participantes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
-.carta-reto-chip { background: var(--verde-soft); color: var(--verde); font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 100px; }
+.carta-reto-chip { background: var(--verde-soft); color: var(--verde-texto, var(--verde)); font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 100px; }
 .carta-reto-timer { text-align: center; font-family: var(--display); font-size: 28px; color: var(--tinta); margin-bottom: 8px; }
 .carta-reto-hint { text-align: center; font-size: 12.5px; color: var(--tinta-60); margin: 10px 0; }
 
 .carta-reto-wheel-wrap { position: relative; width: 260px; height: 260px; margin: 6px auto 18px; touch-action: none; }
-.carta-reto-wheel-puntero { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 26px; color: var(--verde); z-index: 2; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.carta-reto-wheel-puntero { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 26px; color: var(--verde-texto, var(--verde)); z-index: 2; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
 .carta-reto-wheel {
   width: 100%; height: 100%; border-radius: 50%; position: relative; cursor: grab;
   border: 6px solid #fff; box-shadow: 0 8px 28px -10px rgba(0,0,0,.45), 0 0 0 2px var(--verde);
@@ -543,3 +543,4 @@ body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
 .carta-reto-resultado-ic { font-size: 44px; margin-bottom: 10px; }
 .carta-reto-resultado h3 { font-family: var(--display); font-size: 20px; margin-bottom: 6px; }
 .carta-reto-resultado p { font-size: 13.5px; color: var(--tinta-60); line-height: 1.5; }
+.carta-sheet .btn--primario, .carta-bienvenida .btn--primario, #carta-enviar-pedido { color: var(--sobre-verde, #fff); }

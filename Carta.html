@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=146">
-  <link rel="stylesheet" href="carta.css?v=59">
+  <link rel="stylesheet" href="carta.css?v=60">
 </head>
 <body>
   <div class="page-loader" id="page-loader"><img src="icon-club-isotipo.png" alt=""></div>
@@ -143,7 +143,7 @@
           <div class="carta-campo">
             <label>WhatsApp (opcional)</label>
             <input id="carta-cliente-wa" type="tel" placeholder="300 000 0000">
-            <p id="carta-sellos-hint" hidden style="font-size:12px;color:var(--verde);margin-top:6px;line-height:1.5"></p>
+            <p id="carta-sellos-hint" hidden style="font-size:12px;color:var(--verde-texto, var(--verde));margin-top:6px;line-height:1.5"></p>
           </div>
         </div>
         <div class="carta-campo"><label>Nota <span style="font-weight:400;color:var(--tinta-45)">(opcional)</span></label><input id="carta-cliente-nota" type="text" placeholder="Ej: sin cebolla, es para regalo, toca el timbre"></div>
@@ -154,7 +154,7 @@
             <button type="button" class="carta-metodo-btn" data-entrega="recoger">Recoger</button>
             <button type="button" class="carta-metodo-btn" data-entrega="domicilio">Domicilio</button>
           </div>
-          <p id="carta-entrega-info" style="font-size:12.5px;color:var(--verde);margin-top:8px"></p>
+          <p id="carta-entrega-info" style="font-size:12.5px;color:var(--verde-texto, var(--verde));margin-top:8px"></p>
         </div>
         <div class="carta-campo" id="carta-campo-direccion" hidden>
           <label>Dirección de entrega *</label>
@@ -169,7 +169,7 @@
             <button type="button" class="carta-metodo-btn" data-alcance="nadie">🙌 Alguien más paga</button>
             <button type="button" class="carta-metodo-btn" data-alcance="azar">🎲 Dejarlo al azar</button>
           </div>
-          <p id="carta-mesa-alcance-total" style="font-size:12.5px;color:var(--verde);margin-top:8px"></p>
+          <p id="carta-mesa-alcance-total" style="font-size:12.5px;color:var(--verde-texto, var(--verde));margin-top:8px"></p>
           <div id="carta-mesa-factura" style="margin-top:6px"></div>
         </div>
 
@@ -252,7 +252,7 @@
         <div class="carta-exito__check">✓</div>
         <h3>¡Pedido enviado!</h3>
         <p>El negocio lo confirmará pronto. Gracias por tu compra.</p>
-        <p id="carta-sellos-resultado" hidden style="margin-top:14px;font-size:13.5px;font-weight:600;color:var(--verde);background:var(--verde-soft);border-radius:10px;padding:12px"></p>
+        <p id="carta-sellos-resultado" hidden style="margin-top:14px;font-size:13.5px;font-weight:600;color:var(--verde-texto, var(--verde));background:var(--verde-soft);border-radius:10px;padding:12px"></p>
       </div>
     </div>
   </div>

@@ -9,7 +9,7 @@
 import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
-import { paraBlanco } from './colores.js?v=1';
+import { leerColor, contrasteBlanco, paraBlanco } from './colores.js?v=1';
 import { subirPrivado } from './privado.js?v=1';
 import { obtenerEstilo, pintarEstilo, pildoraHtml, centrarPildora } from './carta-estilos.js?v=2';
 import { tieneVideo, videoHtml, sonidoHtml, marcaVideo, videosEn } from './carta-video.js?v=1';
@@ -387,7 +387,12 @@ async function iniciar() {
     dirEl.href = /^https?:\/\//i.test(negocio.maps_url || "") ? negocio.maps_url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.direccion)}`;
     dirEl.hidden = false;
   }
-  if (negocio.carta_color) document.documentElement.style.setProperty('--verde', /^#[0-9a-f]{6}$/i.test(negocio.carta_color) ? paraBlanco(negocio.carta_color) : negocio.carta_color); // un color muy claro se oscurece lo justo para que el texto se lea
+  if (negocio.carta_color) {
+    const raiz = document.documentElement.style, c = leerColor(negocio.carta_color);
+    raiz.setProperty('--verde', negocio.carta_color);
+    // Con un color claro (lila, amarillo) el texto de los botones va oscuro.
+    if (c) { raiz.setProperty('--sobre-verde', contrasteBlanco(c) < 3 ? '#14201B' : '#fff'); raiz.setProperty('--verde-texto', paraBlanco(c)); }
+  }
   if (negocio.carta_color_tarjeta) document.documentElement.style.setProperty('--carta-tarjeta-bg', negocio.carta_color_tarjeta);
   if (negocio.carta_color_borde) document.documentElement.style.setProperty('--carta-tarjeta-borde', negocio.carta_color_borde);
   if (negocio.carta_color_pedido) document.documentElement.style.setProperty('--carta-pedido-bg', negocio.carta_color_pedido);
@@ -1810,7 +1815,7 @@ async function iniciar() {
     if (infoEl) {
       const partes = [];
       if (tipoEntrega === "domicilio" && fee > 0) partes.push(`Domicilio: ${COP(fee)}`);
-      if (tipoEntrega === "recoger" && /^https?:\/\//i.test(negocio.maps_url || "")) partes.push(`<a href="${esc(negocio.maps_url)}" target="_blank" rel="noopener" style="color:var(--verde)">Ver ubicación ↗</a>`);
+      if (tipoEntrega === "recoger" && /^https?:\/\//i.test(negocio.maps_url || "")) partes.push(`<a href="${esc(negocio.maps_url)}" target="_blank" rel="noopener" style="color:var(--verde-texto, var(--verde))">Ver ubicación ↗</a>`);
       if (negocio.carta_domicilio_tiempo) partes.push(`Tiempo estimado: ${esc(negocio.carta_domicilio_tiempo)}`);
       infoEl.innerHTML = partes.join(" · ");
     }
