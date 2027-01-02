@@ -22,6 +22,7 @@ export async function comprimirImagen(file, { maxDim = 1600, calidad = 0.82 } = 
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, 0, 0, width, height);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", calidad));
     if (!blob || blob.size >= file.size) return file;

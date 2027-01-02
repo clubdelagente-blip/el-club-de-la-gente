@@ -358,7 +358,7 @@ function aplicarFoto(dataUrl) {
 async function subirFotoPerfil(file) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return;
-  const fileComprimido = await comprimirImagen(file);
+  const fileComprimido = await comprimirImagen(file, { maxDim: 800 });
   const ext = (fileComprimido.name.split(".").pop() || "jpg").toLowerCase();
   const path = `perfil-${session.user.id}-${Date.now()}.${ext}`;
   const { error: upErr } = await supabase.storage.from("contenido").upload(path, fileComprimido, { upsert: true });
@@ -416,18 +416,19 @@ function abrirRecorteFoto(file, { aspectRatio = 1, titulo = "Ajustar foto", ayud
   ov.querySelector("#cfg-crop-ok").addEventListener("click", () => {
     const btn = ov.querySelector("#cfg-crop-ok");
     btn.disabled = true; btn.innerHTML = `${ic("loader")} Subiendo…`; if (window.lucide) lucide.createIcons();
-    const anchoSalida = aspectRatio >= 1 ? 800 : Math.round(800 * aspectRatio);
-    const altoSalida = aspectRatio >= 1 ? Math.round(800 / aspectRatio) : 800;
-    cropper.getCroppedCanvas({ width: anchoSalida, height: altoSalida }).toBlob(async (blob) => {
+    // Sale con los píxeles que de verdad tiene la foto, hasta el tamaño de la
+    // pantalla de un buen celular. Antes salía de 800 y se veía borrosa.
+    const ancho = Math.round(Math.min(cropper.getData().width, aspectRatio >= 1 ? 1200 : 1440));
+    cropper.getCroppedCanvas({ width: ancho, height: Math.round(ancho / aspectRatio), imageSmoothingQuality: "high" }).toBlob(async (blob) => {
       const archivo = new File([blob], "foto.jpg", { type: "image/jpeg" });
       cerrar();
       await onListo(archivo);
-    }, "image/jpeg", 0.9);
+    }, "image/jpeg", 0.88);
   });
 }
 function abrirRecorteFotoPerfil(file) {
   abrirRecorteFoto(file, {
-    ayuda: "Mueve y haz zoom para encuadrar -- se recorta cuadrada, igual que se ve en tu perfil.",
+    ayuda: "Muévela y acércala. Queda cuadrada, igual que en tu perfil.",
     onListo: subirFotoPerfil,
   });
 }
@@ -3918,7 +3919,7 @@ function abrirFormModGrupo(g = {}) {
     <div class="mod-opcion-fila" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
       <label style="cursor:pointer;flex-shrink:0" title="Foto de esta opción (opcional)">
         <input type="file" accept="image/*" class="mod-opcion-foto" style="display:none">
-        <span class="mod-opcion-foto-preview" style="width:36px;height:36px;border-radius:8px;background:#f0faf4 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:15px;color:#999;${o.imagen_url ? `background-image:url('${esc(o.imagen_url)}')` : ""}">${o.imagen_url ? "" : "📷"}</span>
+        <span class="mod-opcion-foto-preview" style="width:36px;height:36px;border-radius:8px;background:#f0faf4 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#55635C;${o.imagen_url ? `background-image:url('${esc(o.imagen_url)}')` : ""}">${o.imagen_url ? "" : ic("camera")}</span>
       </label>
       <input class="cfg-input mod-opcion-nombre" type="text" value="${esc(o.nombre || "")}" placeholder="Ej: ${esc(misExtras().opcion)}" style="flex:1;min-width:110px">
       <input class="cfg-input mod-opcion-precio" type="text" inputmode="numeric" value="${o.precio_adicional ? Number(o.precio_adicional).toLocaleString("es-CO") : ""}" placeholder="$0 si va incluido" style="width:120px">
@@ -3980,7 +3981,7 @@ function abrirFormModGrupo(g = {}) {
         let imagenUrl = fila.querySelector(".mod-opcion-foto-url")?.value || null;
         const fotoFile = fila.querySelector(".mod-opcion-foto")?.files?.[0];
         if (fotoFile) {
-          const file = await comprimirImagen(fotoFile);
+          const file = await comprimirImagen(fotoFile, { maxDim: 900, calidad: 0.86 });
           const ext = file.name.split(".").pop();
           const path = `carta-topping-${_contaNegocioId}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}.${ext}`;
           const { error: upErr } = await supabase.storage.from("contenido").upload(path, file, { upsert: true });
@@ -4655,9 +4656,24 @@ async function puedeTenerVariantes(p) {
   if (_contaHayVariantes === null) _contaHayVariantes = !(await supabase.from("negocio_carta_productos").select("variantes").limit(1)).error;
   return _contaHayVariantes;
 }
+// Igual con el video del producto (supabase/10_videos.sql).
+let _hayVideo = null;
+async function puedeTenerVideo(p) {
+  if (p.video_url !== undefined) return true;
+  if (_hayVideo === null) _hayVideo = !(await supabase.from("negocio_carta_productos").select("video_url").limit(1)).error;
+  return _hayVideo;
+}
+async function subirMedio(archivo, nombre) {
+  // El "-mudo" del nombre le dice a la carta que ese video no trae sonido.
+  const mudo = /-mudo\./.test(archivo.name) ? "-mudo" : "", ext = archivo.name.split(".").pop();
+  const path = `${nombre}-${_contaNegocioId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}${mudo}.${ext}`;
+  const { error } = await supabase.storage.from("contenido").upload(path, archivo, { upsert: true, contentType: archivo.type });
+  if (error) throw error;
+  return supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
+}
 
 async function abrirFormProductoCarta(p = {}) {
-  const conVariantes = await puedeTenerVariantes(p), variantesAntes = variantesDe(p);
+  const [conVariantes, conVideo] = await Promise.all([puedeTenerVariantes(p), puedeTenerVideo(p)]), variantesAntes = variantesDe(p);
   abrirModalTienda(p.id ? "Editar producto" : "Agregar producto", `
     <div class="cfg-campo"><label class="cfg-label">Nombre *</label><input class="cfg-input" id="ccp-nombre" type="text" value="${esc(p.nombre || "")}" placeholder="Ej: Hamburguesa clásica"></div>
     <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="ccp-desc" rows="2">${esc(p.descripcion || "")}</textarea></div>
@@ -4666,15 +4682,21 @@ async function abrirFormProductoCarta(p = {}) {
       <input class="cfg-input" id="ccp-categoria" type="text" list="ccp-categorias-list" value="${esc(p.categoria || "")}" placeholder="Ej: Platos fuertes">
       <datalist id="ccp-categorias-list">${categoriasDisponiblesCarta().map(c => `<option value="${esc(c)}">`).join("")}</datalist>
     </div>
-    <div class="cfg-campo"><label class="cfg-label">Foto</label>
-      <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
-        <div style="width:84px;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:var(--crema-2);flex:none">
+    <div class="cfg-campo"><span class="cfg-label">${conVideo ? "Foto o video" : "Foto"}</span>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div style="position:relative;width:112px;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--crema-2);flex:none">
           <img id="ccp-foto-preview" src="${esc(p.imagen_url || "")}" alt="" style="width:100%;height:100%;object-fit:cover;${p.imagen_url ? "" : "display:none"}">
+          <video id="ccp-video-preview" muted loop playsinline autoplay ${p.video_url ? `src="${esc(p.video_url)}"` : "hidden"} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
         </div>
-        <div style="flex:1;min-width:160px">
-          <input type="file" id="ccp-foto" accept="image/*">
+        <div style="flex:1;min-width:190px">
+          <div class="vs-fila">
+            <label>${ic("image")} <span id="ccp-foto-texto">${p.imagen_url ? "Cambiar foto" : "Subir foto"}</span><input type="file" id="ccp-foto" accept="image/*"></label>
+            ${conVideo ? `<label>${ic("video")} <span id="ccp-video-texto">${p.video_url ? "Cambiar video" : "Subir video"}</span><input type="file" id="ccp-video" accept="video/*"></label>
+            <button type="button" id="ccp-video-quitar" ${p.video_url ? "" : "hidden"}>${ic("trash-2")} Quitar video</button>` : ""}
+          </div>
           <input type="hidden" id="ccp-foto-url" value="${esc(p.imagen_url || "")}">
-          <span style="font-size:12px;color:var(--tinta-45);display:block;margin-top:4px">Así se ve en la carta (a pantalla completa) -- puedes mover y hacer zoom para encuadrarla antes de subirla.</span>
+          <input type="hidden" id="ccp-video-url" value="${esc(p.video_url || "")}">
+          <span id="ccp-medio-aviso" role="status" style="font-size:13px;color:var(--tinta-60);display:block;margin-top:10px;line-height:1.45">${conVideo ? "Así se ve en la carta. El video dura máximo 15 segundos y se muestra en lugar de la foto. Graba con el celular parado y buena luz." : "Así se ve en la carta, a pantalla completa. Usa una foto vertical y con buena luz."}</span>
         </div>
       </div>
     </div>
@@ -4724,22 +4746,47 @@ async function abrirFormProductoCarta(p = {}) {
     if (!archivo) return;
     abrirRecorteFoto(archivo, {
       aspectRatio: 9 / 16,
-      ayuda: "Mueve y haz zoom para encuadrarla -- así es como se ve un producto en tu carta, a pantalla completa.",
+      ayuda: "Muévela y acércala. Así se verá en tu carta, a pantalla completa.",
       onListo: async (recortada) => {
         try {
-          const comprimida = await comprimirImagen(recortada);
-          const ext = comprimida.name.split(".").pop();
-          const path = `carta-producto-${_contaNegocioId}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}.${ext}`;
-          const { error: upErr } = await supabase.storage.from("contenido").upload(path, comprimida, { upsert: true });
-          if (upErr) throw upErr;
-          const url = supabase.storage.from("contenido").getPublicUrl(path).data.publicUrl;
-          const urlInput = $("#ccp-foto-url"); if (urlInput) urlInput.value = url;
-          const preview = $("#ccp-foto-preview"); if (preview) { preview.src = url; preview.style.display = ""; }
+          ponerFoto(await subirMedio(recortada, "carta-producto"));
+          const medida = await createImageBitmap(recortada).catch(() => null);
+          const chica = medida && medida.width < 700; medida?.close();
+          avisoMedio.textContent = chica ? "La foto quedó, pero es pequeña y se puede ver borrosa. Si tienes la original del celular, súbela." : "Foto lista. Guarda el producto para que salga en la carta.";
           toast("Foto lista ✓");
         } catch { toast("Error subiendo la foto"); }
       },
     });
   };
+  const avisoMedio = $("#ccp-medio-aviso"), guardarBtn = $("#ccp-save");
+  const ponerFoto = (url) => {
+    $("#ccp-foto-url").value = url; $("#ccp-foto-texto").textContent = "Cambiar foto";
+    const preview = $("#ccp-foto-preview"); preview.src = url; preview.style.display = "";
+  };
+  const ponerVideo = (url) => {
+    const v = $("#ccp-video-preview"); $("#ccp-video-url").value = url;
+    if (url) { v.src = url; v.hidden = false; v.play?.().catch(() => {}); } else { v.removeAttribute("src"); v.load(); v.hidden = true; }
+    $("#ccp-video-texto").textContent = url ? "Cambiar video" : "Subir video"; $("#ccp-video-quitar").hidden = !url;
+  };
+  if (conVideo) {
+    // La hoja de estilos de los botones viene con el módulo; el convertidor, solo si se usa.
+    const modulo = import("./video-subir.js?v=1");
+    $("#ccp-video-quitar").addEventListener("click", () => { ponerVideo(""); avisoMedio.textContent = "Quitamos el video. Guarda el producto para que se vea la foto."; });
+    $("#ccp-video").onchange = async (e) => {
+      const archivo = e.target.files?.[0]; e.target.value = "";
+      if (!archivo) return;
+      try {
+        const r = await (await modulo).elegirVideo(archivo);
+        if (!r || !avisoMedio.isConnected) return;
+        guardarBtn.disabled = true; avisoMedio.textContent = "Subiendo el video…";
+        const [video, portada] = await Promise.all([subirMedio(r.video, "carta-video"), r.portada ? subirMedio(r.portada, "carta-producto") : null]);
+        ponerVideo(video); if (portada) ponerFoto(portada);
+        avisoMedio.textContent = "Video listo. Guarda el producto para que salga en la carta.";
+        toast("Video listo ✓");
+      } catch (err) { console.error(err); avisoMedio.textContent = "No pudimos subir el video. Revisa tu internet e intenta de nuevo."; toast("No pudimos subir el video"); }
+      finally { guardarBtn.disabled = false; }
+    };
+  } else import("./video-subir.js?v=1").catch(() => {});
   $("#ccp-stock-activo")?.addEventListener("change", (e) => {
     const campo = $("#ccp-stock-campo"); if (campo) campo.hidden = !e.target.checked;
   });
@@ -4767,6 +4814,7 @@ async function abrirFormProductoCarta(p = {}) {
     const payload = {
       negocio_id: _contaNegocioId, nombre, descripcion: $("#ccp-desc")?.value.trim() || null, precio,
       categoria: $("#ccp-categoria")?.value.trim() || null, imagen_url: imagenUrl, disponible: $("#ccp-disponible")?.checked ?? true,
+      ...(conVideo ? { video_url: $("#ccp-video-url").value || null } : {}),
       stock_activo: stockActivo, stock_cantidad: stockActivo ? (parseInt($("#ccp-stock-cantidad")?.value) || 0) : null,
     };
     if (usaVariantes) {

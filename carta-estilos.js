@@ -5,10 +5,19 @@
    mismos atributos data-* (data-qty-mas, data-personalizar...) y carta.js
    les pone los eventos con enlazar().
    ============================================================ */
+import { tieneVideo, videoHtml, marcaVideo, videosEn } from "./carta-video.js?v=1";
+
 const ESTILOS = ["reels", "carrusel", "vitrina", "lista"];
 const COP = (n) => "$" + Math.round(Number(n) || 0).toLocaleString("es-CO");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Una categoría: su nombre y la foto de su primer producto.
+export function pildoraHtml(cat, prods, color) {
+  const foto = prods.find(p => p.imagen_url)?.imagen_url;
+  return `<button type="button" class="carta-cat-pill${color ? " con-color" : ""}${foto ? " con-foto" : ""}" data-filtro-cat="${esc(cat)}"${color ? ` style="--cat-color:${esc(color)}"` : ""}>${foto ? `<img src="${esc(foto)}" alt="" loading="lazy">` : ""}<span>${esc(cat)}</span></button>`;
+}
+export const centrarPildora = (fila, b) => fila.scrollTo({ left: b.offsetLeft - (fila.clientWidth - b.offsetWidth) / 2, behavior: sinMovimiento() ? "auto" : "smooth" });
 
 // El estilo lo elige el negocio en su panel (solo ContaClub, donde existe la
 // función estilo_carta_publico). Ante cualquier duda o error: Reels.
@@ -42,9 +51,10 @@ function accionHtml(p, ctx, conTexto) {
 function tarjetaHtml(p, cat, ctx) {
   const agotado = ctx.estaAgotado(p);
   const conTexto = ctx.estilo === "carrusel";
-  const foto = p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="" loading="lazy">` : `<span class="ce-sinfoto">${ICONO_FOTO}</span>`;
+  // En el carrusel el video corre en la tarjeta del centro; en los demás, al abrir el producto.
+  const foto = conTexto && tieneVideo(p) ? "" : p.imagen_url ? `<img src="${esc(p.imagen_url)}" alt="" loading="lazy">` : `<span class="ce-sinfoto">${ICONO_FOTO}</span>`;
   return `<article class="ce-card${agotado ? " agotada" : ""}" data-carta-card="${p.id}" data-categoria="${esc(cat)}">
-    <div class="ce-card__media"><button type="button" class="ce-card__foto" data-detalle="${p.id}" aria-label="Ver ${esc(p.nombre)}">${foto}</button>${conTexto ? "" : accionHtml(p, ctx, false)}</div>
+    <div class="ce-card__media"><button type="button" class="ce-card__foto" data-detalle="${p.id}" aria-label="Ver ${esc(p.nombre)}">${foto}</button>${!tieneVideo(p) ? "" : conTexto ? videoHtml(p, "ce-card__video") : marcaVideo}${conTexto ? "" : accionHtml(p, ctx, false)}</div>
     <div class="ce-card__texto">
       <h3>${esc(p.nombre)}</h3>
       ${p.descripcion ? `<p>${esc(p.descripcion)}</p>` : ""}
@@ -102,10 +112,7 @@ export function pintarEstilo(ctx) {
   const pista = document.getElementById("ce-pista");
   const conPills = ctx.mostrarPills && grupos.length > 1;
   chrome?.classList.toggle("ce-sin-pills", !conPills);
-  if (pillsEl) pillsEl.innerHTML = conPills ? grupos.map(([cat]) => {
-    const c = ctx.colorDeCategoria(cat);
-    return `<button type="button" class="carta-cat-pill${c ? " con-color" : ""}" data-filtro-cat="${esc(cat)}"${c ? ` style="--cat-color:${esc(c)}"` : ""}>${esc(cat)}</button>`;
-  }).join("") : "";
+  if (pillsEl) pillsEl.innerHTML = conPills ? grupos.map(([cat, prods]) => pildoraHtml(cat, prods, ctx.colorDeCategoria(cat))).join("") : "";
   const pills = [...(pillsEl?.children || [])];
   let activa = null;
   function resaltar(cat) {
@@ -114,7 +121,7 @@ export function pintarEstilo(ctx) {
     pills.forEach(b => {
       const on = b.dataset.filtroCat === cat;
       b.classList.toggle("is-on", on);
-      if (on) pillsEl.scrollTo({ left: b.offsetLeft - (pillsEl.clientWidth - b.offsetWidth) / 2, behavior: sinMovimiento() ? "auto" : "smooth" });
+      if (on) centrarPildora(pillsEl, b);
     });
   }
 
@@ -175,6 +182,8 @@ export function pintarEstilo(ctx) {
   detalle.setAttribute("role", "dialog");
   detalle.setAttribute("aria-modal", "true");
   document.body.appendChild(detalle);
+  if (carrusel) videosEn(pista, { umbral: 0.8 });
+  const videosDetalle = videosEn(detalle);
   let origen = null;
   const cerrar = () => { if (detalle.hidden) return; detalle.hidden = true; detalle.innerHTML = ""; origen?.focus({ preventScroll: true }); };
   const productos = new Map(grupos.flatMap(([cat, prods]) => prods.map(p => [String(p.id), { p, cat }])));
@@ -187,7 +196,7 @@ export function pintarEstilo(ctx) {
     detalle.setAttribute("aria-label", p.nombre);
     detalle.innerHTML = `${ctx.detalleHtml(p, cat)}<button type="button" class="ce-detalle__cerrar" aria-label="Volver a la carta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>`;
     detalle.hidden = false;
-    ctx.enlazar(detalle, p);
+    ctx.enlazar(detalle, p); videosDetalle();
     const btn = detalle.querySelector(".ce-detalle__cerrar");
     btn.addEventListener("click", cerrar);
     btn.focus({ preventScroll: true });

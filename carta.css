@@ -42,19 +42,19 @@ body { background: #0b0b0c; position: relative; }
    que de verdad es tocable, para que un deslizar que arranca en un hueco
    vacío del header pase de largo hacia el feed de abajo en vez de quedar
    atrapado en una capa que no se mueve. */
-#carta-chrome { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding-top: max(12px, env(safe-area-inset-top, 0px)); pointer-events: none; }
+#carta-chrome { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: max(12px, env(safe-area-inset-top, 0px)) 14px 0; pointer-events: none; }
 
 /* Fila de utilidades debajo de las categorías -- hoy solo el link de
    Instagram del negocio, como píldora de vidrio flotante. */
-.carta-util-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0 0; }
+.carta-util-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0 0; max-width: none; margin: 0; }
 /* Botón que alterna a la vista de cuadrícula -- al mismo nivel que
    "Síguenos", en vez de debajo del logo (ver carta.js para el catálogo que
    abre). Más grande que el resto de píldoras de esta fila porque es un
    tap-target redondo (más difícil de acertar que una píldora larga) y es
    el único botón sin texto al lado que lo ayude a "verse" tocable. */
 .carta-grid-toggle {
-  pointer-events: auto; flex: none; width: 38px; height: 38px; border-radius: 50%; border: none;
-  background: rgba(20,20,24,.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto; flex: none; width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: rgba(16,18,17,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
   box-shadow: 0 2px 8px rgba(0,0,0,.15); transition: transform .12s, background .2s;
 }
@@ -63,7 +63,7 @@ body { background: #0b0b0c; position: relative; }
 .carta-grid-toggle.is-on { background: var(--verde); }
 .carta-mesa-pill {
   pointer-events: none; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 100px;
-  background: rgba(20,20,24,.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  background: rgba(16,18,17,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   color: #fff; font-family: var(--cuerpo); font-size: 12.5px; font-weight: 700;
   box-shadow: 0 2px 8px rgba(0,0,0,.15);
 }
@@ -75,7 +75,7 @@ body { background: #0b0b0c; position: relative; }
 .carta-sigue-pill {
   pointer-events: auto; display: inline-flex; align-items: center; gap: 7px;
   height: 34px; padding: 0 14px; border-radius: 100px;
-  background: rgba(20,20,24,.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  background: rgba(16,18,17,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   color: #fff; font-family: var(--cuerpo); font-size: 12.5px; font-weight: 600;
   box-shadow: 0 2px 8px rgba(0,0,0,.15); transition: transform .12s;
 }
@@ -125,7 +125,7 @@ body { background: #0b0b0c; position: relative; }
 .carta-saludo-row { display: flex; justify-content: flex-start; margin-top: 8px; padding: 0; }
 .carta-saludo-persona {
   pointer-events: none; display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
-  border-radius: 100px; background: rgba(20,20,24,.8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-radius: 100px; background: rgba(16,18,17,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   color: #fff; font-family: var(--cuerpo); font-size: 12.5px; font-weight: 700;
   box-shadow: 0 2px 8px rgba(0,0,0,.15); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -144,33 +144,33 @@ body { background: #0b0b0c; position: relative; }
    ancho a las categorías -- así, cuando hay más categorías de las que
    caben y se desliza la fila, las primeras píldoras pasan por DEBAJO del
    logo (que no se mueve) en vez de simplemente desaparecer en el borde. */
-.carta-cat-row { position: relative; display: flex; align-items: center; }
+.carta-cat-row { position: relative; display: flex; align-items: center; min-height: 42px; max-width: none; margin: 0; padding: 0; width: calc(100% + 14px); }
+.carta-cat-row:not(:has(.carta-logo-badge:not([hidden]), .carta-cat-pill)) { min-height: 0; }
 /* Logo del negocio, chico y flotando a la izquierda de las categorías --
    lo único que queda del header de antes (el nombre ya no hace falta
    repetirlo: el cliente ya está en SU carta). Sin logo configurado, el
    negocio simplemente no muestra nada acá (ver carta.js). */
-.carta-logo-badge { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 2; pointer-events: none; flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.25); border: 1.5px solid rgba(255,255,255,.5); }
+.carta-logo-badge { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 2; pointer-events: none; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.25); border: 1.5px solid rgba(255,255,255,.5); }
 .carta-logo-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Si hay logo, las píldoras arrancan corridas para no nacer tapadas por
    él -- ese espacio es parte del contenido que se desliza, así que apenas
    se mueve la fila, las píldoras pasan justo por debajo del logo fijo. */
-.carta-logo-badge:not([hidden]) + .carta-cat-pills { padding-left: 46px; }
-.carta-cat-pills { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 4px; -webkit-overflow-scrolling: touch; flex: 1; min-width: 0; }
+.carta-logo-badge:not([hidden]) + .carta-cat-pills { padding-left: 52px; }
+.carta-cat-pills { display: flex; gap: 8px; overflow-x: auto; padding: 0 14px 0 0; -webkit-overflow-scrolling: touch; flex: 1; min-width: 0; position: relative; scrollbar-width: none; }
 .carta-cat-pills::-webkit-scrollbar { display: none; }
-/* Píldoras compactas tipo "vidrio" -- fondo oscuro translúcido con blur
-   cuando no están activas (se leen sobre cualquier foto), color de acento
-   del negocio cuando sí. */
+/* Cada categoría con la foto de su primer producto. Fondo oscuro translúcido
+   para que se lean sobre cualquier foto; la activa se rellena. */
 .carta-cat-pill {
-  flex: none; pointer-events: auto; height: 32px; padding: 0 14px; border-radius: 100px; border: none;
-  background: rgba(20,20,24,.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  font-family: var(--cuerpo); font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; white-space: nowrap;
-  transition: background .2s, transform .12s; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  flex: none; pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 100px; border: none;
+  background: rgba(16,18,17,.62); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  font-family: var(--carta-fuente, var(--cuerpo)); font-size: 14.5px; font-weight: 600; color: #fff; cursor: pointer; white-space: nowrap;
+  transition: background .25s, color .25s, transform .12s;
 }
-.carta-cat-pill:active { transform: scale(.95); }
-.carta-cat-pill.is-on { background: var(--verde); color: #fff; }
-/* Color propio por categoría (ej. "Bananos" en amarillo) -- --cat-color lo
-   pone JS inline por cápsula; activa se rellena con ese color en vez del
-   verde genérico del negocio. */
+.carta-cat-pill.con-foto { padding: 0 16px 0 5px; }
+.carta-cat-pill img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
+.carta-cat-pill:active { transform: scale(.96); }
+.carta-cat-pill.is-on { background: #fff; color: #14201B; }
+/* Color propio por categoría (ej. "Bananos" en amarillo): lo pone JS. */
 .carta-cat-pill.con-color.is-on { background: var(--cat-color); color: #fff; }
 
 /* Vista de cuadrícula (toggle debajo del logo): catálogo tipo grilla de
@@ -213,6 +213,7 @@ body { background: #0b0b0c; position: relative; }
   position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 50%; background: #fff; color: var(--verde);
   font-family: var(--cuerpo); font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 3px;
 }
+.carta-gridview-item__n[hidden] { display: none; }
 .carta-gridview-item__agotado {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55);
   color: #fff; font-family: var(--cuerpo); font-size: 11px; font-weight: 700; pointer-events: none;
@@ -245,136 +246,138 @@ body { background: #0b0b0c; position: relative; }
    del scroll entre tarjetas. */
 .carta-anuncio__badge { display: inline-block; background: rgba(255,255,255,.18); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 100px; margin-bottom: 8px; }
 .carta-anuncio__badge--promo { background: var(--verde); }
-.carta-slide.en-carrito::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--verde); z-index: 1; pointer-events: none; }
 .carta-slide.agotada .carta-card__img, .carta-slide.agotada .carta-card__ph { filter: grayscale(.5) brightness(.6); }
+
+/* En computador el Reel va al centro, vertical como en el celular: a lo ancho,
+   la foto se recortaba y se estiraba hasta verse borrosa. */
+@media (min-width: 700px) and (min-aspect-ratio: 3/4) { .carta-feed .carta-slide, .ce-detalle .carta-slide { width: calc(100dvh * .6); max-width: 100%; margin-inline: auto; } }
 
 .carta-card__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .carta-card__ph { position: absolute; inset: 0; background: #1C1C1F; display: grid; place-items: center; color: rgba(255,255,255,.3); }
 /* Capa intermedia a propósito (no ::after): así el orden en el DOM manda
    quién tapa a quién -- foto, luego degradado, luego texto -- en vez de
    depender de que un pseudo-elemento se calce bien encima del contenido. */
-.carta-slide__scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.8) 0%, rgba(0,0,0,.25) 38%, transparent 62%); }
+.carta-slide__scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to bottom, rgba(0,0,0,.42) 0, rgba(0,0,0,0) 20%), linear-gradient(to top, rgba(0,0,0,.86) 0%, rgba(0,0,0,.62) 18%, rgba(0,0,0,.2) 40%, rgba(0,0,0,0) 56%); }
 
-.carta-card__agotado { font-size: 12px; font-weight: 700; color: #fff; background: #c0392b; padding: 8px 14px; border-radius: 100px; white-space: nowrap; }
+.carta-card__agotado { font: 600 15px/1 var(--carta-fuente, var(--cuerpo)); color: #fff; background: rgba(255,255,255,.2); padding: 18px 22px; border-radius: 16px; white-space: nowrap; }
 
 /* Sin transition de opacity a propósito -- la opacidad la fija JS en cada
    frame del scroll real (ver actualizarOpacidadTextos en carta.js); una
    transición CSS encima sumaría su propio retraso contra el dedo. */
-.carta-card__body { position: relative; z-index: 2; width: 100%; max-width: 78%; padding: 0 18px calc(56px + env(safe-area-inset-bottom, 0px)) 18px; display: flex; flex-direction: column; gap: 6px; color: #fff; }
-.carta-card__nombre { font-family: 'Plus Jakarta Sans', var(--cuerpo); font-size: 22px; font-weight: 800; letter-spacing: -.2px; line-height: 1.15; text-shadow: 0 2px 12px rgba(0,0,0,.5); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.carta-card__desc { font-size: 13px; color: rgba(255,255,255,.85); line-height: 1.4; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
-.carta-card__fila { display: flex; align-items: center; gap: 8px; row-gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-/* Modo "Desde $precio" (opcional, por negocio): el botón "Elegir" queda
-   arriba, el precio como texto suelto debajo -- en vez de precio+botón uno
-   al lado del otro. */
-.carta-card__fila--desde { flex-direction: column; align-items: flex-start; gap: 6px; }
-.carta-card__fila--desde .carta-card__precio { background: none; box-shadow: none; padding: 0; height: auto; font-size: 13.5px; font-weight: 700; color: rgba(255,255,255,.9); text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+.carta-card__body { position: relative; z-index: 2; width: 100%; box-sizing: border-box; padding: 0 18px calc(20px + var(--carta-abajo, 0px) + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 16px; color: #fff; }
+/* Con pedido en curso, la barra de abajo tapa: todo sube lo que ella mide. */
+body:has(#carta-barra:not([hidden])) { --carta-abajo: 74px; }
+.carta-card__texto { padding-right: 68px; }
+.carta-card__nombre { font-family: var(--carta-titulo, 'Plus Jakarta Sans', var(--cuerpo)); font-size: clamp(25px, 7.4vw, 32px); font-weight: 700; letter-spacing: -.025em; line-height: 1.08; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 2px; }
+.carta-card__desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; width: 100%; margin: 8px 0 0; padding: 0; border: 0; background: none; text-align: left; font: 400 15.5px/1.42 var(--carta-fuente, var(--cuerpo)); color: rgba(255,255,255,.9); cursor: pointer; }
+.carta-card__desc.is-abierta { -webkit-line-clamp: 12; }
+.carta-slide--anuncio .carta-card__desc { cursor: default; }
 
-/* Precio como píldora sólida (color de acento del negocio), no solo texto
-   suelto -- así se lee igual de bien sobre cualquier foto. */
-.carta-card__precio {
-  display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 100px;
-  font-family: 'Plus Jakarta Sans', var(--cuerpo); font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap;
-  background: var(--verde); box-shadow: 0 4px 12px rgba(0,0,0,.25);
-}
+/* Precio y botón en una sola fila, a todo el ancho: lo que se toca queda
+   siempre en el mismo sitio, al alcance del pulgar. */
+.carta-card__fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.carta-card__precio { font-family: var(--carta-titulo, 'Plus Jakarta Sans', var(--cuerpo)); font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.carta-card__precio small { display: block; font: 500 13px/1 var(--carta-fuente, var(--cuerpo)); letter-spacing: 0; margin-bottom: 5px; opacity: .85; }
 
-/* Arranca como una píldora de vidrio oscuro "Añadir" (con ícono de
-   carrito) -- el "−" y el número solo aparecen una vez que ya hay al
-   menos 1 en el carrito, y ahí cada botón pasa a ser un círculo sólido
-   del color de acento, más claro para tocar rápido. */
-.carta-qty {
-  display: flex; align-items: center; gap: 8px; border-radius: 100px; padding: 4px;
-  background: rgba(30,30,35,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255,255,255,.15);
-}
-/* Selector con 2 clases a propósito (no solo ".carta-qty__menos") -- sin
-   eso, ".carta-qty button{display:inline-flex}" más abajo (misma
-   especificidad por clase, pero SUMA un selector de tipo) le ganaba y el
-   "−" quedaba visible siempre, incluso en un producto que nunca se agregó
-   al carrito. */
+/* "Añadir" es un botón lleno del color del negocio. Cuando ya hay uno, se
+   abre en menos, cantidad y más. El modal usa el mismo control. */
+.carta-qty { display: flex; align-items: center; border-radius: 16px; background: rgba(255,255,255,.16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .carta-qty .carta-qty__menos, .carta-qty .carta-qty__n { display: none; }
 .carta-qty.en-uso .carta-qty__menos, .carta-qty.en-uso .carta-qty__n { display: inline-flex; align-items: center; justify-content: center; }
-.carta-qty .mas-texto { display: inline-flex; align-items: center; gap: 6px; }
+.carta-qty .mas-texto { display: inline-flex; align-items: center; gap: 9px; }
 .carta-qty.en-uso .mas-texto { display: none; }
 .carta-qty .mas-icono { display: none; }
 .carta-qty.en-uso .mas-icono { display: inline; }
-.carta-qty button { height: 32px; flex: none; border-radius: 100px; border: none; background: transparent; color: #fff; font-family: var(--cuerpo); font-size: 13px; font-weight: 600; cursor: pointer; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; transition: background .15s, transform .15s; }
-.carta-qty.en-uso button[data-qty-mas], .carta-qty button[data-qty-menos] { width: 32px; padding: 0; font-size: 16px; background: var(--verde); }
-.carta-qty button:active { transform: scale(.92); }
-.carta-qty__menos { background: rgba(255,255,255,.9) !important; color: var(--tinta) !important; }
-.carta-qty__n { min-width: 20px; background: none; text-align: center; font-weight: 700; font-size: 14px; color: #fff; cursor: default; }
-
-/* Productos con toppings/modificadores no incrementan directo desde la
-   tarjeta (no se sabría con qué salsa/tamaño) -- en su lugar abren el modal
-   de personalización con este botón, mismo estilo de píldora de vidrio. */
-.carta-card__personalizar {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 100px;
-  background: rgba(30,30,35,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255,255,255,.15); color: #fff; font-family: var(--cuerpo); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: transform .12s;
-}
-.carta-card__personalizar:active { transform: scale(.95); }
+.carta-qty button, .carta-card__personalizar { height: 52px; flex: none; border-radius: 16px; border: none; background: var(--verde); color: #fff; font: 600 16.5px/1 var(--carta-fuente, var(--cuerpo)); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 24px; white-space: nowrap; transition: transform .15s; }
+.carta-qty.en-uso button[data-qty-mas], .carta-qty button[data-qty-menos] { width: 52px; padding: 0; font-size: 23px; font-weight: 500; }
+.carta-qty button:active, .carta-card__personalizar:active { transform: scale(.95); }
+.carta-qty .carta-qty__menos { background: transparent; }
+.carta-qty__n { min-width: 34px; text-align: center; font: 700 18px/1 var(--carta-fuente, var(--cuerpo)); color: #fff; font-variant-numeric: tabular-nums; }
+.carta-slide :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* ---------- Riel de acciones a la derecha (me gusta / comentar /
    compartir), mismo lugar que cualquier feed de video vertical -- solo
    íconos, sin etiquetas de texto (salvo el contador del corazón). ---------- */
-.carta-slide__rail { position: absolute; right: 14px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 18px; }
-.carta-rail-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: #fff; cursor: pointer; padding: 0; transition: transform .12s; }
-.carta-rail-btn:active { transform: scale(.95); }
-.carta-rail-btn svg { width: 26px; height: 26px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.4)); transition: transform .15s; }
-.carta-rail-btn .n { font-size: 11px; font-weight: 700; text-shadow: 0 1px 5px rgba(0,0,0,.6); }
-.carta-rail-btn.is-liked svg { fill: var(--verde-claro, var(--verde)); stroke: var(--verde-claro, var(--verde)); }
+.carta-slide__rail { position: absolute; right: 12px; bottom: calc(100px + var(--carta-abajo, 0px) + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.carta-rail-btn { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 48px; min-height: 48px; align-content: center; background: none; border: none; color: #fff; cursor: pointer; padding: 0; transition: transform .12s; }
+.carta-rail-btn:active { transform: scale(.9); }
+.carta-rail-btn svg { width: 29px; height: 29px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.45)); transition: transform .15s; }
+.carta-rail-btn .n { font: 600 13px/1 var(--carta-fuente, var(--cuerpo)); text-shadow: 0 1px 5px rgba(0,0,0,.6); }
+.carta-rail-btn.is-liked svg { fill: #FF4D5E; stroke: #FF4D5E; }
+
+/* Video del producto (carta-video.js) */
+.carta-slide video { background: #101312; }
+.cv-play { position: absolute; z-index: 3; left: 50%; top: 42%; translate: -50% -50%; width: 76px; height: 76px; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: #14201B; display: grid; place-items: center; cursor: pointer; } .cv-play[hidden] { display: none; } .cv-play svg { width: 36px; }
+.cv-sonido[aria-pressed=true] .cv-tacha, .cv-sonido:not([aria-pressed=true]) .cv-ondas { display: none; }
+.cv-marca { position: absolute; z-index: 1; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgba(12,16,14,.66); color: #fff; display: grid; place-items: center; pointer-events: none; } .cv-marca svg { width: 15px; }
+.carta-gridview-item .cv-marca { top: auto; right: auto; left: 50%; top: 50%; translate: -50% -50%; width: 34px; height: 34px; }
 
 /* Modal de personalización: toppings/salsas/tamaño antes de agregar el
    producto -- mismo patrón de hoja inferior que el checkout (.carta-sheet). */
 .carta-mod-overlay { position: fixed; inset: 0; background: rgba(2,27,26,.55); z-index: 55; display: flex; align-items: flex-end; justify-content: center; }
 .carta-mod-overlay[hidden] { display: none; }
-.carta-mod-sheet { background: #fff; width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 28px 22px 22px; max-height: 88vh; overflow-y: auto; overflow-x: hidden; position: relative; }
-.carta-mod-desc { font-size: 13px; color: var(--tinta-60); line-height: 1.5; margin: -8px 0 16px; }
+.carta-mod-sheet { background: #fff; width: 100%; max-width: 480px; box-sizing: border-box; border-radius: 24px 24px 0 0; padding: 22px 20px 0; max-height: 90vh; max-height: 90dvh; overflow-y: auto; overflow-x: hidden; position: relative; animation: cartaModSube .34s cubic-bezier(.16,1,.3,1); font-family: var(--carta-fuente, var(--cuerpo)); }
+@keyframes cartaModSube { from { transform: translateY(60px); opacity: 0; } }
+.carta-mod-cab { display: flex; gap: 14px; align-items: center; margin-bottom: 22px; padding-right: 44px; }
+.carta-mod-cab > img { width: 84px; height: 104px; border-radius: 16px; object-fit: cover; flex: none; } .carta-mod-cab > img[hidden] { display: none; }
+.carta-mod-cab .carta-sheet__titulo { font-family: var(--carta-titulo, 'Plus Jakarta Sans', var(--cuerpo)); font-size: 22px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+.carta-mod-cab strong { display: block; margin-top: 7px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.carta-mod-desc { font-size: 14px; color: #55635C; line-height: 1.4; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .carta-mod-desc[hidden] { display: none; }
-.carta-mod-grupo { margin-bottom: 18px; }
-.carta-mod-grupo__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-.carta-mod-grupo__titulo { font-size: 14.5px; font-weight: 700; color: var(--tinta); }
-.carta-mod-grupo__tag { font-size: 11.5px; font-weight: 600; color: var(--tinta-45); white-space: nowrap; }
-.carta-mod-opcion { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1.5px solid var(--linea); border-radius: 10px; margin-bottom: 8px; cursor: pointer; transition: border-color .2s, background .2s; }
-.carta-mod-opcion.is-on { border-color: var(--verde); background: var(--verde-soft); }
-.carta-mod-opcion__marca { width: 20px; height: 20px; border: 1.5px solid var(--linea-fuerte); flex: none; display: grid; place-items: center; font-size: 11px; color: transparent; transition: background .2s, border-color .2s, color .2s; }
-.carta-mod-opcion.es-radio .carta-mod-opcion__marca { border-radius: 50%; }
-.carta-mod-opcion.es-check .carta-mod-opcion__marca { border-radius: 6px; }
+.carta-mod-sheet .carta-sheet__cerrar { width: 40px; height: 40px; top: 14px; right: 14px; background: #EFF2F0; z-index: 2; }
+.carta-mod-grupo { margin-bottom: 24px; }
+.carta-mod-grupo__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.carta-mod-grupo__titulo { font-family: var(--carta-titulo, 'Plus Jakarta Sans', var(--cuerpo)); font-size: 18px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; color: #14201B; }
+.carta-mod-grupo__tag { font-size: 13px; font-weight: 600; color: #55635C; white-space: nowrap; flex: none; }
+.carta-mod-grupo__tag.es-obligatorio { color: #14201B; background: #FBE3A6; padding: 5px 10px; border-radius: 8px; }
+
+/* Sin fotos: renglones. Con fotos: tarjetas, para escoger con los ojos. */
+.carta-mod-opciones { border: 1.5px solid #E2E8E4; border-radius: 18px; overflow: hidden; }
+.carta-mod-opcion { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; background: #fff; text-align: left; font: inherit; color: #14201B; cursor: pointer; transition: background .2s, box-shadow .2s; }
+.carta-mod-opcion + .carta-mod-opcion { border-top: 1.5px solid #E2E8E4; }
+.carta-mod-opcion.is-on { background: color-mix(in srgb, var(--verde) 9%, #fff); }
+.carta-mod-opcion__marca { width: 24px; height: 24px; box-sizing: border-box; border: 2px solid #AEBBB4; background: #fff; color: transparent; flex: none; display: grid; place-items: center; transition: background .2s, border-color .2s; }
+.carta-mod-opcion__marca svg { width: 15px; } .carta-mod-opcion.is-on .carta-mod-opcion__marca svg { animation: cartaMarca .3s cubic-bezier(.3,1.5,.6,1); } @keyframes cartaMarca { from { transform: scale(.2); } }
+.es-radio .carta-mod-opcion__marca { border-radius: 50%; } .es-check .carta-mod-opcion__marca { border-radius: 8px; }
 .carta-mod-opcion.is-on .carta-mod-opcion__marca { border-color: var(--verde); background: var(--verde); color: #fff; }
-.carta-mod-opcion__foto { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; }
-.carta-mod-opcion__nombre { flex: 1; font-size: 13.5px; color: var(--tinta); }
-.carta-mod-opcion__precio { font-size: 12.5px; font-weight: 600; color: var(--tinta-45); }
+.carta-mod-opcion__nombre { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; } .carta-mod-opcion.is-on .carta-mod-opcion__nombre { font-weight: 600; }
+.carta-mod-opcion__precio { font-size: 15px; font-weight: 500; color: #55635C; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.carta-mod-opciones.con-fotos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 0; border-radius: 0; overflow: visible; }
+.con-fotos .carta-mod-opcion { position: relative; display: grid; grid-template-rows: auto 1fr auto; align-items: start; gap: 0; min-height: 0; padding: 0 0 10px; border: 0; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1.5px #E2E8E4; }
+.con-fotos .carta-mod-opcion.is-on { box-shadow: inset 0 0 0 2.5px var(--verde); }
+.carta-mod-opcion__foto { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px 16px 0 0; } .con-fotos .is-on .carta-mod-opcion__foto { position: relative; z-index: -1; }
+.carta-mod-opcion__letra { display: grid; place-items: center; background: color-mix(in srgb, var(--verde) 14%, #fff); color: var(--verde); font-size: 30px; font-weight: 700; }
+.con-fotos .carta-mod-opcion { z-index: 0; } .con-fotos .carta-mod-opcion__marca { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border-color: #fff; background: rgba(12,16,14,.3); }
+.con-fotos .carta-mod-opcion__nombre { padding: 9px 10px 0; font-size: 14.5px; line-height: 1.2; } .con-fotos .carta-mod-opcion__precio { padding: 3px 10px 0; font-size: 14px; }
+.carta-mod-sheet :focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; } .carta-mod-opciones:not(.con-fotos) .carta-mod-opcion:focus-visible { outline-offset: -4px; border-radius: 16px; }
 /* Pregunta siguiente, uno por sesión -- debajo del grupo que ya está
    abierto, un botón con la pregunta del próximo grupo ("¿Quieres agregar
    toppings?"); al tocarlo se revela ese grupo con una animación de entrada
    y aparece debajo el botón del que sigue (si hay otro). */
 .carta-mod-reveal {
-  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 14px 16px; border-radius: 12px; border: 1.5px dashed var(--linea-fuerte); background: var(--crema-2);
-  color: var(--tinta); font-family: var(--cuerpo); font-size: 13.5px; font-weight: 700; cursor: pointer;
-  margin-bottom: 18px; transition: background .2s, transform .15s;
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; box-sizing: border-box;
+  padding: 10px 18px; border-radius: 16px; border: 0; background: #EFF2F0; color: #14201B; text-align: left;
+  font: 600 16px/1.25 var(--carta-fuente, var(--cuerpo)); cursor: pointer; margin-bottom: 24px; transition: transform .15s;
 }
-.carta-mod-reveal:active { transform: scale(.98); background: var(--verde-soft); }
+.carta-mod-reveal:active { transform: scale(.98); }
 .carta-mod-grupo--entra { animation: cartaModEntra .32s ease; }
 @keyframes cartaModEntra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* Resumen de lo elegido hasta el momento, justo antes del botón de añadir. */
-.carta-mod-resumen { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--verde-soft); }
+.carta-mod-resumen { margin: 0 0 18px; padding: 14px 16px; border-radius: 16px; background: #F3F5F4; }
 .carta-mod-resumen[hidden] { display: none; }
-.carta-mod-resumen__titulo { font-family: var(--cuerpo); font-size: 11px; font-weight: 700; color: var(--verde); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .03em; }
-.carta-mod-resumen__fila { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--tinta); padding: 3px 0; }
-.carta-mod-resumen__fila span:first-child { color: var(--tinta-45); font-weight: 600; flex: none; }
+.carta-mod-resumen__titulo { font-size: 14px; font-weight: 600; margin-bottom: 4px; color: #14201B; }
+.carta-mod-resumen__fila { display: flex; justify-content: space-between; gap: 14px; font-size: 14.5px; line-height: 1.35; color: #14201B; padding: 3px 0; }
+.carta-mod-resumen__fila span:first-child { color: #55635C; flex: none; }
 .carta-mod-resumen__fila span:last-child { text-align: right; }
 
-.carta-mod-footer { position: sticky; bottom: -22px; background: #fff; margin: 16px -22px -22px; padding: 14px 22px; border-top: 1px solid var(--linea); display: flex; gap: 12px; align-items: center; }
-.carta-mod-footer .carta-qty { flex: none; }
-/* El texto "Elige "X" para continuar" varía de largo según el nombre del
-   grupo de toppings -- sin min-width:0 un botón flex no se encoge por
-   debajo de su contenido (aunque tenga flex:1), así que el "Añadir $..."
-   más corto de al lado lo empujaba fuera del ancho de la pantalla. Con
-   min-width:0 + white-space:normal el texto envuelve a 2 líneas en vez de
-   desbordar. */
-.carta-mod-footer .btn { flex: 1; min-width: 0; white-space: normal; text-align: center; line-height: 1.25; padding: 12px 16px; font-size: 13px; }
+.carta-mod-footer { position: sticky; z-index: 3; bottom: 0; background: #fff; margin: 0 -20px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #E2E8E4; display: flex; gap: 12px; align-items: center; }
+.carta-mod-footer .carta-qty { flex: none; background: #EFF2F0; } .carta-mod-footer .carta-qty button { width: 46px; padding: 0; font-size: 22px; font-weight: 500; background: transparent; color: #14201B; } .carta-mod-footer .carta-qty__n { color: #14201B; min-width: 26px; }
+/* El texto cambia de largo ("Elige…"): con min-width 0 envuelve en vez de desbordar. */
+.carta-mod-footer .btn { flex: 1; min-width: 0; min-height: 52px; border-radius: 16px; white-space: normal; text-align: center; line-height: 1.2; padding: 8px 18px; font: 600 16.5px/1.2 var(--carta-fuente, var(--cuerpo)); display: flex; align-items: center; justify-content: center; gap: 12px; transition: none; }
+.carta-mod-footer .btn:has(b) { justify-content: space-between; } .carta-mod-footer .btn b { font-variant-numeric: tabular-nums; }
+@media (max-width: 350px) { .carta-mod-opciones.con-fotos { grid-template-columns: 1fr 1fr; } .carta-qty button, .carta-card__personalizar { padding: 0 18px; } }
+@media (prefers-reduced-motion: reduce) { .carta-mod-sheet, .carta-mod-grupo--entra, .carta-mod-opcion__marca svg { animation: none !important; } }
 .carta-mod-footer .btn:disabled { opacity: .55; cursor: not-allowed; }
 
 /* Lightbox de foto con efecto de "la foto se sale de la pantalla" -- no es
@@ -394,10 +397,12 @@ body { background: #0b0b0c; position: relative; }
 .carta-foto-grande { display: block; max-width: 100%; max-height: 80vh; border-radius: 16px; object-fit: contain; position: relative; will-change: transform; }
 .carta-foto-glare { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; mix-blend-mode: overlay; background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.55), transparent 55%); will-change: transform; }
 
-.carta-barra { position: fixed; left: 0; right: 0; bottom: 0; background: var(--tinta); z-index: 40; box-shadow: 0 -4px 20px rgba(0,0,0,.15); }
+.carta-barra { position: fixed; left: 0; right: 0; bottom: 0; background: #14201B; z-index: 40; box-shadow: 0 -4px 20px rgba(0,0,0,.15); }
 .carta-barra__inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; }
-.carta-barra__items { display: block; font-size: 11.5px; color: rgba(241,247,246,.6); }
-.carta-barra__total { display: block; font-family: var(--display); font-size: 18px; color: #fff; }
+.carta-barra__items { display: block; font-size: 13.5px; color: rgba(255,255,255,.78); }
+.carta-barra__total { display: block; font: 700 20px/1.2 var(--carta-titulo, 'Plus Jakarta Sans', var(--cuerpo)); letter-spacing: -.015em; color: #fff; font-variant-numeric: tabular-nums; }
+.carta-barra .btn { min-height: 48px; border-radius: 14px; }
+.carta-barra .btn, .carta-barra .btn:hover, .carta-mod-footer .btn, .carta-mod-footer .btn:hover { background: var(--verde); border-color: var(--verde); box-shadow: none; transform: none; }
 
 .carta-overlay { position: fixed; inset: 0; background: rgba(2,27,26,.55); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
 /* display:flex le gana al estilo por defecto del atributo "hidden" -- sin

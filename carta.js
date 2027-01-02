@@ -10,7 +10,8 @@ import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
 import { subirPrivado } from './privado.js?v=1';
-import { obtenerEstilo, pintarEstilo } from './carta-estilos.js?v=1';
+import { obtenerEstilo, pintarEstilo, pildoraHtml, centrarPildora } from './carta-estilos.js?v=2';
+import { tieneVideo, videoHtml, sonidoHtml, marcaVideo, videosEn } from './carta-video.js?v=1';
 import { variantesDe, elegirVariante, textoVariante } from './variantes.js?v=1';
 
 // Esta carta es pública, sin login -- a propósito NO usa el cliente
@@ -138,7 +139,8 @@ function sumarProducto(p, delta) {
 // nombre/precio/botón de agregar flotando abajo sobre un degradado.
 function feedSlideHtml(p, tieneGrupos, categoria, modoDesde) {
   const agotado = estaAgotado(p);
-  const img = p.imagen_url
+  const img = tieneVideo(p) ? videoHtml(p, "carta-card__img")
+    : p.imagen_url
     ? `<img class="carta-card__img" src="${esc(p.imagen_url)}" alt="${esc(p.nombre)}" loading="lazy">`
     : `<div class="carta-card__ph"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></div>`;
   const iconoCarrito = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`;
@@ -154,7 +156,6 @@ function feedSlideHtml(p, tieneGrupos, categoria, modoDesde) {
           <span class="carta-qty__n" data-qty-n="${p.id}">0</span>
           <button type="button" data-qty-mas="${p.id}" aria-label="Agregar"><span class="mas-texto">Añadir ${iconoCarrito}</span><span class="mas-icono">+</span></button>
         </div>`;
-  const precioTxt = modoDesde ? `Desde ${COP(p.precio)}` : COP(p.precio);
   return `
   <div class="carta-slide${agotado ? " agotada" : ""}" data-carta-card="${p.id}" data-categoria="${esc(categoria)}">
     ${img}
@@ -170,13 +171,16 @@ function feedSlideHtml(p, tieneGrupos, categoria, modoDesde) {
       <button type="button" class="carta-rail-btn" data-compartir="${p.id}" aria-label="Compartir">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
+      ${tieneVideo(p) ? sonidoHtml(p) : ""}
     </div>
     <div class="carta-card__body">
-      <div class="carta-card__fila${modoDesde ? " carta-card__fila--desde" : ""}">
-        ${modoDesde ? `${accion}<span class="carta-card__precio">${precioTxt}</span>` : `<span class="carta-card__precio">${precioTxt}</span>${accion}`}
+      <div class="carta-card__texto">
+        <div class="carta-card__nombre">${esc(p.nombre)}</div>
+        ${p.descripcion ? `<button type="button" class="carta-card__desc" data-leer-mas>${esc(p.descripcion)}</button>` : ""}
       </div>
-      <div class="carta-card__nombre">${esc(p.nombre)}</div>
-      ${p.descripcion ? `<div class="carta-card__desc">${esc(p.descripcion)}</div>` : ""}
+      <div class="carta-card__fila">
+        <span class="carta-card__precio">${modoDesde ? `<small>Desde</small> ${COP(p.precio)}` : COP(p.precio)}</span>${accion}
+      </div>
     </div>
   </div>`;
 }
@@ -213,7 +217,7 @@ function gridItemHtml(p, tieneGrupos) {
   return `
   <div class="carta-gridview-item">
     <button type="button" class="carta-gridview-item__foto" data-gridview-foto="${p.id}">
-      ${img}
+      ${img}${tieneVideo(p) ? marcaVideo : ""}
       <span class="carta-gridview-item__nombre">${esc(p.nombre)}</span>
       <span class="carta-gridview-item__precio">${COP(p.precio)}</span>
       ${agotado ? `<span class="carta-gridview-item__agotado">Agotado</span>` : ""}
@@ -463,9 +467,14 @@ async function iniciar() {
     const TOPE_DESTACADOS = 5;
     // Solo en Reels: en los demás estilos la carta se lee por secciones, y
     // mover productos podría dejar una categoría vacía.
-    const destacados = (estilo === "reels" ? items : [])
+    // Con pocos productos no hace falta, y ninguna categoría se puede quedar
+    // vacía: antes, una carta chica con "me gusta" en todo perdía sus categorías.
+    const quedan = new Map(grupos.map(([cat, prods]) => [cat, prods.length]));
+    const catDe = new Map(grupos.flatMap(([cat, prods]) => prods.map(p => [p.id, cat])));
+    const destacados = (estilo === "reels" && items.length >= 8 ? [...items] : [])
       .filter(p => Number(p.contador_likes) > 0)
       .sort((a, b) => Number(b.contador_likes) - Number(a.contador_likes))
+      .filter(p => { const c = catDe.get(p.id), n = quedan.get(c); if (n < 2) return false; quedan.set(c, n - 1); return true; })
       .slice(0, TOPE_DESTACADOS);
     if (destacados.length) {
       const destacadosIds = new Set(destacados.map(p => p.id));
@@ -519,10 +528,7 @@ async function iniciar() {
       const pillsEl = $("#carta-cat-pills");
       if (pillsEl) {
         if (mostrarPills && grupos.length > 1) {
-          pillsEl.innerHTML = grupos.map(([cat]) => {
-            const color = colorDeCategoria(cat);
-            return `<button type="button" class="carta-cat-pill${color ? " con-color" : ""}" data-filtro-cat="${esc(cat)}"${color ? ` style="--cat-color:${esc(color)}"` : ""}>${esc(cat)}</button>`;
-          }).join("");
+          pillsEl.innerHTML = grupos.map(([cat, prods]) => pildoraHtml(cat, prods, colorDeCategoria(cat))).join("");
           pillsEl.querySelectorAll("[data-filtro-cat]").forEach(btn => btn.addEventListener("click", () => {
             grid.querySelector(`.carta-slide[data-categoria="${CSS.escape(btn.dataset.filtroCat)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
           }));
@@ -531,7 +537,12 @@ async function iniciar() {
             const visible = entries.find(e => e.isIntersecting);
             if (!visible) return;
             const cat = visible.target.dataset.categoria;
-            pillsEl.querySelectorAll("[data-filtro-cat]").forEach(b => b.classList.toggle("is-on", b.dataset.filtroCat === cat));
+            if (!cat) return; // un aviso entre productos no es una categoría
+            pillsEl.querySelectorAll("[data-filtro-cat]").forEach(b => {
+              const on = b.dataset.filtroCat === cat;
+              if (on && !b.classList.contains("is-on")) centrarPildora(pillsEl, b);
+              b.classList.toggle("is-on", on);
+            });
           }, { root: grid, threshold: 0.6 });
           grid.querySelectorAll(".carta-slide").forEach(s => observerCat.observe(s));
         } else {
@@ -591,6 +602,7 @@ async function iniciar() {
           observerLoop.observe(centinela);
         }
       }
+      videosEn(grid);
     } else {
       pintarEstilo({
         estilo, grid, grupos, mostrarPills, colorDeCategoria, modoDesde, negocio, estaAgotado,
@@ -630,6 +642,7 @@ async function iniciar() {
         if (yaDioLike(p.id)) likeBtn.classList.add("is-liked");
         likeBtn.addEventListener("click", () => darLike(p));
       }
+      raiz.querySelector(`[data-carta-card="${p.id}"] [data-leer-mas]`)?.addEventListener("click", (e) => e.currentTarget.classList.toggle("is-abierta"));
       raiz.querySelector(`[data-comentar="${p.id}"]`)?.addEventListener("click", () => abrirComentarios(p));
       raiz.querySelector(`[data-compartir="${p.id}"]`)?.addEventListener("click", () => compartirProducto(p));
     }
@@ -977,6 +990,15 @@ async function iniciar() {
   const modResumenEl = $("#carta-mod-resumen");
   const modVariantesEl = document.createElement("div");
   modGruposEl?.before(modVariantesEl);
+  // Encabezado: la foto del producto junto al nombre, para no perder de vista qué se está pidiendo.
+  const modCabEl = document.createElement("div"), modFotoEl = document.createElement("img"), modPrecioEl = document.createElement("strong");
+  modCabEl.className = "carta-mod-cab"; modFotoEl.alt = "";
+  if (modNombreEl) {
+    modNombreEl.before(modCabEl);
+    const textos = document.createElement("div");
+    textos.append(modNombreEl, ...(modDescEl ? [modDescEl] : []), modPrecioEl);
+    modCabEl.append(modFotoEl, textos);
+  }
   let modVariante = null; // el selector de talla y color, si el producto tiene
   const llevaVariante = (id, vid) => [...carrito.values()].filter(x => x.producto_id === id && x.variante === vid).reduce((s, x) => s + x.cantidad, 0);
   let modProductoActual = null;
@@ -1019,10 +1041,10 @@ async function iniciar() {
       modAgregarBtn.textContent = `Elige ${modVariante.falta()}`;
     } else if (faltante) {
       modAgregarBtn.disabled = true;
-      modAgregarBtn.textContent = `Elige "${faltante.nombre}" para continuar`;
+      modAgregarBtn.textContent = `Elige ${faltante.nombre.toLowerCase()}`;
     } else {
       modAgregarBtn.disabled = false;
-      modAgregarBtn.textContent = `Añadir ${COP(modCalcularTotal())}`;
+      modAgregarBtn.innerHTML = `<span>Añadir</span> <b>${COP(modCalcularTotal())}</b>`;
     }
   }
   function renderModGrupos() {
@@ -1033,15 +1055,17 @@ async function iniciar() {
       <div class="carta-mod-grupo${i === abiertos.length - 1 && modAbiertos > 1 ? " carta-mod-grupo--entra" : ""}" data-mod-grupo-box="${g.id}">
         <div class="carta-mod-grupo__head">
           <span class="carta-mod-grupo__titulo">${esc(preguntaGrupo(g))}</span>
-          <span class="carta-mod-grupo__tag">${g.tipo === "unica" ? "1 de 1 · obligatorio" : "Opcional"}</span>
+          <span class="carta-mod-grupo__tag${g.tipo === "unica" ? " es-obligatorio" : ""}">${g.tipo === "unica" ? "Elige uno" : "Los que quieras"}</span>
         </div>
-        ${g.opciones.map(o => `
-          <div class="carta-mod-opcion ${g.tipo === "unica" ? "es-radio" : "es-check"}" data-mod-opcion="${o.id}" data-mod-grupo="${g.id}">
-            ${o.imagen_url ? `<img class="carta-mod-opcion__foto" src="${esc(o.imagen_url)}" alt="">` : ""}
-            <span class="carta-mod-opcion__marca">✓</span>
+        <div class="carta-mod-opciones${g.opciones.some(o => o.imagen_url) ? " con-fotos" : ""}" role="${g.tipo === "unica" ? "radiogroup" : "group"}" aria-label="${esc(g.nombre)}">
+        ${g.opciones.map(o => { const on = !!modSeleccion.get(g.id)?.has(o.id); return `
+          <button type="button" role="${g.tipo === "unica" ? "radio" : "checkbox"}" aria-checked="${on}" class="carta-mod-opcion ${g.tipo === "unica" ? "es-radio" : "es-check"}${on ? " is-on" : ""}" data-mod-opcion="${o.id}" data-mod-grupo="${g.id}">
+            ${o.imagen_url ? `<img class="carta-mod-opcion__foto" src="${esc(o.imagen_url)}" alt="" loading="lazy">` : g.opciones.some(x => x.imagen_url) ? `<span class="carta-mod-opcion__foto carta-mod-opcion__letra" aria-hidden="true">${esc(o.nombre.trim().charAt(0).toUpperCase())}</span>` : ""}
+            <span class="carta-mod-opcion__marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2L18.5 7.8"/></svg></span>
             <span class="carta-mod-opcion__nombre">${esc(o.nombre)}</span>
-            ${Number(o.precio_adicional) > 0 ? `<span class="carta-mod-opcion__precio">+${COP(o.precio_adicional)}</span>` : ""}
-          </div>`).join("")}
+            <span class="carta-mod-opcion__precio">${Number(o.precio_adicional) > 0 ? `+${COP(o.precio_adicional)}` : ""}</span>
+          </button>`; }).join("")}
+        </div>
       </div>`).join("")
       + (siguiente ? `
       <button type="button" class="carta-mod-reveal carta-mod-grupo--entra" data-mod-reveal="1">
@@ -1063,6 +1087,7 @@ async function iniciar() {
       const activos = modSeleccion.get(grupoId) || new Set();
       modGruposEl.querySelectorAll(`[data-mod-grupo="${grupoId}"]`).forEach(r => {
         r.classList.toggle("is-on", activos.has(r.dataset.modOpcion));
+        r.setAttribute("aria-checked", activos.has(r.dataset.modOpcion));
       });
       pintarModal();
       renderModResumen();
@@ -1091,7 +1116,7 @@ async function iniciar() {
     }).filter(Boolean);
     if (!filas.length) { modResumenEl.hidden = true; modResumenEl.innerHTML = ""; return; }
     modResumenEl.hidden = false;
-    modResumenEl.innerHTML = `<div class="carta-mod-resumen__titulo">Tu pedido hasta ahora</div>${filas.join("")}`;
+    modResumenEl.innerHTML = `<div class="carta-mod-resumen__titulo">Así va tu pedido</div>${filas.join("")}`;
   }
   function abrirModalProducto(p, grupos) {
     if (!modOverlay) return;
@@ -1108,10 +1133,13 @@ async function iniciar() {
     }) : null;
     if (modNombreEl) modNombreEl.textContent = p.nombre;
     if (modDescEl) { modDescEl.textContent = p.descripcion || ""; modDescEl.hidden = !p.descripcion; }
+    modFotoEl.hidden = !p.imagen_url; if (p.imagen_url) modFotoEl.src = p.imagen_url;
+    modPrecioEl.textContent = COP(p.precio);
     renderModGrupos();
     renderModResumen();
     pintarModal();
     modOverlay.hidden = false;
+    modOverlay.querySelector(".carta-mod-sheet").scrollTop = 0;
   }
   function cerrarModalProducto() { if (modOverlay) modOverlay.hidden = true; }
   $("#carta-mod-cerrar")?.addEventListener("click", cerrarModalProducto);
