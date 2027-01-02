@@ -9,6 +9,7 @@
 import { createClient } from './vendor/supabase-2.121.0.esm.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { comprimirImagen } from './imagen.js';
+import { paraBlanco } from './colores.js?v=1';
 import { subirPrivado } from './privado.js?v=1';
 import { obtenerEstilo, pintarEstilo, pildoraHtml, centrarPildora } from './carta-estilos.js?v=2';
 import { tieneVideo, videoHtml, sonidoHtml, marcaVideo, videosEn } from './carta-video.js?v=1';
@@ -386,7 +387,7 @@ async function iniciar() {
     dirEl.href = /^https?:\/\//i.test(negocio.maps_url || "") ? negocio.maps_url : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(negocio.direccion)}`;
     dirEl.hidden = false;
   }
-  if (negocio.carta_color) document.documentElement.style.setProperty('--verde', negocio.carta_color);
+  if (negocio.carta_color) document.documentElement.style.setProperty('--verde', /^#[0-9a-f]{6}$/i.test(negocio.carta_color) ? paraBlanco(negocio.carta_color) : negocio.carta_color); // un color muy claro se oscurece lo justo para que el texto se lea
   if (negocio.carta_color_tarjeta) document.documentElement.style.setProperty('--carta-tarjeta-bg', negocio.carta_color_tarjeta);
   if (negocio.carta_color_borde) document.documentElement.style.setProperty('--carta-tarjeta-borde', negocio.carta_color_borde);
   if (negocio.carta_color_pedido) document.documentElement.style.setProperty('--carta-pedido-bg', negocio.carta_color_pedido);
