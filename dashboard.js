@@ -4656,12 +4656,11 @@ async function puedeTenerVariantes(p) {
   if (_contaHayVariantes === null) _contaHayVariantes = !(await supabase.from("negocio_carta_productos").select("variantes").limit(1)).error;
   return _contaHayVariantes;
 }
-// Igual con el video del producto (supabase/10_videos.sql).
-let _hayVideo = null;
-async function puedeTenerVideo(p) {
-  if (p.video_url !== undefined) return true;
-  if (_hayVideo === null) _hayVideo = !(await supabase.from("negocio_carta_productos").select("video_url").limit(1)).error;
-  return _hayVideo;
+// El video del producto es del plan Premium (supabase/11_planes_y_videos.sql).
+// true o false según el plan; null si la base no tiene videos.
+async function puedeTenerVideo() {
+  const { data, error } = await supabase.rpc("contaclub_videos", { p_negocio: _contaNegocioId });
+  return error ? null : data === true;
 }
 async function subirMedio(archivo, nombre) {
   // El "-mudo" del nombre le dice a la carta que ese video no trae sonido.
@@ -4673,7 +4672,7 @@ async function subirMedio(archivo, nombre) {
 }
 
 async function abrirFormProductoCarta(p = {}) {
-  const [conVariantes, conVideo] = await Promise.all([puedeTenerVariantes(p), puedeTenerVideo(p)]), variantesAntes = variantesDe(p);
+  const [conVariantes, conVideo] = await Promise.all([puedeTenerVariantes(p), puedeTenerVideo()]), variantesAntes = variantesDe(p);
   abrirModalTienda(p.id ? "Editar producto" : "Agregar producto", `
     <div class="cfg-campo"><label class="cfg-label">Nombre *</label><input class="cfg-input" id="ccp-nombre" type="text" value="${esc(p.nombre || "")}" placeholder="Ej: Hamburguesa clásica"></div>
     <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="ccp-desc" rows="2">${esc(p.descripcion || "")}</textarea></div>
@@ -4686,7 +4685,7 @@ async function abrirFormProductoCarta(p = {}) {
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
         <div style="position:relative;width:112px;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--crema-2);flex:none">
           <img id="ccp-foto-preview" src="${esc(p.imagen_url || "")}" alt="" style="width:100%;height:100%;object-fit:cover;${p.imagen_url ? "" : "display:none"}">
-          <video id="ccp-video-preview" muted loop playsinline autoplay ${p.video_url ? `src="${esc(p.video_url)}"` : "hidden"} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+          <video id="ccp-video-preview" muted loop playsinline autoplay ${conVideo && p.video_url ? `src="${esc(p.video_url)}"` : "hidden"} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
         </div>
         <div style="flex:1;min-width:190px">
           <div class="vs-fila">
@@ -4696,7 +4695,7 @@ async function abrirFormProductoCarta(p = {}) {
           </div>
           <input type="hidden" id="ccp-foto-url" value="${esc(p.imagen_url || "")}">
           <input type="hidden" id="ccp-video-url" value="${esc(p.video_url || "")}">
-          <span id="ccp-medio-aviso" role="status" style="font-size:13px;color:var(--tinta-60);display:block;margin-top:10px;line-height:1.45">${conVideo ? "Así se ve en la carta. El video dura máximo 15 segundos y se muestra en lugar de la foto. Graba con el celular parado y buena luz." : "Así se ve en la carta, a pantalla completa. Usa una foto vertical y con buena luz."}</span>
+          <span id="ccp-medio-aviso" role="status" style="font-size:13px;color:var(--tinta-60);display:block;margin-top:10px;line-height:1.45">${conVideo ? "Así se ve en la carta. El video dura máximo 15 segundos y se muestra en lugar de la foto. Graba con el celular parado y buena luz." : "Así se ve en la carta, a pantalla completa. Usa una foto vertical y con buena luz."}${conVideo === false ? " Con el plan Premium también puedes poner videos." : ""}</span>
         </div>
       </div>
     </div>

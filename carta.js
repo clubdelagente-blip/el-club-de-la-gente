@@ -310,6 +310,11 @@ async function iniciar() {
     if (!gruposPorProducto.has(pg.producto_id)) gruposPorProducto.set(pg.producto_id, []);
     gruposPorProducto.get(pg.producto_id).push(g);
   });
+  // Los videos son del plan Premium. Solo se pregunta si hay alguno guardado.
+  if ((productos || []).some(tieneVideo)) {
+    const { data: conVideos } = await supabase.rpc("contaclub_videos", { p_negocio: aliadoId });
+    if (conVideos !== true) productos.forEach(p => { p.video_url = null; });
+  }
   // Con tallas o colores también hay que elegir antes, aunque no tenga toppings.
   (productos || []).forEach(p => { if (variantesDe(p) && !gruposPorProducto.has(p.id)) gruposPorProducto.set(p.id, []); });
 
