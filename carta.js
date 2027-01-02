@@ -311,7 +311,6 @@ async function iniciar() {
   });
   // Con tallas o colores también hay que elegir antes, aunque no tenga toppings.
   (productos || []).forEach(p => { if (variantesDe(p) && !gruposPorProducto.has(p.id)) gruposPorProducto.set(p.id, []); });
-  if ((productos || []).some(variantesDe)) document.querySelector('#carta-sheet-form [placeholder*="cebolla"]')?.setAttribute("placeholder", "Ej: es para regalo, tocar el timbre…");
 
   // ContaClub: con la prueba gratis terminada y sin pagar, la carta descansa.
   // Si la función no existe (Club, o sin esa migración), sigue como siempre.

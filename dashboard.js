@@ -4678,8 +4678,8 @@ async function abrirFormProductoCarta(p = {}) {
     <div class="cfg-campo"><label class="cfg-label">Nombre *</label><input class="cfg-input" id="ccp-nombre" type="text" value="${esc(p.nombre || "")}" placeholder="Ej: Hamburguesa clásica"></div>
     <div class="cfg-campo"><label class="cfg-label">Descripción</label><textarea class="cfg-input" id="ccp-desc" rows="2">${esc(p.descripcion || "")}</textarea></div>
     <div class="cfg-campo"><label class="cfg-label">Precio (COP) *</label><input class="cfg-input" id="ccp-precio" type="text" inputmode="numeric" value="${p.precio ? Number(p.precio).toLocaleString("es-CO") : ""}" placeholder="Ej: 18.000"></div>
-    <div class="cfg-campo"><label class="cfg-label">Categoría <span style="font-weight:400;color:var(--tinta-45)">(para agrupar en la carta, ej. "Entradas", "Platos fuertes")</span></label>
-      <input class="cfg-input" id="ccp-categoria" type="text" list="ccp-categorias-list" value="${esc(p.categoria || "")}" placeholder="Ej: Platos fuertes">
+    <div class="cfg-campo"><label class="cfg-label">Categoría <span style="font-weight:400;color:var(--tinta-45)">(ayuda a encontrarlo)</span></label>
+      <input class="cfg-input" id="ccp-categoria" type="text" list="ccp-categorias-list" value="${esc(p.categoria || "")}" placeholder="Ej: ${esc(tipoNegocio(_contaNegocio?.carta_tipo_negocio).categorias[1] || "Platos fuertes")}">
       <datalist id="ccp-categorias-list">${categoriasDisponiblesCarta().map(c => `<option value="${esc(c)}">`).join("")}</datalist>
     </div>
     <div class="cfg-campo"><span class="cfg-label">${conVideo ? "Foto o video" : "Foto"}</span>
@@ -4875,7 +4875,7 @@ function filaPedidoHtml(ped) {
       <div style="flex:1;min-width:180px">
         <div style="font-weight:600;font-size:14px">${folio} · ${esc(ped.cliente_nombre)} — ${COP(ped.monto_total)}${hora ? ` <span style="font-weight:400;color:#999;font-size:12px">· ${hora}</span>` : ""}</div>
         <div style="font-size:12px;color:#777">${esc(resumenItems)}${ped.nota ? " · " + esc(ped.nota) : ""}${ped.cliente_whatsapp ? " · " + esc(ped.cliente_whatsapp) : ""}</div>
-        <div style="font-size:12px;color:#777;margin-top:2px">${ped.metodo_pago === "transferencia" ? "🏦 Transferencia" : ped.metodo_pago === "efectivo" ? "💵 Efectivo" : ""}${ped.comprobante_url ? ` · <a href="${esc(ped.comprobante_url)}" target="_blank" style="color:var(--verde)">Ver comprobante ↗</a>` : ""}</div>
+        <div style="font-size:12px;color:#777;margin-top:2px">${ped.metodo_pago === "transferencia" ? "Transferencia" : ped.metodo_pago === "efectivo" ? "Efectivo" : ""}${ped.comprobante_url ? ` · <a href="${esc(ped.comprobante_url)}" target="_blank" style="color:var(--verde)">Ver comprobante ↗</a>` : ""}</div>
         ${ped.tipo_entrega === "domicilio" ? `<div style="font-size:12px;font-weight:700;color:var(--verde);margin-top:2px">🛵 Domicilio${ped.domicilio_valor ? ` (+${COP(ped.domicilio_valor)})` : ""} · ${esc(ped.domicilio_direccion || "")}</div>` : ped.tipo_entrega === "recoger" ? `<div style="font-size:12px;color:#777;margin-top:2px">🏪 Recoge en el local</div>` : ""}
         ${ped.cubre_mesa_completa ? `<div style="font-size:12px;font-weight:700;color:#b8860b;margin-top:4px">💰 Este comprobante cubre TODA la mesa -- revísalo y usa "Cobrar mesa completa"</div>` : ""}
       </div>
